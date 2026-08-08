@@ -1,0 +1,100 @@
+const { backOnly } = require('../../keyboards/navigationKeyboard');
+const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
+const { sendProcessingMessage, deleteProcessingMessage } = require('../../../utils/progressMessage');
+const { normalizeUrl, requestWithRedirects } = require('./common/httpClient');
+
+const TOOL_NAME = 'urlAnalyser';
+const TITLE = '🔗 *URL Analyser*';
+
+async function startFlow(ctx) {
+  setAwaitingInput(ctx, TOOL_NAME, 'awaitUrl', {});
+  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте ссылку для анализа:`, {
+    parse_mode: 'Markdown',
+    ...backOnly('network:home'),
+  });
+}
+
+function escapeMarkdown(value) {
+  return String(value).replace(/([_*`[\]])/g, '\\$1');
+}
+
+function describeUrl(url) {
+  const params = [...url.searchParams.entries()];
+  const isIdn = url.hostname.startsWith('xn--') || /[^\x00-\x7F]/.test(url.hostname);
+
+  const lines = [
+    `*Протокол:* ${url.protocol.replace(':', '')}`,
+    `*Хост:* \`${url.hostname}\``,
+    `*Порт:* ${url.port || (url.protocol === 'https:' ? '443 (по умолчанию)' : '80 (по умолчанию)')}`,
+    `*Путь:* \`${url.pathname || '/'}\``,
+  ];
+
+  if (params.length) {
+    lines.push(`*Query-параметры (${params.length}):*`);
+    params.slice(0, 15).forEach(([key, value]) => {
+      lines.push(`  • \`${key}\` = \`${value}\``);
+    });
+  }
+
+  if (url.hash) lines.push(`*Фрагмент:* \`${url.hash}\``);
+  if (isIdn) lines.push('*IDN:* да, хост содержит punycode/не-ASCII символы');
+
+  return lines.join('\n');
+}
+
+async function showResult(ctx, rawUrl) {
+  const url = normalizeUrl(rawUrl);
+  const staticText = describeUrl(url);
+
+  let liveText;
+  try {
+    const result = await requestWithRedirects(url.href, { method: 'GET' });
+    liveText = [
+      '',
+      '*Проверка доступности:*',
+      `✅ ${result.statusCode} ${escapeMarkdown(result.statusMessage)} · ${result.timeMs} мс`,
+      result.redirectChain.length ? `Редиректов: ${result.redirectChain.length} → финальный URL: \`${result.finalUrl}\`` : null,
+      result.headers['content-type'] ? `Content-Type: \`${result.headers['content-type']}\`` : null,
+      result.headers.server ? `Server: \`${result.headers.server}\`` : null,
+    ].filter(Boolean).join('\n');
+  } catch (err) {
+    liveText = '\n*Проверка доступности:*\n❌ сайт недоступен или не отвечает вовремя';
+  }
+
+  await ctx.reply(`${TITLE}\n\n${staticText}\n${liveText}`.slice(0, 3900), {
+    parse_mode: 'Markdown',
+    ...backOnly('network:home'),
+  });
+}
+
+function registerActions(bot) {
+  bot.action('network:tool:urlAnalyser', async (ctx) => {
+    await ctx.answerCbQuery();
+    await startFlow(ctx);
+  });
+}
+
+async function handleTextInput(ctx, text) {
+  clearAwaitingInput(ctx);
+
+  let normalized;
+  try {
+    normalized = normalizeUrl(text);
+  } catch (err) {
+    await ctx.reply(`${TITLE}\n\n⚠️ Введите корректную ссылку.`, { parse_mode: 'Markdown', ...backOnly('network:home') });
+    return;
+  }
+
+  const processingMsg = await sendProcessingMessage(ctx, '⏳ Анализирую ссылку...');
+
+  try {
+    await showResult(ctx, normalized.href);
+  } catch (err) {
+    console.error('urlAnalyser error:', err);
+    await ctx.reply(`${TITLE}\n\n⚠️ Не удалось разобрать ссылку.`, { parse_mode: 'Markdown', ...backOnly('network:home') });
+  } finally {
+    await deleteProcessingMessage(ctx, processingMsg);
+  }
+}
+
+module.exports = { TOOL_NAME, registerActions, handleTextInput };

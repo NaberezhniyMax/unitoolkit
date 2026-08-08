@@ -1,0 +1,86 @@
+const { Markup } = require('telegraf');
+const figlet = require('figlet');
+const { backOnly } = require('../../keyboards/navigationKeyboard');
+const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
+
+const TOOL_NAME = 'textTools';
+const TITLE = '📝 *Text Tools*';
+const MAX_ASCII_ART_LENGTH = 15; // длинный текст даёт нечитаемо широкий ASCII-арт
+
+const OPERATIONS = {
+  upper: { label: 'ВЕРХНИЙ регистр', fn: (t) => t.toUpperCase() },
+  lower: { label: 'нижний регистр', fn: (t) => t.toLowerCase() },
+  capitalize: { label: 'Капитализация', fn: (t) => t.replace(/\b\w/g, (c) => c.toUpperCase()) },
+  reverse: { label: 'Реверс', fn: (t) => t.split('').reverse().join('') },
+  wordCount: { label: 'Кол-во слов', fn: (t) => String(t.trim().split(/\s+/).filter(Boolean).length) },
+  charCount: { label: 'Кол-во символов', fn: (t) => String(t.length) },
+  removeSpaces: { label: 'Удалить пробелы', fn: (t) => t.replace(/\s+/g, '') },
+  asciiArt: {
+    label: 'ASCII Art',
+    fn: (t) => figlet.textSync(t.trim().slice(0, MAX_ASCII_ART_LENGTH) || ' ', { font: 'Standard' }),
+  },
+};
+
+function operationMenuKeyboard() {
+  const rows = Object.entries(OPERATIONS).map(([key, op]) => [Markup.button.callback(op.label, `text:op:${key}`)]);
+  rows.push([Markup.button.callback('⬅ Назад', 'main:documents')]);
+  return Markup.inlineKeyboard(rows);
+}
+
+async function showOperationMenu(ctx) {
+  clearAwaitingInput(ctx);
+  await ctx.editMessageText(`${TITLE}\n\nВыберите операцию:`, {
+    parse_mode: 'Markdown',
+    ...operationMenuKeyboard(),
+  });
+}
+
+async function askForText(ctx, opKey) {
+  setAwaitingInput(ctx, TOOL_NAME, 'awaitText', { opKey });
+  const hint = opKey === 'asciiArt'
+    ? `\n\nЛучше всего работает с латиницей и цифрами, до ${MAX_ASCII_ART_LENGTH} символов.`
+    : '';
+  await ctx.editMessageText(`${TITLE}\n\nОперация: *${OPERATIONS[opKey].label}*${hint}\n\n✏️ Отправьте текст:`, {
+    parse_mode: 'Markdown',
+    ...backOnly('doc:tool:text'),
+  });
+}
+
+async function showResult(ctx, opKey, text) {
+  const op = OPERATIONS[opKey];
+  let result;
+  try {
+    result = op.fn(text);
+  } catch (err) {
+    clearAwaitingInput(ctx);
+    await ctx.reply('⚠️ Не удалось обработать текст.', backOnly('documents:home'));
+    return;
+  }
+  clearAwaitingInput(ctx);
+  const formattedResult = result.includes('\n') ? `\`\`\`\n${result}\n\`\`\`` : `\`${result}\``;
+  await ctx.reply(`${TITLE}\n\n✅ Результат (${op.label}):\n${formattedResult}`, {
+    parse_mode: 'Markdown',
+    ...backOnly('documents:home'),
+  });
+}
+
+function registerActions(bot) {
+  bot.action('doc:tool:text', async (ctx) => {
+    await ctx.answerCbQuery();
+    await showOperationMenu(ctx);
+  });
+
+  Object.keys(OPERATIONS).forEach((opKey) => {
+    bot.action(`text:op:${opKey}`, async (ctx) => {
+      await ctx.answerCbQuery();
+      await askForText(ctx, opKey);
+    });
+  });
+}
+
+async function handleTextInput(ctx, text) {
+  const { params } = ctx.session.awaitingInput;
+  await showResult(ctx, params.opKey, text);
+}
+
+module.exports = { TOOL_NAME, registerActions, handleTextInput };

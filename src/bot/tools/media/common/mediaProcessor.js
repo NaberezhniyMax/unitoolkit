@@ -1,0 +1,292 @@
+const fs = require('fs/promises');
+const path = require('path');
+const { runCommand, commandExists } = require('./commandRunner');
+const { formatBytes } = require('../../../../utils/fileUtils');
+const { safeOutputName } = require('./mediaUtils');
+const { removeBackgroundViaPoofApi } = require('./poofApi');
+const { transcribeWithGroq } = require('./groqTranscription');
+const { readExifFallback, stripExifFallback, writeBasicExifFallback } = require('./exifFallback');
+const { createWorker } = require('tesseract.js');
+
+async function ensureCommand(command, label) {
+  if (!(await commandExists(command))) {
+    throw new Error(`${label || command} не найден на сервере.`);
+  }
+}
+
+async function runFfmpeg(args) {
+  await ensureCommand('ffmpeg', 'FFmpeg');
+  return runCommand('ffmpeg', ['-y', ...args], { timeoutMs: 180000 });
+}
+
+async function readFfprobe(filePath) {
+  await ensureCommand('ffprobe', 'FFprobe');
+  const { stdout } = await runCommand('ffprobe', [
+    '-v', 'quiet',
+    '-print_format', 'json',
+    '-show_format',
+    '-show_streams',
+    filePath,
+  ]);
+  return JSON.parse(stdout || '{}');
+}
+
+async function readExifTool(filePath) {
+  // ExifTool не установлен на сервере — используем pure-JS фоллбэк (exifr), чтобы
+  // просмотр метаданных всё равно работал, а не падал с "не найден на сервере".
+  if (!(await commandExists('exiftool'))) {
+    return readExifFallback(filePath);
+  }
+  const { stdout } = await runCommand('exiftool', ['-json', filePath]);
+  const data = JSON.parse(stdout || '[]');
+  return data[0] || {};
+}
+
+function escapeMarkdown(value) {
+  if (value === null || value === undefined) return value;
+  return String(value).replace(/([_*`[\]])/g, '\\$1');
+}
+
+function findStream(metadata, type) {
+  return (metadata.streams || []).find((stream) => stream.codec_type === type) || {};
+}
+
+function formatDuration(seconds) {
+  const value = Number(seconds || 0);
+  if (!Number.isFinite(value)) return 'неизвестно';
+  const mins = Math.floor(value / 60);
+  const secs = Math.round(value % 60);
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatMetadata(metadata, file, mediaType) {
+  const format = metadata.format || {};
+  const video = findStream(metadata, 'video');
+  const audio = findStream(metadata, 'audio');
+  const tags = { ...(format.tags || {}), ...(video.tags || {}), ...(audio.tags || {}) };
+  const fileName = escapeMarkdown(file.fileName);
+
+  if (mediaType === 'video') {
+    return [
+      'ℹ *Video Metadata*',
+      '',
+      `Файл: ${fileName}`,
+      `Размер: ${formatBytes(file.fileSize || Number(format.size || 0))}`,
+      `Длительность: ${formatDuration(format.duration)}`,
+      `Разрешение: ${video.width || 'н/д'}×${video.height || 'н/д'}`,
+      `FPS: ${escapeMarkdown(video.avg_frame_rate || video.r_frame_rate) || 'н/д'}`,
+      `Видео кодек: ${escapeMarkdown(video.codec_name) || 'н/д'}`,
+      `Битрейт: ${escapeMarkdown(format.bit_rate || video.bit_rate) || 'н/д'}`,
+      `Есть аудио: ${audio.codec_name ? 'да' : 'нет'}`,
+      `Аудиокодек: ${escapeMarkdown(audio.codec_name) || 'н/д'}`,
+      `Частота аудио: ${escapeMarkdown(audio.sample_rate) || 'н/д'}`,
+      `Каналы: ${audio.channels || 'н/д'}`,
+      `Ориентация: ${escapeMarkdown(tags.rotate || video.display_aspect_ratio) || 'н/д'}`,
+      `Дата создания: ${escapeMarkdown(tags.creation_time) || 'н/д'}`,
+    ].join('\n');
+  }
+
+  if (mediaType === 'audio') {
+    return [
+      'ℹ *Audio Metadata*',
+      '',
+      `Файл: ${fileName}`,
+      `Размер: ${formatBytes(file.fileSize || Number(format.size || 0))}`,
+      `Длительность: ${formatDuration(format.duration)}`,
+      `Формат: ${escapeMarkdown(format.format_name) || 'н/д'}`,
+      `Битрейт: ${escapeMarkdown(format.bit_rate || audio.bit_rate) || 'н/д'}`,
+      `Sample rate: ${escapeMarkdown(audio.sample_rate) || 'н/д'}`,
+      `Каналы: ${audio.channels || 'н/д'}`,
+      `Кодек: ${escapeMarkdown(audio.codec_name) || 'н/д'}`,
+      `Исполнитель: ${escapeMarkdown(tags.artist) || 'н/д'}`,
+      `Альбом: ${escapeMarkdown(tags.album) || 'н/д'}`,
+      `Жанр: ${escapeMarkdown(tags.genre) || 'н/д'}`,
+      `Дата: ${escapeMarkdown(tags.date || tags.year) || 'н/д'}`,
+      `Обложка: ${(metadata.streams || []).some((stream) => stream.disposition?.attached_pic) ? 'есть' : 'нет'}`,
+    ].join('\n');
+  }
+
+  return [
+    '📷 *Image Metadata*',
+    '',
+    `Файл: ${fileName}`,
+    `Размер: ${formatBytes(file.fileSize || Number(format.size || 0))}`,
+    `Формат: ${escapeMarkdown(format.format_name) || 'н/д'}`,
+    `Ширина: ${video.width || 'н/д'}`,
+    `Высота: ${video.height || 'н/д'}`,
+    `Разрешение: ${video.width && video.height ? `${video.width}×${video.height}` : 'н/д'}`,
+    `Цветовая модель: ${escapeMarkdown(video.pix_fmt) || 'н/д'}`,
+    `Глубина цвета: ${video.bits_per_raw_sample || 'н/д'}`,
+    `Дата создания: ${escapeMarkdown(tags.creation_time) || 'н/д'}`,
+    `EXIF:\n\`\`\`\n${Object.keys(tags).length ? JSON.stringify(tags, null, 2).slice(0, 2500) : 'н/д'}\n\`\`\``,
+  ].join('\n');
+}
+
+async function processMetadata(config, file) {
+  if (config.metadataEngine === 'exiftool') {
+    const exif = await readExifTool(file.localPath);
+    return [
+      config.title,
+      '',
+      `Файл: ${escapeMarkdown(file.fileName)}`,
+      `Формат: ${escapeMarkdown(exif.FileType || exif.MIMEType) || 'н/д'}`,
+      `Размер: ${escapeMarkdown(exif.FileSize) || formatBytes(file.fileSize || 0)}`,
+      `Ширина: ${exif.ImageWidth || 'н/д'}`,
+      `Высота: ${exif.ImageHeight || 'н/д'}`,
+      `DPI: ${escapeMarkdown(exif.XResolution || exif.YResolution) || 'н/д'}`,
+      `Цветовая модель: ${escapeMarkdown(exif.ColorType || exif.ColorSpace) || 'н/д'}`,
+      `Глубина цвета: ${exif.BitDepth || 'н/д'}`,
+      `Дата создания: ${escapeMarkdown(exif.CreateDate || exif.DateTimeOriginal) || 'н/д'}`,
+      `GPS: ${escapeMarkdown(exif.GPSPosition) || 'н/д'}`,
+      '',
+      'EXIF:',
+      `\`\`\`\n${JSON.stringify(exif, null, 2).slice(0, 3000)}\n\`\`\``,
+    ].join('\n');
+  }
+
+  const metadata = await readFfprobe(file.localPath);
+  return formatMetadata(metadata, file, config.mediaType);
+}
+
+async function processWithFfmpeg(config, file, params) {
+  const outputName = safeOutputName(file.fileName, config.outputExtension);
+  const outputPath = path.join(file.workDir, outputName);
+  const args = config.buildArgs(file.localPath, outputPath, params);
+  await runFfmpeg(args);
+  return { outputPath, outputName };
+}
+
+async function processWithExifTool(config, file) {
+  const outputName = safeOutputName(file.fileName, config.outputExtension || path.extname(file.fileName));
+  const outputPath = path.join(file.workDir, outputName);
+
+  if (!(await commandExists('exiftool'))) {
+    // ExifTool не установлен на сервере — используем pure-JS фоллбэк (piexifjs).
+    // Работает только для JPEG (см. exifFallback.js); для остальных форматов
+    // fallback-функции бросают понятную ошибку, которую покажет вызывающий код.
+    if (config.fallbackKind === 'stripExif') {
+      await stripExifFallback(file.localPath, outputPath);
+      return { outputPath, outputName };
+    }
+    if (config.fallbackKind === 'writeExif') {
+      await writeBasicExifFallback(file.localPath, outputPath);
+      return { outputPath, outputName };
+    }
+    throw new Error('ExifTool не найден на сервере.');
+  }
+
+  await fs.copyFile(file.localPath, outputPath);
+  await runCommand('exiftool', [...config.buildExifArgs(), '-overwrite_original', outputPath], { timeoutMs: 60000 });
+  return { outputPath, outputName };
+}
+
+async function processRemoveBackground(config, file) {
+  const outputName = safeOutputName(file.fileName, '.png');
+  const outputPath = path.join(file.workDir, outputName);
+
+  if (await commandExists('rembg')) {
+    await runCommand('rembg', ['i', file.localPath, outputPath], { timeoutMs: 180000 });
+    return { outputPath, outputName };
+  }
+
+  if (process.env.POOF_API_KEY) {
+    const resultBuffer = await removeBackgroundViaPoofApi(file.localPath);
+    await fs.writeFile(outputPath, resultBuffer);
+    return { outputPath, outputName };
+  }
+
+  throw new Error(
+    'Remove Background недоступен: локальный rembg не установлен на сервере, а переменная окружения POOF_API_KEY не задана.',
+  );
+}
+
+const MAX_TRANSCRIPT_LENGTH = 3500; // безопасный запас под лимит длины сообщения Telegram
+
+async function processVoiceToText(config, file) {
+  const text = await transcribeWithGroq(file.localPath);
+
+  if (!text) {
+    return { text: 'ℹ *Voice → Text*\n\n⚠️ Речь не распознана — файл может быть пустым или без разборчивой речи.' };
+  }
+
+  const trimmed = text.length > MAX_TRANSCRIPT_LENGTH
+    ? `${text.slice(0, MAX_TRANSCRIPT_LENGTH)}\n...(обрезано)`
+    : text;
+
+  // Расшифровка — произвольная человеческая речь и может содержать символы,
+  // ломающие Markdown-разметку (_, *, `, [, ]), поэтому экранируем перед отправкой —
+  // раньше это приводило к ошибке Telegram "can't parse entities" и результат
+  // подменялся сообщением об ошибке вместо самой расшифровки.
+  return { text: `🎤 *Voice → Text*\n\n${escapeMarkdown(trimmed)}` };
+}
+
+async function processStickerToPng(config, file) {
+  const ext = path.extname(file.fileName).toLowerCase();
+
+  if (ext === '.tgs') {
+    throw new Error('Анимированные стикеры (TGS) пока не поддерживаются — только статичные (WEBP) и видео-стикеры (WEBM).');
+  }
+
+  const outputName = safeOutputName(file.fileName, '.png');
+  const outputPath = path.join(file.workDir, outputName);
+
+  if (ext === '.webm') {
+    // Видео-стикер — берём первый кадр
+    await runFfmpeg(['-i', file.localPath, '-vframes', '1', outputPath]);
+  } else {
+    await runFfmpeg(['-i', file.localPath, outputPath]);
+  }
+
+  return { outputPath, outputName };
+}
+
+const OCR_LANGUAGE = 'rus+eng';
+const MAX_OCR_TEXT_LENGTH = 3500; // безопасный запас под лимит длины сообщения Telegram
+
+async function processImageToText(config, file) {
+  const worker = await createWorker(OCR_LANGUAGE);
+  let text;
+  try {
+    const { data } = await worker.recognize(file.localPath);
+    text = (data.text || '').trim();
+  } finally {
+    await worker.terminate();
+  }
+
+  if (!text) {
+    return { text: `${config.title}\n\n⚠️ Текст на изображении не найден.` };
+  }
+
+  const trimmed = text.length > MAX_OCR_TEXT_LENGTH ? `${text.slice(0, MAX_OCR_TEXT_LENGTH)}\n...(обрезано)` : text;
+  return { text: `${config.title}\n\n✅ Распознанный текст:\n\n${escapeMarkdown(trimmed)}` };
+}
+
+async function processMedia(config, file, params = {}) {
+  if (config.kind === 'metadata') {
+    return { text: await processMetadata(config, file) };
+  }
+
+  if (config.kind === 'groqTranscribe') {
+    return processVoiceToText(config, file);
+  }
+
+  if (config.kind === 'exiftool') {
+    return processWithExifTool(config, file);
+  }
+
+  if (config.kind === 'rembg') {
+    return processRemoveBackground(config, file);
+  }
+
+  if (config.kind === 'stickerToPng') {
+    return processStickerToPng(config, file);
+  }
+
+  if (config.kind === 'tesseractText') {
+    return processImageToText(config, file);
+  }
+
+  return processWithFfmpeg(config, file, params);
+}
+
+module.exports = { processMedia, runFfmpeg };
