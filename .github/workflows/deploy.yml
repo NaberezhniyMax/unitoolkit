@@ -21,7 +21,6 @@ jobs:
             [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 
             cd ~/unitoolkit
-            git fetch origin main
-            git reset --hard origin/main
+            git pull origin main
             npm ci
             pm2 restart unitool || pm2 start src/index.js --name unitool
