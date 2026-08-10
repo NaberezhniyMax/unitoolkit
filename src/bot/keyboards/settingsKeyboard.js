@@ -5,6 +5,7 @@ const SETTINGS_ITEMS = [
   { label: '👤 Profile', action: 'profile' },
   { label: '🧹 Auto Delete', action: 'auto_delete' },
   { label: '👁 Отображение', action: 'display' },
+  { label: '💬 Feedback', action: 'feedback' },
   { label: '📖 Help', action: 'help' },
   { label: '❓ FAQ', action: 'faq' },
   { label: '📝 Changelog', action: 'changelog' },

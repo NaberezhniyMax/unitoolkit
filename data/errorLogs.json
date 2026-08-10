@@ -1,0 +1,20 @@
+[
+  {
+    "message": "400: Bad Request: can't parse entities: Can't find end of the entity starting at byte offset 684",
+    "stack": "Error: 400: Bad Request: can't parse entities: Can't find end of the entity starting at byte offset 684\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:181:7\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-09T23:19:06.525Z"
+  },
+  {
+    "message": "400: Bad Request: can't parse entities: Can't find end of the entity starting at byte offset 684",
+    "stack": "Error: 400: Bad Request: can't parse entities: Can't find end of the entity starting at byte offset 684\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:181:7\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-09T23:19:11.940Z"
+  }
+]

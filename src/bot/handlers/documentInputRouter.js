@@ -2,6 +2,7 @@ const path = require('path');
 const documentsTools = require('../tools/documents');
 const mediaTools = require('../tools/media');
 const networkTools = require('../tools/network');
+const funTools = require('../tools/fun');
 const {
   getAwaitingInput,
   clearAwaitingInput,
@@ -27,7 +28,7 @@ async function handleIncomingFile(ctx, fileId, suggestedName, mimeType, fileSize
     return;
   }
 
-  const allFileTools = { ...documentsTools, ...mediaTools, ...networkTools };
+  const allFileTools = { ...documentsTools, ...mediaTools, ...networkTools, ...funTools };
   const tool = allFileTools[awaiting.tool];
   if (!tool || typeof tool.handleFileInput !== 'function') {
     clearAwaitingInput(ctx);
@@ -70,6 +71,14 @@ function registerDocumentInputRouter(bot) {
   bot.on('video', async (ctx) => {
     const video = ctx.message.video;
     await handleIncomingFile(ctx, video.file_id, video.file_name || `video-${Date.now()}.mp4`, video.mime_type, video.file_size, 'video');
+  });
+
+  bot.on('video_note', async (ctx) => {
+    // "Видео-кружки" (round video messages) — тот же mp4, просто без имени файла и
+    // mime_type в объекте от Telegram. Обрабатываем их как обычное видео, чтобы все
+    // инструменты раздела Video (конвертация, обрезка, сжатие и т.д.) работали одинаково.
+    const videoNote = ctx.message.video_note;
+    await handleIncomingFile(ctx, videoNote.file_id, `video-note-${Date.now()}.mp4`, 'video/mp4', videoNote.file_size, 'video');
   });
 
   bot.on('audio', async (ctx) => {

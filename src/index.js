@@ -9,10 +9,16 @@ const { registerDeveloperHandlers } = require('./bot/handlers/developerHandler')
 const { registerDocumentsHandlers } = require('./bot/handlers/documentsHandler');
 const { registerMediaHandlers } = require('./bot/handlers/mediaHandler');
 const { registerNetworkHandlers } = require('./bot/handlers/networkHandler');
+const { registerFunHandlers } = require('./bot/handlers/funHandler');
+const { registerUtilitiesHandlers } = require('./bot/handlers/utilitiesHandler');
+const { registerAdminHandlers } = require('./bot/handlers/adminHandler');
 const { registerTextInputRouter } = require('./bot/handlers/textInputRouter');
 const { registerDocumentInputRouter } = require('./bot/handlers/documentInputRouter');
 const { autoDeleteMiddleware } = require('./bot/middlewares/autoDeleteMiddleware');
 const { createDefaultSession, trackUserAction } = require('./utils/session');
+const { trackUser } = require('./utils/userStore');
+const { logError } = require('./utils/errorLogStore');
+const { isSectionEnabled } = require('./utils/toolAvailability');
 
 const token = process.env.BOT_TOKEN;
 
@@ -27,9 +33,30 @@ const bot = new Telegraf(token);
 bot.use(session({ defaultSession: createDefaultSession }));
 bot.use((ctx, next) => {
   trackUserAction(ctx);
+  trackUser(ctx.from);
   return next();
 });
 bot.use(autoDeleteMiddleware);
+
+// Гейт доступности разделов: если админ отключил раздел в Admin Panel → Доступность,
+// открыть его через главное меню нельзя (кроме самого администратора, для него разделы
+// всегда доступны, иначе он рискует сам себя заблокировать).
+bot.use((ctx, next) => {
+  const data = ctx.callbackQuery?.data;
+  const match = typeof data === 'string' && data.match(/^main:([a-z]+)$/);
+
+  if (match) {
+    const sectionId = match[1];
+    const adminId = process.env.ADMIN_ID;
+    const requesterIsAdmin = Boolean(adminId && ctx.from?.id && String(ctx.from.id) === String(adminId));
+
+    if (!requesterIsAdmin && !isSectionEnabled(sectionId)) {
+      return ctx.answerCbQuery('🚫 Раздел временно отключён администратором', { show_alert: true });
+    }
+  }
+
+  return next();
+});
 
 registerStartCommand(bot);
 registerHelpCommand(bot);
@@ -39,11 +66,15 @@ registerDeveloperHandlers(bot);
 registerDocumentsHandlers(bot);
 registerMediaHandlers(bot);
 registerNetworkHandlers(bot);
+registerFunHandlers(bot);
+registerUtilitiesHandlers(bot);
+registerAdminHandlers(bot);
 registerTextInputRouter(bot);
 registerDocumentInputRouter(bot);
 
 bot.catch((err, ctx) => {
   console.error(`Ошибка при обработке ${ctx.updateType}:`, err);
+  logError(err, { updateType: ctx.updateType, userId: ctx.from?.id });
   ctx.reply('⚠️ Произошла непредвиденная ошибка. Попробуйте еще раз или начните заново командой /start.').catch(() => {});
 });
 

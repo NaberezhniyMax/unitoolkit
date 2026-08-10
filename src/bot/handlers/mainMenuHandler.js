@@ -5,8 +5,9 @@ const { clearAwaitingInput, getUserSettings } = require('../../utils/session');
 const { renderMenu } = require('../../utils/navigation');
 
 // Разделы, которые пока не реализованы — по ТЗ им запрещено выдавать что-либо, кроме заглушки.
-// Documents и Network больше не заглушки: их открытие регистрируется в documentsHandler.js / networkHandler.js
-const STUB_SECTIONS = ['utilities'];
+// Documents, Network, Fun и Utilities больше не заглушки — их открытие регистрируется
+// в documentsHandler.js / networkHandler.js / funHandler.js / utilitiesHandler.js
+const STUB_SECTIONS = [];
 
 function registerMainMenuHandlers(bot) {
   bot.action('main:home', async (ctx) => {

@@ -1,0 +1,32 @@
+const { Markup } = require('telegraf');
+
+// Игры добавляются сюда по мере реализации (см. tools/fun/games/*).
+const FUN_GAME_ITEMS = [
+  ['🔢 Угадай число', 'guessNumber'],
+  ['❌⭕ Крестики-нолики', 'ticTacToe'],
+  ['🪢 Виселица', 'hangman'],
+  ['🧠 Викторина', 'trivia'],
+  ['🏙 Города', 'cities'],
+  ['🃏 Блэкджек', 'blackjack'],
+];
+
+const FUN_TOOL_ITEMS = [
+  ['🎲 Fun Fact', 'funFact'],
+  ['🗑 Anycrap', 'anycrap'],
+  ['🙈 Excuser', 'excuser'],
+  ['🥱 Useless Fact', 'uselessFact'],
+  ['🏷 Steam Sales', 'steamSales'],
+  ['🖼 Meme Generator', 'memeGenerator'],
+  ['📉 Demotivator', 'demotivator'],
+];
+
+function getFunMenuKeyboard() {
+  const rows = [
+    ...FUN_GAME_ITEMS.map(([label, key]) => [Markup.button.callback(label, `fun:tool:${key}`)]),
+    ...FUN_TOOL_ITEMS.map(([label, key]) => [Markup.button.callback(label, `fun:tool:${key}`)]),
+  ];
+  rows.push([Markup.button.callback('⬅ Назад', 'main:home')]);
+  return Markup.inlineKeyboard(rows);
+}
+
+module.exports = { FUN_GAME_ITEMS, FUN_TOOL_ITEMS, getFunMenuKeyboard };

@@ -13,6 +13,7 @@ const NETWORK_ITEMS = [
   ['🌎 IP Lookup', 'ipLookup'],
   ['🌐 Whois', 'whois'],
   ['🔗 URL Analyser', 'urlAnalyser'],
+  ['✂️ URL Shortener', 'urlShortener'],
   ['🍪 Cookie Parser', 'cookieParser'],
 ];
 

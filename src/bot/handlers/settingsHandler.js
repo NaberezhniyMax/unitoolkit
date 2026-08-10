@@ -8,6 +8,8 @@ const { SETTINGS_MENU_MESSAGE, IN_DEVELOPMENT_MESSAGE } = require('../../utils/m
 const { clearAwaitingInput, ensureToolkitSession, getUserSettings } = require('../../utils/session');
 const { renderMenu } = require('../../utils/navigation');
 const { SETTINGS_CONTENT } = require('../../content/settingsContent');
+const settingsTools = require('../tools/settings');
+const { showAdminMenu } = require('./adminHandler');
 
 function isAdmin(ctx) {
   const adminId = process.env.ADMIN_ID;
@@ -183,6 +185,10 @@ function registerSettingsHandlers(bot) {
     });
   });
 
+  Object.values(settingsTools).forEach((tool) => {
+    tool.registerActions(bot);
+  });
+
   bot.action('settings:admin_panel', async (ctx) => {
     if (!isAdmin(ctx)) {
       await ctx.answerCbQuery(IN_DEVELOPMENT_MESSAGE, { show_alert: true });
@@ -190,10 +196,7 @@ function registerSettingsHandlers(bot) {
     }
 
     await ctx.answerCbQuery();
-    await ctx.editMessageText(SETTINGS_CONTENT.admin_panel, {
-      parse_mode: 'Markdown',
-      ...getSettingsBackKeyboard(),
-    });
+    await showAdminMenu(ctx);
   });
 }
 

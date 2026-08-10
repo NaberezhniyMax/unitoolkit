@@ -17,6 +17,8 @@ const VIDEO_ITEMS = [
   ['ℹ Video Metadata', 'videoMetadata'],
   ['🎬 Merge Videos', 'mergeVideos'],
   ['⏱ Change FPS', 'changeFps'],
+  ['📝 Video → Text', 'videoToText'],
+  ['📉 Шакализатор', 'shakalizeVideo'],
 ];
 
 function getVideoMenuKeyboard() {

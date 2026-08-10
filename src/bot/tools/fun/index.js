@@ -1,0 +1,31 @@
+const funFact = require('./funFact');
+const anycrap = require('./anycrap');
+const excuser = require('./excuser');
+const uselessFact = require('./uselessFact');
+const steamSales = require('./steamSales');
+const memeGenerator = require('./memeGenerator');
+const demotivator = require('./demotivator');
+const guessNumber = require('./games/guessNumber');
+const ticTacToe = require('./games/ticTacToe');
+const hangman = require('./games/hangman');
+const trivia = require('./games/trivia');
+const cities = require('./games/cities');
+const blackjack = require('./games/blackjack');
+
+// Ключи должны совпадать с TOOL_NAME внутри каждого модуля —
+// именно по этому ключу textInputRouter/documentInputRouter находят нужный обработчик.
+module.exports = {
+  funFact,
+  anycrap,
+  excuser,
+  uselessFact,
+  steamSales,
+  memeGenerator,
+  demotivator,
+  guessNumber,
+  ticTacToe,
+  hangman,
+  trivia,
+  cities,
+  blackjack,
+};

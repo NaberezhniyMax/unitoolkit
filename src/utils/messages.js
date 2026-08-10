@@ -12,6 +12,8 @@ const NETWORK_MENU_MESSAGE = '🌐 *Network*\n\nВыберите инструм�
 const MEDIA_VIDEO_MENU_MESSAGE = '🎥 *Video*\n\nВыберите операцию:';
 const MEDIA_AUDIO_MENU_MESSAGE = '🎵 *Audio*\n\nВыберите операцию:';
 const MEDIA_IMAGES_MENU_MESSAGE = '🖼 *Images*\n\nВыберите операцию:';
+const FUN_MENU_MESSAGE = '🎉 *Fun*\n\nВыберите развлечение:';
+const UTILITIES_MENU_MESSAGE = '🧮 *Utilities*\n\nВыберите инструмент:';
 
 const FILE_TOO_LARGE_MESSAGE = '⚠️ Файл слишком большой. Telegram Bot API позволяет боту скачивать файлы размером до 20 МБ.';
 const GENERIC_FILE_ERROR_MESSAGE = '⚠️ Не удалось обработать файл. Проверьте, что он не повреждён, и попробуйте снова.';
@@ -30,6 +32,8 @@ module.exports = {
   MEDIA_VIDEO_MENU_MESSAGE,
   MEDIA_AUDIO_MENU_MESSAGE,
   MEDIA_IMAGES_MENU_MESSAGE,
+  FUN_MENU_MESSAGE,
+  UTILITIES_MENU_MESSAGE,
   FILE_TOO_LARGE_MESSAGE,
   GENERIC_FILE_ERROR_MESSAGE,
 };

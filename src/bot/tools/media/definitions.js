@@ -13,6 +13,36 @@ function ffmpegArgs(input, output, args) {
   return ['-i', input, ...args, output];
 }
 
+/**
+ * FFmpeg-фильтр atempo принимает множитель только в диапазоне 0.5–2.0 в большинстве
+ * сборок. Для более сильного ускорения (например 4×) нужно сцепить несколько
+ * atempo-фильтров подряд — эта функция раскладывает произвольный множитель
+ * на цепочку допустимых шагов и не меняет поведение для уже существующих
+ * пресетов (1.25×/1.5×/2× укладываются в один шаг, как и раньше).
+ */
+function atempoChain(speed) {
+  const target = Number(speed);
+  const steps = [];
+  let remaining = target;
+
+  while (remaining > 2.0) {
+    steps.push(2.0);
+    remaining /= 2.0;
+  }
+  while (remaining < 0.5) {
+    steps.push(0.5);
+    remaining /= 0.5;
+  }
+  steps.push(Number(remaining.toFixed(6)));
+
+  return steps.map((step) => `atempo=${step}`).join(',');
+}
+
+/** Видео не имеет ограничения диапазона, как atempo — просто множитель PTS = 1/скорость. */
+function ptsMultiplier(speed) {
+  return (1 / Number(speed)).toFixed(6);
+}
+
 async function mergeWithFfmpeg(files, outputExtension) {
   await ensureFfmpeg();
   const workDir = files[0].workDir;
@@ -108,10 +138,17 @@ const VIDEO_TOOLS = {
     category: 'video',
     mediaType: 'video',
     title: '⚡ *Speed Up*',
-    description: 'Ускоряет видеопоток в 2 раза.',
+    description: 'Ускоряет видеопоток в выбранное количество раз.',
+    presetPrompt: 'Во сколько раз ускорить?',
+    presets: [
+      { label: '1.25×', value: '1.25' },
+      { label: '1.5×', value: '1.5' },
+      { label: '2×', value: '2.0' },
+      { label: '4×', value: '4.0' },
+    ],
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-filter:v', 'setpts=0.5*PTS', '-an']),
+    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:v', `setpts=${ptsMultiplier(params.preset)}*PTS`, '-an']),
   },
   slowDownVideo: {
     key: 'slowDownVideo',
@@ -119,10 +156,16 @@ const VIDEO_TOOLS = {
     category: 'video',
     mediaType: 'video',
     title: '🐢 *Slow Down*',
-    description: 'Замедляет видеопоток в 2 раза.',
+    description: 'Замедляет видеопоток в выбранное количество раз.',
+    presetPrompt: 'Во сколько раз замедлить?',
+    presets: [
+      { label: '0.9×', value: '0.9' },
+      { label: '0.75×', value: '0.75' },
+      { label: '0.5×', value: '0.5' },
+    ],
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-filter:v', 'setpts=2.0*PTS', '-an']),
+    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:v', `setpts=${ptsMultiplier(params.preset)}*PTS`, '-an']),
   },
   reverseVideo: {
     key: 'reverseVideo',
@@ -190,6 +233,32 @@ const AUDIO_TOOLS = {
     description: 'Распознаёт речь в аудио/голосовом сообщении через Groq Whisper API (whisper-large-v3-turbo) и присылает текст.',
     hideDescription: true,
     kind: 'groqTranscribe',
+  },
+  videoToText: {
+    key: 'videoToText',
+    toolName: 'media_videoToText',
+    category: 'video',
+    mediaType: 'video',
+    title: '📝 *Video → Text*',
+    description: 'Извлекает звуковую дорожку из видео и распознаёт речь через Groq Whisper API (whisper-large-v3-turbo).',
+    hideDescription: true,
+    kind: 'videoTranscribe',
+  },
+  shakalizeVideo: {
+    key: 'shakalizeVideo',
+    toolName: 'media_shakalizeVideo',
+    category: 'video',
+    mediaType: 'video',
+    title: '📉 *Шакализатор*',
+    description: 'Ухудшает качество видео — будто снято на старый телефон и пересжато десять раз.',
+    outputExtension: '.mp4',
+    outputAs: 'video',
+    // Пикселизация кадра + сниженный fps + шум/цвет как у blurImage-версии + низкий битрейт
+    // видео и звука — комплексный эффект «древнего устройства».
+    buildArgs: (input, output) => ffmpegArgs(input, output, [
+      '-vf', 'scale=iw*0.2:ih*0.2:flags=bilinear,scale=iw*5:ih*5:flags=neighbor,fps=15,noise=alls=14:allf=t,eq=saturation=0.65:contrast=1.15',
+      '-b:v', '250k', '-b:a', '48k', '-ar', '22050',
+    ]),
   },
   mp3ToVoice: {
     key: 'mp3ToVoice',
@@ -286,10 +355,11 @@ const AUDIO_TOOLS = {
       { label: '1.25×', value: '1.25' },
       { label: '1.5×', value: '1.5' },
       { label: '2×', value: '2.0' },
+      { label: '4×', value: '4.0' },
     ],
     outputExtension: '.mp3',
     outputAs: 'audio',
-    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:a', `atempo=${params.preset}`, '-vn']),
+    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:a', atempoChain(params.preset), '-vn']),
   },
   slowDownAudio: {
     key: 'slowDownAudio',
@@ -306,7 +376,7 @@ const AUDIO_TOOLS = {
     ],
     outputExtension: '.mp3',
     outputAs: 'audio',
-    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:a', `atempo=${params.preset}`, '-vn']),
+    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:a', atempoChain(params.preset), '-vn']),
   },
   reverseAudio: {
     key: 'reverseAudio',
@@ -427,6 +497,22 @@ const IMAGE_TOOLS = {
     outputExtension: '.jpg',
     outputAs: 'photo',
     buildArgs: (input, output) => ffmpegArgs(input, output, ['-vf', 'boxblur=8:1', '-q:v', '3']),
+  },
+  shakalizeImage: {
+    key: 'shakalizeImage',
+    toolName: 'media_shakalizeImage',
+    category: 'images',
+    mediaType: 'image',
+    title: '📉 *Шакализатор*',
+    description: 'Ухудшает качество фото — будто снято и переслано десять раз на старом кнопочном телефоне.',
+    outputExtension: '.jpg',
+    outputAs: 'photo',
+    // Пикселизация (даунскейл ближайшим соседом с апскейлом обратно), шум и сниженная
+    // насыщенность/резкость + тяжёлое JPEG-сжатие (-q:v ближе к 31 — низкое качество).
+    buildArgs: (input, output) => ffmpegArgs(input, output, [
+      '-vf', 'scale=iw*0.2:ih*0.2:flags=bilinear,scale=iw*5:ih*5:flags=neighbor,noise=alls=18:allf=t,eq=saturation=0.65:contrast=1.15',
+      '-q:v', '30',
+    ]),
   },
   imageMetadata: {
     key: 'imageMetadata',

@@ -10,6 +10,7 @@ const portScanner = require('./portScanner');
 const ipLookup = require('./ipLookup');
 const whois = require('./whois');
 const urlAnalyser = require('./urlAnalyser');
+const urlShortener = require('./urlShortener');
 const cookieParser = require('./cookieParser');
 
 // Ключи должны совпадать с TOOL_NAME внутри каждого модуля —
@@ -27,5 +28,6 @@ module.exports = {
   ipLookup,
   whois,
   urlAnalyser,
+  urlShortener,
   cookieParser,
 };

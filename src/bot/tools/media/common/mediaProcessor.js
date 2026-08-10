@@ -220,6 +220,33 @@ async function processVoiceToText(config, file) {
   return { text: `🎤 *Voice → Text*\n\n${escapeMarkdown(trimmed)}` };
 }
 
+/**
+ * Video → Text: сначала извлекает звуковую дорожку из видео во временный mp3
+ * (ffmpeg), затем распознаёт её тем же Groq Whisper API, что и Voice → Text.
+ * Временный аудиофайл удаляется сразу после распознавания, независимо от результата.
+ */
+async function processVideoToText(config, file) {
+  const audioName = safeOutputName(file.fileName, '.mp3');
+  const audioPath = path.join(file.workDir, `extracted-${audioName}`);
+  await runFfmpeg(['-i', file.localPath, '-vn', '-ar', '16000', '-ac', '1', '-b:a', '64k', audioPath]);
+
+  try {
+    const text = await transcribeWithGroq(audioPath);
+
+    if (!text) {
+      return { text: `${config.title}\n\n⚠️ Речь не распознана — в видео может не быть разборчивой речи или звуковой дорожки.` };
+    }
+
+    const trimmed = text.length > MAX_TRANSCRIPT_LENGTH
+      ? `${text.slice(0, MAX_TRANSCRIPT_LENGTH)}\n...(обрезано)`
+      : text;
+
+    return { text: `${config.title}\n\n${escapeMarkdown(trimmed)}` };
+  } finally {
+    await fs.unlink(audioPath).catch(() => {});
+  }
+}
+
 async function processStickerToPng(config, file) {
   const ext = path.extname(file.fileName).toLowerCase();
 
@@ -268,6 +295,10 @@ async function processMedia(config, file, params = {}) {
 
   if (config.kind === 'groqTranscribe') {
     return processVoiceToText(config, file);
+  }
+
+  if (config.kind === 'videoTranscribe') {
+    return processVideoToText(config, file);
   }
 
   if (config.kind === 'exiftool') {

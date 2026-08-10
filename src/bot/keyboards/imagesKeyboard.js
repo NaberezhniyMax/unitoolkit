@@ -7,6 +7,7 @@ const IMAGE_ITEMS = [
   ['💧 Watermark', 'watermarkImage'],
   ['🖼 Remove Background', 'removeBackground'],
   ['🎨 Blur', 'blurImage'],
+  ['📉 Шакализатор', 'shakalizeImage'],
   ['📷 Metadata', 'imageMetadata'],
   ['🧹 Remove Metadata', 'removeImageMetadata'],
   ['✏ Change Metadata', 'changeImageMetadata'],
