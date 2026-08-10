@@ -23,4 +23,4 @@ jobs:
             cd ~/unitoolkit
             git pull origin main
             npm ci
-            pm2 restart unitool
+            pm2 restart unitool || pm2 start src/index.js --name unitool
