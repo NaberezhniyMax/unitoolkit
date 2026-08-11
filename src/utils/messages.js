@@ -1,4 +1,4 @@
-const WELCOME_MESSAGE = '🧰 *Toolkit*\n\nВыберите раздел, с которым хотите работать:\n\n Или просто пришлите файл!';
+const WELCOME_MESSAGE = '🧰 *Toolkit*\n\nВыберите раздел, с которым хотите работать:\n\nИли просто пришлите файл!';
 const DEVELOPER_MENU_MESSAGE = '💻 *Developer*\n\nВыберите инструмент:';
 const SETTINGS_MENU_MESSAGE = '⚙ *Settings*\n\nВыберите раздел настроек:';
 const IN_DEVELOPMENT_MESSAGE = '🚧 Раздел находится в разработке.';
