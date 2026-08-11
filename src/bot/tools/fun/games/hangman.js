@@ -1,20 +1,18 @@
 const { backOnly } = require('../../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../../../utils/session');
 const { editGameMessage, deleteUserMessage, gameOverKeyboard, randomInt } = require('../common/gameMessage');
+const { getList } = require('../../../../utils/contentStore');
 
 const TOOL_NAME = 'hangman';
 const TITLE = '🪢 *Виселица*';
 const MAX_WRONG = 6;
 
-const WORDS = [
-  'программа', 'клавиатура', 'монитор', 'интернет', 'браузер', 'телефон',
-  'вокзал', 'самолет', 'ракета', 'горизонт', 'библиотека', 'путешествие',
-  'облако', 'дождь', 'снежинка', 'вулкан', 'океан', 'корабль',
-  'художник', 'музыка', 'гитара', 'фотография', 'вдохновение', 'приключение',
-  'светофор', 'велосипед', 'подъезд', 'холодильник', 'сковорода', 'бутерброд',
-  'апельсин', 'земляника', 'подсолнух', 'бабочка', 'черепаха', 'крокодил',
-  'алфавит', 'загадка', 'секрет', 'удивление',
-];
+// Словарь слов читается из data/content-hangmanWords.json через contentStore (стартовые
+// значения — content/hangmanWords.js), а не зашит в код — можно редактировать через
+// Admin Panel → Контент без перезапуска бота.
+function getWords() {
+  return getList('hangmanWords');
+}
 
 const STAGES = [
   '```\n ______\n|      \n|      \n|      \n|      \n|_____\n```',
@@ -43,7 +41,8 @@ function renderState({ word, guessed, wrong }) {
 }
 
 async function startGame(ctx) {
-  const word = WORDS[randomInt(0, WORDS.length - 1)];
+  const words = getWords();
+  const word = words[randomInt(0, words.length - 1)];
   const messageId = ctx.callbackQuery.message.message_id;
   const state = { word, guessed: [], wrong: 0, messageId };
 

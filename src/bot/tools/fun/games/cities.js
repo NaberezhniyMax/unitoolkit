@@ -1,42 +1,20 @@
 const { Markup } = require('telegraf');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../../../utils/session');
 const { editGameMessage, deleteUserMessage, gameOverKeyboard } = require('../common/gameMessage');
+const { getList } = require('../../../../utils/contentStore');
 
 const TOOL_NAME = 'cities';
 const TITLE = '🏙 *Города*';
 const MAX_VISIBLE_HISTORY = 24;
 const SKIP_ENDING_LETTERS = ['ь', 'ъ', 'ы'];
 
-// Небольшой встроенный словарь городов России и СНГ. Покрывает большинство букв,
-// на которые обычно попадает игра. Внешний API не требуется — правила игры простые.
-const CITIES = [
-  'Москва', 'Астрахань', 'Нижний Новгород', 'Дубна', 'Архангельск', 'Курск',
-  'Смоленск', 'Казань', 'Ярославль', 'Воронеж', 'Владивосток', 'Калининград',
-  'Дербент', 'Тамбов', 'Волгоград', 'Дмитров', 'Владимир', 'Ростов-на-Дону',
-  'Тверь', 'Рязань', 'Новороссийск', 'Краснодар', 'Екатеринбург', 'Гатчина',
-  'Иркутск', 'Кострома', 'Анадырь', 'Рыбинск', 'Новосибирск', 'Кемерово',
-  'Омск', 'Красноярск', 'Уфа', 'Абакан', 'Норильск', 'Липецк',
-  'Курган', 'Нальчик', 'Чебоксары', 'Йошкар-Ола', 'Александров', 'Валдай',
-  'Тула', 'Алушта', 'Тюмень', 'Няндома', 'Азов', 'Владикавказ',
-  'Дудинка', 'Клин', 'Великий Новгород', 'Дно', 'Одинцово', 'Обнинск',
-  'Новочеркасск', 'Каспийск', 'Калуга', 'Ангарск', 'Кировск', 'Кисловодск',
-  'Кузнецк', 'Керчь', 'Чита', 'Азнакаево', 'Ейск', 'Кызыл',
-  'Люберцы', 'Ярцево', 'Оренбург', 'Гагарин', 'Наро-Фоминск', 'Кинешма',
-  'Мурманск', 'Курганинск', 'Магадан', 'Находка', 'Ачинск', 'Кинель',
-  'Ливны', 'Луга', 'Гдов', 'Всеволожск', 'Мытищи', 'Ижевск',
-  'Джанкой', 'Апатиты', 'Ставрополь', 'Пенза', 'Ясногорск', 'Задонск',
-  'Ноябрьск', 'Кириши', 'Ишим', 'Мичуринск', 'Новокузнецк', 'Каргополь',
-  'Луховицы', 'Углич', 'Чехов', 'Волжск', 'Кириллов', 'Волоколамск',
-  'Пятигорск', 'Гродно', 'Одесса', 'Севастополь', 'Липки', 'Ирбит',
-  'Тобольск', 'Аксай', 'Александровск', 'Каменск-Уральский', 'Гурьевск', 'Тольятти',
-  'Ялта', 'Анапа', 'Артём', 'Мурино', 'Орёл', 'Лабинск',
-  'Копейск', 'Кулебаки', 'Курчатов', 'Тихвин', 'Верхотурье', 'Егорьевск',
-  'Ершов', 'Волгодонск', 'Хабаровск', 'Новоуральск', 'Североморск', 'Балашиха',
-  'Барнаул', 'Белгород', 'Брянск', 'Бийск', 'Батайск', 'Железногорск',
-  'Жуковский', 'Житомир', 'Цимлянск', 'Цнинский', 'Шахты', 'Шуя',
-  'Щёлково', 'Щербинка', 'Элиста', 'Энгельс', 'Эжва', 'Юрга',
-  'Южно-Сахалинск', 'Юрьев-Польский', 'Феодосия', 'Фрязино', 'Фурманов',
-];
+// Словарь городов больше не зашит в код — читается из data/content-cities.json через
+// contentStore (стартовые значения — content/cities.js). Редактируется в реальном
+// времени через Admin Panel → Контент, поэтому список читается заново на каждый вызов,
+// а не кэшируется в модуле.
+function getCities() {
+  return getList('cities');
+}
 
 function normalizeWord(word) {
   return String(word)
@@ -57,7 +35,7 @@ function computeNextLetter(normalizedCity) {
 }
 
 function findBotCity(letter, usedSet) {
-  const candidates = CITIES.filter((city) => {
+  const candidates = getCities().filter((city) => {
     const normalized = normalizeWord(city);
     return normalized.charAt(0) === letter && !usedSet.has(normalized);
   });
@@ -81,7 +59,7 @@ function validateUserCity(rawText, requiredLetter, usedSet) {
     return { ok: false, reason: `Город должен начинаться на букву «${requiredLetter.toUpperCase()}».` };
   }
 
-  const known = CITIES.find((city) => normalizeWord(city) === normalized);
+  const known = getCities().find((city) => normalizeWord(city) === normalized);
   if (!known) {
     return { ok: false, reason: 'Не знаю такого города 🤔 Попробуйте другой.' };
   }
@@ -185,7 +163,7 @@ async function handleHint(ctx) {
 
 function findBestOpeningLetter(usedSet) {
   const counts = new Map();
-  CITIES.forEach((city) => {
+  getCities().forEach((city) => {
     const normalized = normalizeWord(city);
     if (usedSet.has(normalized)) return;
     const letter = normalized.charAt(0);

@@ -8,6 +8,8 @@ const FUN_GAME_ITEMS = [
   ['🧠 Викторина', 'trivia'],
   ['🏙 Города', 'cities'],
   ['🃏 Блэкджек', 'blackjack'],
+  ['🎰 Слот-машина', 'slotMachine'],
+  ['🧠 Правда или действие', 'truthOrDare'],
 ];
 
 const FUN_TOOL_ITEMS = [

@@ -4,6 +4,8 @@ const VIDEO_ITEMS = [
   ['⭕ Video → Circle', 'videoToCircle'],
   ['🎞 Video → GIF', 'videoToGif'],
   ['🎵 Video → MP3', 'videoToMp3'],
+  ['📝 Video → Text', 'videoToText'],
+  ['📉 Шакализатор', 'shakalizeVideo'],
   ['🔇 Remove Audio', 'removeAudio'],
   ['🎙 Extract Audio', 'extractAudio'],
   ['✂ Trim Video', 'trimVideo'],
@@ -11,14 +13,12 @@ const VIDEO_ITEMS = [
   ['⚡ Speed Up', 'speedUpVideo'],
   ['🐢 Slow Down', 'slowDownVideo'],
   ['🔄 Reverse Video', 'reverseVideo'],
-  ['📸 Generate Thumbnail', 'generateThumbnail'],
   ['📐 Resize Video', 'resizeVideo'],
   ['💧 Add Watermark', 'addWatermarkVideo'],
-  ['ℹ Video Metadata', 'videoMetadata'],
   ['🎬 Merge Videos', 'mergeVideos'],
   ['⏱ Change FPS', 'changeFps'],
-  ['📝 Video → Text', 'videoToText'],
-  ['📉 Шакализатор', 'shakalizeVideo'],
+  ['ℹ Video Metadata', 'videoMetadata'],
+  
 ];
 
 function getVideoMenuKeyboard() {

@@ -70,7 +70,7 @@ async function resolveVideo(pageUrl) {
     try {
       return await resolveViaTiklydown(pageUrl);
     } catch (fallbackErr) {
-      throw new TikTokError('Оба сервиса для скачивания сейчас недоступны или не смогли найти это видео.');
+      throw new TikTokError('Не отвечают сервисы для скачивания, ни основной не запасной(. Попробуй позже. Или проверь ссылку');
     }
   }
 }
@@ -109,7 +109,7 @@ async function handleTextInput(ctx, text) {
 
   const match = String(text || '').trim().match(TIKTOK_URL_PATTERN);
   if (!match) {
-    await ctx.reply(`${TITLE}\n\n⚠️ Это не похоже на ссылку TikTok. Пришлите полный URL видео.`, {
+    await ctx.reply(`${TITLE}\n\n⚠️ Это не похоже на ссылку TikTok. Пришли полный URL видео. Или нажми: Поделиться -> Telegram -> Toolkit`, {
       parse_mode: 'Markdown',
       ...backOnly('main:utilities'),
     });
@@ -125,7 +125,8 @@ async function handleTextInput(ctx, text) {
 
     await deleteProcessingMessage(ctx, processingMsg);
 
-    const caption = title ? `${TITLE}\n\n${escapeMarkdown(title.slice(0, 200))}` : TITLE;
+    // полученное видео
+    const caption = title ? `${TITLE}\n\n ${escapeMarkdown(title.slice(0, 200))}\n\nПоделиться 👉 Telegram 👉 Toolkit` : TITLE;
     await ctx.replyWithVideo(
       { source: buffer, filename: `tiktok-${Date.now()}.mp4` },
       { caption, parse_mode: 'Markdown', ...backOnly('main:utilities') },

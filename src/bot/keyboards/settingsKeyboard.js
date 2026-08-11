@@ -5,17 +5,17 @@ const SETTINGS_ITEMS = [
   { label: '👤 Profile', action: 'profile' },
   { label: '🧹 Auto Delete', action: 'auto_delete' },
   { label: '👁 Отображение', action: 'display' },
-  { label: '💬 Feedback', action: 'feedback' },
   { label: '📖 Help', action: 'help' },
   { label: '❓ FAQ', action: 'faq' },
-  { label: '📝 Changelog', action: 'changelog' },
-  { label: '📜 Terms of Service', action: 'terms_of_service' },
-  { label: '🔒 Privacy Policy', action: 'privacy_policy' },
+  { label: '📝 DevBlog', action: 'changelog' },
+  { label: '📜 Terms of Service (Ru/En)', url: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11' },
+  { label: '🔒 Privacy Policy (Ru/En)', url: 'https://telegra.ph/Privacy-Policy-Toolkit-08-11' },
+  { label: '💬 Feedback', action: 'feedback' },
 ];
 
 function getSettingsMenuKeyboard(isAdmin = false) {
   const rows = SETTINGS_ITEMS.map((item) => [
-    Markup.button.callback(item.label, `settings:${item.action}`),
+    item.url ? Markup.button.url(item.label, item.url) : Markup.button.callback(item.label, `settings:${item.action}`),
   ]);
 
   if (isAdmin) {

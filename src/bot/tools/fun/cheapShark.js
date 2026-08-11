@@ -1,4 +1,4 @@
-const { backOnly } = require('../../keyboards/navigationKeyboard');
+/* const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { escapeMarkdown } = require('../network/common/textSafety');
 const { fetchJson, FunApiError } = require('./common/funApiClient');
 
@@ -49,3 +49,4 @@ function registerActions(bot) {
 }
 
 module.exports = { TOOL_NAME, registerActions };
+*/

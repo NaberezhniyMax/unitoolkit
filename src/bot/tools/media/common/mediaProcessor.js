@@ -148,10 +148,30 @@ async function processMetadata(config, file) {
   return formatMetadata(metadata, file, config.mediaType);
 }
 
+/**
+ * Проверяет через ffprobe, есть ли в файле аудиопоток. Используется инструментами вроде
+ * Speed Up/Slow Down/Reverse Video (needsAudioProbe: true в definitions.js), чтобы не
+ * пытаться применить аудиофильтр к видео без звука — ffmpeg в этом случае падает с
+ * ошибкой ("Stream specifier ':a' in filtergraph ... matches no streams"). Любая ошибка
+ * ffprobe трактуется как "звука нет" — инструмент в этом случае просто обработает видео
+ * без звука, как и раньше, а не упадёт целиком.
+ */
+async function probeHasAudio(filePath) {
+  try {
+    const metadata = await readFfprobe(filePath);
+    return (metadata.streams || []).some((stream) => stream.codec_type === 'audio');
+  } catch (err) {
+    return false;
+  }
+}
+
 async function processWithFfmpeg(config, file, params) {
   const outputName = safeOutputName(file.fileName, config.outputExtension);
   const outputPath = path.join(file.workDir, outputName);
-  const args = config.buildArgs(file.localPath, outputPath, params);
+  const effectiveParams = config.needsAudioProbe
+    ? { ...params, hasAudio: await probeHasAudio(file.localPath) }
+    : params;
+  const args = config.buildArgs(file.localPath, outputPath, effectiveParams);
   await runFfmpeg(args);
   return { outputPath, outputName };
 }

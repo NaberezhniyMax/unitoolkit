@@ -8,7 +8,7 @@ const MAX_INPUT_LENGTH = 80;
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitText', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте текст или код, который нужно закодировать (формат Code128 — поддерживает буквы, цифры и большинство символов):`, {
+  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте текст или код, который нужно закодировать (формат Code128 - поддерживает буквы, цифры и большинство символов):`, {
     parse_mode: 'Markdown',
     ...backOnly('main:utilities'),
   });

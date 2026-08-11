@@ -16,5 +16,104 @@
       "userId": 786419802
     },
     "createdAt": "2026-08-09T23:19:11.940Z"
+  },
+  {
+    "message": "400: Bad Request: query is too old and response timeout expired or query ID is invalid",
+    "stack": "Error: 400: Bad Request: query is too old and response timeout expired or query ID is invalid\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:118:5\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T13:18:13.810Z"
+  },
+  {
+    "message": "400: Bad Request: query is too old and response timeout expired or query ID is invalid",
+    "stack": "Error: 400: Bad Request: query is too old and response timeout expired or query ID is invalid\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:118:5\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T13:18:13.825Z"
+  },
+  {
+    "message": "400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message",
+    "stack": "Error: 400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async showContentType (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:194:3)\n    at async resetContent (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:246:3)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:343:5\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:310:7\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T13:26:27.908Z"
+  },
+  {
+    "message": "400: Bad Request: query is too old and response timeout expired or query ID is invalid",
+    "stack": "Error: 400: Bad Request: query is too old and response timeout expired or query ID is invalid\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:309:7\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T13:27:22.316Z"
+  },
+  {
+    "message": "400: Bad Request: query is too old and response timeout expired or query ID is invalid",
+    "stack": "Error: 400: Bad Request: query is too old and response timeout expired or query ID is invalid\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:309:7\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T13:27:22.332Z"
+  },
+  {
+    "message": "400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message",
+    "stack": "Error: 400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async showContentType (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:194:3)\n    at async resetContent (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:246:3)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:343:5\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:310:7\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T13:27:50.276Z"
+  },
+  {
+    "message": "400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message",
+    "stack": "Error: 400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async showContentType (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:194:3)\n    at async resetContent (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:246:3)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:343:5\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\adminHandler.js:310:7\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T13:28:41.899Z"
+  },
+  {
+    "message": "400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"",
+    "stack": "Error: 400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async ctx.reply (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\middlewares\\autoDeleteMiddleware.js:62:21)\n    at async renderMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\utils\\navigation.js:45:5)\n    at async showSettingsMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:98:3)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:121:5\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T15:26:17.793Z"
+  },
+  {
+    "message": "400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"",
+    "stack": "Error: 400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async ctx.reply (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\middlewares\\autoDeleteMiddleware.js:62:21)\n    at async renderMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\utils\\navigation.js:45:5)\n    at async showSettingsMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:98:3)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:121:5\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T15:26:20.281Z"
+  },
+  {
+    "message": "400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"",
+    "stack": "Error: 400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async ctx.reply (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\middlewares\\autoDeleteMiddleware.js:62:21)\n    at async renderMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\utils\\navigation.js:45:5)\n    at async showSettingsMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:98:3)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:121:5\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T15:29:24.588Z"
+  },
+  {
+    "message": "400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"",
+    "stack": "Error: 400: Bad Request: can't parse InlineKeyboardButton: Can't find field \"text\"\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async ctx.reply (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\middlewares\\autoDeleteMiddleware.js:62:21)\n    at async renderMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\utils\\navigation.js:45:5)\n    at async showSettingsMenu (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:98:3)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\settingsHandler.js:121:5\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-11T15:29:27.206Z"
   }
 ]

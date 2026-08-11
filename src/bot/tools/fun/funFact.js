@@ -20,7 +20,7 @@ async function showFact(ctx) {
       ...backOnly('fun:home'),
     });
   } catch (err) {
-    const message = err instanceof FunApiError ? err.message : 'Не удалось получить факт.';
+    const message = err instanceof FunApiError ? err.message : 'Не удалось получить факт. Возможно api сломался';
     await ctx.editMessageText(`${TITLE}\n\n❌ ${message}`, {
       parse_mode: 'Markdown',
       ...backOnly('fun:home'),

@@ -8,7 +8,7 @@ const MAX_LENGTH = 2000;
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitText', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Напишите отзыв, идею или сообщите о проблеме — мы прочитаем каждое сообщение.`, {
+  await ctx.editMessageText(`${TITLE} \n\n Есть идеи или предложения?\n\n ✏️ Напишите отзыв, идею или сообщите о проблеме - я прочитаю каждое сообщение.`, {
     parse_mode: 'Markdown',
     ...getSettingsBackKeyboard(),
   });

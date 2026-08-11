@@ -3,7 +3,7 @@ const { escapeMarkdown } = require('../network/common/textSafety');
 const { fetchJson, FunApiError } = require('./common/funApiClient');
 
 const TOOL_NAME = 'excuser';
-const TITLE = '🙈 *Excuser*';
+const TITLE = '🙈 *Excuser(онли инглиш(..)*';
 const API_URL = 'https://excuser-three.vercel.app/v1/excuse';
 
 async function showExcuse(ctx) {

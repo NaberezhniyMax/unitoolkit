@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
  */
 class ToolUnavailableError extends Error {
   constructor(binaryName) {
-    super(`Системный компонент "${binaryName}" не установлен на сервере.`);
+    super(`Системный компонент "${binaryName}" не установлен на сервере. \n Напиши об этом в Настройки 👉 Feedback`);
     this.name = 'ToolUnavailableError';
     this.binaryName = binaryName;
   }

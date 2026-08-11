@@ -1,0 +1,102 @@
+const { readJson, writeJson } = require('./dataStore');
+const { DEFAULT_CITIES } = require('../content/cities');
+const { DEFAULT_HANGMAN_WORDS } = require('../content/hangmanWords');
+const { DEFAULT_TRUTH_QUESTIONS, DEFAULT_DARE_QUESTIONS } = require('../content/truthOrDare');
+
+// Реестр редактируемых словарей контента. Каждый словарь — простой список строк,
+// хранится в своём JSON-файле в data/ (readJson/writeJson из dataStore.js уже умеют
+// безопасно читать/писать с fallback на дефолт и атомарной записью через .tmp-файл).
+// Игры (cities.js, hangman.js, truthOrDare.js) читают список каждый раз заново через
+// getList(), поэтому правки из Admin Panel применяются сразу, без перезапуска бота.
+const CONTENT_DEFS = {
+  cities: {
+    file: 'content-cities.json',
+    defaults: DEFAULT_CITIES,
+    label: '🏙 Города',
+    gameLabel: 'Города',
+  },
+  hangmanWords: {
+    file: 'content-hangmanWords.json',
+    defaults: DEFAULT_HANGMAN_WORDS,
+    label: '🪢 Слова (Виселица)',
+    gameLabel: 'Виселица',
+  },
+  truth: {
+    file: 'content-truth.json',
+    defaults: DEFAULT_TRUTH_QUESTIONS,
+    label: '🙈 Правда — вопросы',
+    gameLabel: 'Правда или действие',
+  },
+  dare: {
+    file: 'content-dare.json',
+    defaults: DEFAULT_DARE_QUESTIONS,
+    label: '🔥 Действие — задания',
+    gameLabel: 'Правда или действие',
+  },
+};
+
+const CONTENT_KEYS = Object.keys(CONTENT_DEFS);
+
+function getDef(key) {
+  const def = CONTENT_DEFS[key];
+  if (!def) throw new Error(`Неизвестный ключ контента: ${key}`);
+  return def;
+}
+
+function getList(key) {
+  const def = getDef(key);
+  const list = readJson(def.file, def.defaults);
+  return Array.isArray(list) && list.length ? list : def.defaults;
+}
+
+function setList(key, items) {
+  const def = getDef(key);
+  writeJson(def.file, items);
+  return items;
+}
+
+/** Добавляет один или несколько элементов (пустые строки и дубликаты отбрасываются). */
+function addItems(key, newItems) {
+  const items = getList(key);
+  const existingNormalized = new Set(items.map((item) => item.trim().toLowerCase()));
+  const added = [];
+
+  for (const raw of newItems) {
+    const value = String(raw || '').trim();
+    if (!value) continue;
+    const normalized = value.toLowerCase();
+    if (existingNormalized.has(normalized)) continue;
+    existingNormalized.add(normalized);
+    items.push(value);
+    added.push(value);
+  }
+
+  if (added.length) setList(key, items);
+  return { items, added };
+}
+
+/** index — 0-based позиция в списке getList(key). */
+function removeItemAt(key, index) {
+  const items = getList(key);
+  if (index < 0 || index >= items.length) return { items, removed: null };
+  const [removed] = items.splice(index, 1);
+  setList(key, items);
+  return { items, removed };
+}
+
+function resetToDefaults(key) {
+  const def = getDef(key);
+  const items = [...def.defaults];
+  setList(key, items);
+  return items;
+}
+
+module.exports = {
+  CONTENT_DEFS,
+  CONTENT_KEYS,
+  getList,
+  setList,
+  addItems,
+  removeItemAt,
+  resetToDefaults,
+};

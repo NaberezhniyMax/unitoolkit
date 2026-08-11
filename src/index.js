@@ -81,7 +81,7 @@ bot.catch((err, ctx) => {
 
 async function configureBotMenu() {
   await bot.telegram.setMyCommands([
-    { command: 'start', description: 'Перезапустить бота ' },
+    { command: 'start', description: 'Перезапустить бота' },
     { command: 'help', description: 'Справка по Toolkit' },
   ]);
   // Показывает список команд по кнопке "Меню" рядом с полем ввода сообщения

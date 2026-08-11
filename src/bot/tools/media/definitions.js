@@ -138,7 +138,7 @@ const VIDEO_TOOLS = {
     category: 'video',
     mediaType: 'video',
     title: '⚡ *Speed Up*',
-    description: 'Ускоряет видеопоток в выбранное количество раз.',
+    description: 'Ускоряет видео (и звук, если он есть) в выбранное количество раз.',
     presetPrompt: 'Во сколько раз ускорить?',
     presets: [
       { label: '1.25×', value: '1.25' },
@@ -148,7 +148,14 @@ const VIDEO_TOOLS = {
     ],
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:v', `setpts=${ptsMultiplier(params.preset)}*PTS`, '-an']),
+    // needsAudioProbe: mediaProcessor перед вызовом buildArgs проверяет ffprobe'ом,
+    // есть ли у файла аудиодорожка, и передаёт результат в params.hasAudio — так атемпо
+    // не пытается применяться к видео без звука (ffmpeg иначе падает с ошибкой фильтра).
+    needsAudioProbe: true,
+    buildArgs: (input, output, params) => ffmpegArgs(input, output, [
+      '-filter:v', `setpts=${ptsMultiplier(params.preset)}*PTS`,
+      ...(params.hasAudio ? ['-filter:a', atempoChain(params.preset), '-c:a', 'aac', '-b:a', '192k'] : ['-an']),
+    ]),
   },
   slowDownVideo: {
     key: 'slowDownVideo',
@@ -156,7 +163,7 @@ const VIDEO_TOOLS = {
     category: 'video',
     mediaType: 'video',
     title: '🐢 *Slow Down*',
-    description: 'Замедляет видеопоток в выбранное количество раз.',
+    description: 'Замедляет видео (и звук, если он есть) в выбранное количество раз.',
     presetPrompt: 'Во сколько раз замедлить?',
     presets: [
       { label: '0.9×', value: '0.9' },
@@ -165,7 +172,11 @@ const VIDEO_TOOLS = {
     ],
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output, params) => ffmpegArgs(input, output, ['-filter:v', `setpts=${ptsMultiplier(params.preset)}*PTS`, '-an']),
+    needsAudioProbe: true,
+    buildArgs: (input, output, params) => ffmpegArgs(input, output, [
+      '-filter:v', `setpts=${ptsMultiplier(params.preset)}*PTS`,
+      ...(params.hasAudio ? ['-filter:a', atempoChain(params.preset), '-c:a', 'aac', '-b:a', '192k'] : ['-an']),
+    ]),
   },
   reverseVideo: {
     key: 'reverseVideo',
@@ -173,10 +184,13 @@ const VIDEO_TOOLS = {
     category: 'video',
     mediaType: 'video',
     title: '🔄 *Reverse Video*',
-    description: 'Разворачивает видеопоток в обратном направлении.',
+    description: 'Разворачивает в обратном направлении видео и звук (если он есть).',
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-vf', 'reverse', '-an']),
+    needsAudioProbe: true,
+    buildArgs: (input, output, params) => ffmpegArgs(input, output, params.hasAudio
+      ? ['-vf', 'reverse', '-af', 'areverse', '-c:a', 'aac', '-b:a', '192k']
+      : ['-vf', 'reverse', '-an']),
   },
   resizeVideo: {
     key: 'resizeVideo',

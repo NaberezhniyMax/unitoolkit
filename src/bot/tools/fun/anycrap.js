@@ -3,7 +3,7 @@ const { escapeMarkdown } = require('../network/common/textSafety');
 const { fetchJson, FunApiError } = require('./common/funApiClient');
 
 const TOOL_NAME = 'anycrap';
-const TITLE = '🗑 *Anycrap*';
+const TITLE = '🗑 *Anycrap(Онли инглиш(..)*';
 const API_URL = 'https://anycrap.shop/api/v1/products/random';
 
 async function showProduct(ctx) {
@@ -11,7 +11,7 @@ async function showProduct(ctx) {
 
   if (!apiKey) {
     await ctx.editMessageText(
-      `${TITLE}\n\n⚠️ ANYCRAP_API_KEY не задан в .env.\nБесплатный ключ можно получить на https://anycrap.shop/developers`,
+      `${TITLE}\n\n⚠️ ANYCRAP_API_KEY не задан`,
       { parse_mode: 'Markdown', ...backOnly('fun:home') },
     );
     return;
@@ -30,7 +30,7 @@ async function showProduct(ctx) {
       : '';
 
     await ctx.editMessageText(
-      `${TITLE}\n\n📦 *${escapeMarkdown(product.name)}*\n${escapeMarkdown(product.description) || ''}${categories}`,
+      `${TITLE}\n\n Какую только хрень не на нейрослопили,\n вот например: \n\n 📦 *${escapeMarkdown(product.name)}*\n${escapeMarkdown(product.description) || ''}${categories}`,
       { parse_mode: 'Markdown', ...backOnly('fun:home') },
     );
   } catch (err) {

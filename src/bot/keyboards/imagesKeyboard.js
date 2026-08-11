@@ -1,19 +1,19 @@
 const { Markup } = require('telegraf');
 
 const IMAGE_ITEMS = [
-  ['📏 Resize', 'resizeImage'],
-  ['🗜 Compress', 'compressImage'],
-  ['🔄 Convert', 'convertImage'],
-  ['💧 Watermark', 'watermarkImage'],
+  ['📷 Image → Text', 'imageToText'], 
   ['🖼 Remove Background', 'removeBackground'],
   ['🎨 Blur', 'blurImage'],
   ['📉 Шакализатор', 'shakalizeImage'],
+  ['🏷 Sticker → PNG', 'stickerToPng'],
+  ['🏷 Image → Sticker', 'imageToSticker'],
+  ['📏 Resize', 'resizeImage'],
+  ['🗜 Compress', 'compressImage'],
+  ['💧 Watermark', 'watermarkImage'],
+  ['🔄 Convert', 'convertImage'],
   ['📷 Metadata', 'imageMetadata'],
   ['🧹 Remove Metadata', 'removeImageMetadata'],
   ['✏ Change Metadata', 'changeImageMetadata'],
-  ['🏷 Sticker → PNG', 'stickerToPng'],
-  ['🏷 Image → Sticker', 'imageToSticker'],
-  ['📷 Image → Text', 'imageToText'],
 ];
 
 function getImagesMenuKeyboard() {
