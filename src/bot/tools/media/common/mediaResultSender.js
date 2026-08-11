@@ -1,7 +1,22 @@
+const path = require('path');
 const { buildResultKeyboard } = require('./mediaUtils');
 
 function getBackCallback(config) {
   return `main:${config.category}`;
+}
+
+// Telegram принимает как "photo" по факту только JPG/PNG (и WEBP с оговорками) —
+// остальные форматы (BMP/TIFF/GIF и т.п.) нужно отправлять как document, иначе
+// Bot API либо отклонит файл, либо молча перекодирует его.
+const PHOTO_SENDABLE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png']);
+
+function resolveOutputAs(config, result) {
+  if (typeof config.outputAs === 'function') return config.outputAs(result);
+  if (config.outputAsByExtension) {
+    const ext = path.extname(result.outputName || '').toLowerCase();
+    return PHOTO_SENDABLE_EXTENSIONS.has(ext) ? 'photo' : 'document';
+  }
+  return config.outputAs;
 }
 
 /**
@@ -25,22 +40,24 @@ async function sendResult(ctx, config, result) {
     ...buildResultKeyboard(getBackCallback(config)),
   };
 
-  if (config.outputAs === 'photo') {
+  const outputAs = resolveOutputAs(config, result);
+
+  if (outputAs === 'photo') {
     await ctx.replyWithPhoto({ source: result.outputPath, filename: result.outputName }, options);
     return;
   }
 
-  if (config.outputAs === 'audio') {
+  if (outputAs === 'audio') {
     await ctx.replyWithAudio({ source: result.outputPath, filename: result.outputName }, options);
     return;
   }
 
-  if (config.outputAs === 'voice') {
+  if (outputAs === 'voice') {
     await ctx.replyWithVoice({ source: result.outputPath, filename: result.outputName }, options);
     return;
   }
 
-  if (config.outputAs === 'videoNote') {
+  if (outputAs === 'videoNote') {
     // У video_note нет caption в Bot API — подпись и кнопки отправляем отдельным сообщением следом
     await ctx.replyWithVideoNote({ source: result.outputPath, filename: result.outputName });
     if (caption) {
@@ -49,7 +66,7 @@ async function sendResult(ctx, config, result) {
     return;
   }
 
-  if (config.outputAs === 'video') {
+  if (outputAs === 'video') {
     await ctx.replyWithVideo({ source: result.outputPath, filename: result.outputName }, options);
     return;
   }

@@ -166,7 +166,12 @@ async function probeHasAudio(filePath) {
 }
 
 async function processWithFfmpeg(config, file, params) {
-  const outputName = safeOutputName(file.fileName, config.outputExtension);
+  // outputExtension может быть строкой (большинство инструментов) либо функцией от
+  // params (например Convert, где расширение выбирает сам пользователь пресетом).
+  const outputExtension = typeof config.outputExtension === 'function'
+    ? config.outputExtension(params)
+    : config.outputExtension;
+  const outputName = safeOutputName(file.fileName, outputExtension);
   const outputPath = path.join(file.workDir, outputName);
   const effectiveParams = config.needsAudioProbe
     ? { ...params, hasAudio: await probeHasAudio(file.localPath) }
@@ -287,7 +292,9 @@ async function processStickerToPng(config, file) {
   return { outputPath, outputName };
 }
 
-const OCR_LANGUAGE = 'rus+eng';
+// 'ukr' добавлен для распознавания украинского текста — tesseract.js сам скачает
+// недостающий языковой пакет (ukr.traineddata) при первом использовании.
+const OCR_LANGUAGE = 'rus+eng+ukr';
 const MAX_OCR_TEXT_LENGTH = 3500; // безопасный запас под лимит длины сообщения Telegram
 
 async function processImageToText(config, file) {

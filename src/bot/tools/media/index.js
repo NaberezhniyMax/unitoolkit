@@ -42,6 +42,8 @@ const tools = [
   require('./stickerToPng'),
   require('./imageToSticker'),
   require('./imageToText'),
+  require('./memeGenerator'),
+  require('./demotivator'),
 ];
 
 module.exports = Object.fromEntries(tools.map((tool) => [tool.TOOL_NAME, tool]));

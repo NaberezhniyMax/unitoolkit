@@ -3,8 +3,8 @@ const anycrap = require('./anycrap');
 const excuser = require('./excuser');
 const uselessFact = require('./uselessFact');
 const steamSales = require('./steamSales');
-const memeGenerator = require('./memeGenerator');
-const demotivator = require('./demotivator');
+// memeGenerator и demotivator переехали в раздел Images (bot/tools/media/) —
+// см. media/index.js.
 const guessNumber = require('./games/guessNumber');
 const ticTacToe = require('./games/ticTacToe');
 const hangman = require('./games/hangman');
@@ -22,8 +22,6 @@ module.exports = {
   excuser,
   uselessFact,
   steamSales,
-  memeGenerator,
-  demotivator,
   guessNumber,
   ticTacToe,
   hangman,

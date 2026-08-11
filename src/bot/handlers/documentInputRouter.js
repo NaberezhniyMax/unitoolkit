@@ -14,7 +14,7 @@ const { FILE_TOO_LARGE_MESSAGE, GENERIC_FILE_ERROR_MESSAGE } = require('../../ut
 const { guessSectionFromDocument } = require('../../utils/attachmentDetector');
 const { suggestSectionForAttachment } = require('./attachmentSuggestionHandler');
 
-async function handleIncomingFile(ctx, fileId, suggestedName, mimeType, fileSize, sectionKey) {
+async function handleIncomingFile(ctx, fileId, suggestedName, mimeType, fileSize, sectionKey, caption) {
   const awaiting = getAwaitingInput(ctx);
 
   if (!awaiting) {
@@ -52,6 +52,9 @@ async function handleIncomingFile(ctx, fileId, suggestedName, mimeType, fileSize
       fileName: safeName,
       mimeType,
       fileSize,
+      // Подпись к файлу (caption) — используется, например, Resize для выбора
+      // разрешения без промежуточного шага с кнопками.
+      caption,
     });
     incrementProcessedFiles(ctx);
   } catch (err) {
@@ -65,12 +68,12 @@ function registerDocumentInputRouter(bot) {
   bot.on('document', async (ctx) => {
     const doc = ctx.message.document;
     const sectionKey = guessSectionFromDocument(doc.file_name, doc.mime_type);
-    await handleIncomingFile(ctx, doc.file_id, doc.file_name, doc.mime_type, doc.file_size, sectionKey);
+    await handleIncomingFile(ctx, doc.file_id, doc.file_name, doc.mime_type, doc.file_size, sectionKey, ctx.message.caption);
   });
 
   bot.on('video', async (ctx) => {
     const video = ctx.message.video;
-    await handleIncomingFile(ctx, video.file_id, video.file_name || `video-${Date.now()}.mp4`, video.mime_type, video.file_size, 'video');
+    await handleIncomingFile(ctx, video.file_id, video.file_name || `video-${Date.now()}.mp4`, video.mime_type, video.file_size, 'video', ctx.message.caption);
   });
 
   bot.on('video_note', async (ctx) => {
@@ -83,7 +86,7 @@ function registerDocumentInputRouter(bot) {
 
   bot.on('audio', async (ctx) => {
     const audio = ctx.message.audio;
-    await handleIncomingFile(ctx, audio.file_id, audio.file_name || `audio-${Date.now()}.mp3`, audio.mime_type, audio.file_size, 'audio');
+    await handleIncomingFile(ctx, audio.file_id, audio.file_name || `audio-${Date.now()}.mp3`, audio.mime_type, audio.file_size, 'audio', ctx.message.caption);
   });
 
   bot.on('voice', async (ctx) => {
@@ -94,7 +97,8 @@ function registerDocumentInputRouter(bot) {
   bot.on('photo', async (ctx) => {
     const photos = ctx.message.photo;
     const largest = photos[photos.length - 1];
-    await handleIncomingFile(ctx, largest.file_id, `photo-${Date.now()}.jpg`, 'image/jpeg', largest.file_size, 'images');
+    // Подпись к фото пробрасывается в инструмент (например Resize парсит из неё разрешение).
+    await handleIncomingFile(ctx, largest.file_id, `photo-${Date.now()}.jpg`, 'image/jpeg', largest.file_size, 'images', ctx.message.caption);
   });
 
   bot.on('sticker', async (ctx) => {

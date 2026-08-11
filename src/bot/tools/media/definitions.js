@@ -3,6 +3,40 @@ const path = require('path');
 const { runCommand, commandExists } = require('./common/commandRunner');
 const { safeOutputName } = require('./common/mediaUtils');
 
+// Фирменный штамп Шакализатора — накладывается опционально поверх результата.
+const SHAKAL_STAMP_PATH = path.join(__dirname, '../../../data/photo_assets/shakal_stamp.png');
+
+/** Разбирает подпись к фото для Resize: либо одно число (ширина), либо "ШxВ". */
+function parseResizeCaption(caption) {
+  if (!caption) return null;
+  const trimmed = String(caption).trim();
+  const clampDimension = (value) => Math.min(8000, Math.max(16, Math.round(value)));
+
+  const pairMatch = trimmed.match(/^(\d{1,5})\s*[xхXХ*]\s*(\d{1,5})$/);
+  if (pairMatch) {
+    return {
+      width: clampDimension(Number(pairMatch[1])),
+      height: clampDimension(Number(pairMatch[2])),
+    };
+  }
+
+  const widthMatch = trimmed.match(/^(\d{1,5})$/);
+  if (widthMatch) {
+    return { width: clampDimension(Number(widthMatch[1])) };
+  }
+
+  return null;
+}
+
+const CONVERT_IMAGE_FORMATS = {
+  png: { label: 'PNG', extension: '.png' },
+  jpg: { label: 'JPG', extension: '.jpg' },
+  webp: { label: 'WEBP', extension: '.webp' },
+  bmp: { label: 'BMP', extension: '.bmp' },
+  tiff: { label: 'TIFF', extension: '.tiff' },
+  gif: { label: 'GIF', extension: '.gif' },
+};
+
 async function ensureFfmpeg() {
   if (!(await commandExists('ffmpeg'))) {
     throw new Error('FFmpeg не найден на сервере.');
@@ -463,10 +497,25 @@ const IMAGE_TOOLS = {
     category: 'images',
     mediaType: 'image',
     title: '📏 *Resize*',
-    description: 'Меняет ширину изображения на 1280px с сохранением пропорций.',
+    description: 'Меняет размер изображения. По умолчанию — ширина 1280px с сохранением пропорций.',
+    captionHint: [
+      '💡 Хотите свой размер — пришлите фото с подписью:',
+      '• число — новая ширина (пропорции сохранятся), например `800`',
+      '• `ШxВ` — точный размер, например `1920x1080`',
+      '',
+      'Частые разрешения: 640x480, 1280x720 (HD), 1920x1080 (Full HD), 2560x1440 (2K), 3840x2160 (4K).',
+    ].join('\n'),
+    // Извлекает width/height из подписи к фото — если подписи нет или она не распознана,
+    // используется размер по умолчанию (ширина 1280px) в buildArgs.
+    parseCaption: parseResizeCaption,
     outputExtension: '.jpg',
     outputAs: 'photo',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-vf', 'scale=1280:-1', '-q:v', '3']),
+    buildArgs: (input, output, params) => {
+      const scale = params && params.width && params.height
+        ? `scale=${params.width}:${params.height}`
+        : `scale=${(params && params.width) || 1280}:-1`;
+      return ffmpegArgs(input, output, ['-vf', scale, '-q:v', '3']);
+    },
   },
   compressImage: {
     key: 'compressImage',
@@ -485,10 +534,18 @@ const IMAGE_TOOLS = {
     category: 'images',
     mediaType: 'image',
     title: '🔄 *Convert*',
-    description: 'Конвертирует изображение в PNG.',
-    outputExtension: '.png',
-    outputAs: 'photo',
-    buildArgs: (input, output) => ffmpegArgs(input, output, []),
+    description: 'Конвертирует изображение в выбранный формат.',
+    presetPrompt: 'В какой формат конвертировать?',
+    presets: Object.entries(CONVERT_IMAGE_FORMATS).map(([value, { label }]) => ({ label, value })),
+    // Расширение результата зависит от выбранного пресета — JPG/PNG уйдут как фото,
+    // остальные форматы Telegram как "photo" не примет, поэтому шлём документом
+    // (см. outputAsByExtension в mediaResultSender.js).
+    outputExtension: (params) => CONVERT_IMAGE_FORMATS[params.preset]?.extension || '.png',
+    outputAsByExtension: true,
+    buildArgs: (input, output, params) => {
+      const extra = params.preset === 'jpg' ? ['-q:v', '3'] : [];
+      return ffmpegArgs(input, output, extra);
+    },
   },
   removeBackground: {
     key: 'removeBackground',
@@ -519,14 +576,32 @@ const IMAGE_TOOLS = {
     mediaType: 'image',
     title: '📉 *Шакализатор*',
     description: 'Ухудшает качество фото — будто снято и переслано десять раз на старом кнопочном телефоне.',
+    presetPrompt: 'Добавить фирменный штамп «ШAKAЛ» на фото?',
+    presets: [
+      { label: '🚫 Без штампа', value: 'plain' },
+      { label: '🏷 Со штампом', value: 'stamped' },
+    ],
     outputExtension: '.jpg',
     outputAs: 'photo',
     // Пикселизация (даунскейл ближайшим соседом с апскейлом обратно), шум и сниженная
     // насыщенность/резкость + тяжёлое JPEG-сжатие (-q:v ближе к 31 — низкое качество).
-    buildArgs: (input, output) => ffmpegArgs(input, output, [
-      '-vf', 'scale=iw*0.2:ih*0.2:flags=bilinear,scale=iw*5:ih*5:flags=neighbor,noise=alls=18:allf=t,eq=saturation=0.65:contrast=1.15',
-      '-q:v', '30',
-    ]),
+    // При выбранном пресете "stamped" вторым входом накладывается PNG из data/photo_assets.
+    buildArgs: (input, output, params) => {
+      const shakalFilter = 'scale=iw*0.2:ih*0.2:flags=bilinear,scale=iw*5:ih*5:flags=neighbor,noise=alls=18:allf=t,eq=saturation=0.65:contrast=1.15';
+
+      if (params && params.preset === 'stamped') {
+        return [
+          '-i', input,
+          '-i', SHAKAL_STAMP_PATH,
+          '-filter_complex', `[0:v]${shakalFilter}[base];[1:v]scale=300:-1[stamp];[base][stamp]overlay=W-w-16:H-h-16[out]`,
+          '-map', '[out]',
+          '-q:v', '30',
+          output,
+        ];
+      }
+
+      return ffmpegArgs(input, output, ['-vf', shakalFilter, '-q:v', '30']);
+    },
   },
   imageMetadata: {
     key: 'imageMetadata',

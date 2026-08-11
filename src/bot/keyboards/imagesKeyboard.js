@@ -14,6 +14,8 @@ const IMAGE_ITEMS = [
   ['📷 Metadata', 'imageMetadata'],
   ['🧹 Remove Metadata', 'removeImageMetadata'],
   ['✏ Change Metadata', 'changeImageMetadata'],
+  ['🖼 Meme Generator', 'memeGenerator'],
+  ['📉 Demotivator', 'demotivator'],
 ];
 
 function getImagesMenuKeyboard() {

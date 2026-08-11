@@ -18,8 +18,7 @@ const FUN_TOOL_ITEMS = [
   ['🙈 Excuser', 'excuser'],
   ['🥱 Useless Fact', 'uselessFact'],
   ['🏷 Steam Sales', 'steamSales'],
-  ['🖼 Meme Generator', 'memeGenerator'],
-  ['📉 Demotivator', 'demotivator'],
+  // Meme Generator и Demotivator переехали в раздел Images.
 ];
 
 function getFunMenuKeyboard() {

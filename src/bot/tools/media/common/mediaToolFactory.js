@@ -58,6 +58,7 @@ function buildPrompt(config) {
     ...(config.hideDescription ? [] : [config.description, '']),
     `Поддерживаемые форматы: ${formatSupportedFormats(config.mediaType)}.`,
     'Максимальный размер файла: 20 МБ.',
+    ...(config.captionHint ? ['', config.captionHint] : []),
     '',
     config.multi ? 'Отправьте файлы по очереди, затем нажмите “Process”.' : 'Отправьте файл для обработки.',
   ].join('\n');
@@ -244,7 +245,10 @@ function createMediaTool(config) {
     }
 
     const awaiting = getAwaitingInput(ctx);
-    const params = awaiting?.params || {};
+    // Некоторые инструменты (например Resize) умеют доставать параметры из подписи
+    // к присланному фото/файлу — они дополняют (не заменяют) параметры из awaiting.
+    const captionParams = typeof config.parseCaption === 'function' ? config.parseCaption(file.caption) : null;
+    const params = { ...(awaiting?.params || {}), ...(captionParams || {}) };
     await handleSingleFile(ctx, file, params);
   }
 
