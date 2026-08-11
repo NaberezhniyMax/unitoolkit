@@ -576,11 +576,7 @@ const IMAGE_TOOLS = {
     mediaType: 'image',
     title: '📉 *Шакализатор*',
     description: 'Ухудшает качество фото — будто снято и переслано десять раз на старом кнопочном телефоне.',
-    presetPrompt: 'Добавить фирменный штамп «ШAKAЛ» на фото?',
-    presets: [
-      { label: '🚫 Без штампа', value: 'plain' },
-      { label: '🏷 Со штампом', value: 'stamped' },
-    ],
+
     outputExtension: '.jpg',
     outputAs: 'photo',
     // Пикселизация (даунскейл ближайшим соседом с апскейлом обратно), шум и сниженная

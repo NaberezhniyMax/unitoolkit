@@ -11,7 +11,7 @@ const POOF_API_URL = 'https://api.poof.bg/v1/remove';
 async function removeBackgroundViaPoofApi(inputPath) {
   const apiKey = process.env.POOF_API_KEY;
   if (!apiKey) {
-    throw new Error('POOF_API_KEY не задан в .env.');
+    throw new Error('POOF_API_KEY не задан');
   }
 
   const buffer = await fs.readFile(inputPath);
