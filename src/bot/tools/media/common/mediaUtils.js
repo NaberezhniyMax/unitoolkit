@@ -25,7 +25,7 @@ function isSupportedFile(file, mediaType) {
 function formatSupportedFormats(mediaType) {
   if (mediaType === 'video') return 'MP4, MOV, MKV, WEBM, AVI';
   if (mediaType === 'audio') return 'MP3, WAV, OGG, M4A, AAC, FLAC, OPUS';
-  if (mediaType === 'sticker') return 'WEBP (статичный), WEBM (видео-стикер) — анимированные TGS не поддерживаются';
+  if (mediaType === 'sticker') return 'WEBP (статичный), WEBM (видео-стикер). Анимированные не поддерживаются';
   return 'JPG, JPEG, PNG, WEBP';
 }
 
