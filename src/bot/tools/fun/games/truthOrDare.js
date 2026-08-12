@@ -50,7 +50,7 @@ async function showQuestion(ctx, requestedMode) {
 
   if (!items.length) {
     await ctx.editMessageText(
-      `${TITLE}\n\n⚠️ Словарь «${title}» пуст. Добавьте вопросы через Admin Panel → Контент.`,
+      `${TITLE}\n\n⚠️ Словарь «${title}» пуст.`,
       { parse_mode: 'Markdown', ...modeSelectKeyboard() },
     );
     return;

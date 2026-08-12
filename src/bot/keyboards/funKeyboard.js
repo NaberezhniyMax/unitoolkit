@@ -18,6 +18,7 @@ const FUN_TOOL_ITEMS = [
   ['🙈 Excuser', 'excuser'],
   ['🥱 Useless Fact', 'uselessFact'],
   ['🏷 Steam Sales', 'steamSales'],
+  ['🎮 Epic Games', 'epicGames'],
   // Meme Generator и Demotivator переехали в раздел Images.
 ];
 

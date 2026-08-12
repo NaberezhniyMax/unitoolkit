@@ -10,7 +10,7 @@ const TITLE = '🧹 *Remove Metadata*';
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте PDF — бот очистит поля метаданных (автор, заголовок, программа-создатель и т.д.).\n\nОграничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте PDF - бот очистит поля метаданных (автор, заголовок, программа-создатель и т.д.).\n\nОграничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:pdf') },
   );
 }

@@ -13,7 +13,7 @@ const MAX_PAGES_TO_RENDER = 20; // защита от флуда сообщени
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте PDF — каждая страница будет прислана отдельным PNG-изображением.\n\nМаксимум ${MAX_PAGES_TO_RENDER} страниц за раз. Ограничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте PDF - каждая страница будет прислана отдельным PNG-изображением.\n\nМаксимум ${MAX_PAGES_TO_RENDER} страниц за раз. Ограничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:convert') },
   );
 }
@@ -30,7 +30,7 @@ async function handleFileInput(ctx, file) {
     if (pagePaths.length > MAX_PAGES_TO_RENDER) {
       await deleteProcessingMessage(ctx, processingMessage);
       await ctx.reply(
-        `⚠️ В документе ${pagePaths.length} страниц — это больше лимита в ${MAX_PAGES_TO_RENDER}. Используйте Extract Pages, чтобы уменьшить документ.`,
+        `⚠️ В документе ${pagePaths.length} страниц, это больше лимита в ${MAX_PAGES_TO_RENDER}. Используйте Extract Pages, чтобы уменьшить документ.`,
         backOnly('documents:convert'),
       );
       return;
@@ -56,7 +56,7 @@ async function handleFileInput(ctx, file) {
     await deleteProcessingMessage(ctx, processingMessage);
     console.error('pdfToImage error:', err);
     if (err instanceof ToolUnavailableError) {
-      await ctx.reply('⚠️ Конвертация PDF в изображения временно недоступна: на сервере не установлен Ghostscript.', backOnly('documents:convert'));
+      await ctx.reply('⚠️ Конвертация PDF в изображения временно недоступна: на сервере сломался Ghostscript.', backOnly('documents:convert'));
     } else {
       await ctx.reply('⚠️ Не удалось отрендерить страницы. Проверьте, что это корректный PDF.', backOnly('documents:convert'));
     }

@@ -576,28 +576,18 @@ const IMAGE_TOOLS = {
     mediaType: 'image',
     title: '📉 *Шакализатор*',
     description: 'Ухудшает качество фото — будто снято и переслано десять раз на старом кнопочном телефоне.',
-
+    // Картинка из data/photo_assets показывается в самом сообщении-приглашении
+    // ("пришлите фото"), пока бот ждёт файл от пользователя — не накладывается
+    // на результат обработки.
+    headerImage: SHAKAL_STAMP_PATH,
     outputExtension: '.jpg',
     outputAs: 'photo',
     // Пикселизация (даунскейл ближайшим соседом с апскейлом обратно), шум и сниженная
     // насыщенность/резкость + тяжёлое JPEG-сжатие (-q:v ближе к 31 — низкое качество).
-    // При выбранном пресете "stamped" вторым входом накладывается PNG из data/photo_assets.
-    buildArgs: (input, output, params) => {
-      const shakalFilter = 'scale=iw*0.2:ih*0.2:flags=bilinear,scale=iw*5:ih*5:flags=neighbor,noise=alls=18:allf=t,eq=saturation=0.65:contrast=1.15';
-
-      if (params && params.preset === 'stamped') {
-        return [
-          '-i', input,
-          '-i', SHAKAL_STAMP_PATH,
-          '-filter_complex', `[0:v]${shakalFilter}[base];[1:v]scale=300:-1[stamp];[base][stamp]overlay=W-w-16:H-h-16[out]`,
-          '-map', '[out]',
-          '-q:v', '30',
-          output,
-        ];
-      }
-
-      return ffmpegArgs(input, output, ['-vf', shakalFilter, '-q:v', '30']);
-    },
+    buildArgs: (input, output) => ffmpegArgs(input, output, [
+      '-vf', 'scale=iw*0.2:ih*0.2:flags=bilinear,scale=iw*5:ih*5:flags=neighbor,noise=alls=18:allf=t,eq=saturation=0.65:contrast=1.15',
+      '-q:v', '30',
+    ]),
   },
   imageMetadata: {
     key: 'imageMetadata',

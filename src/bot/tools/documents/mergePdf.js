@@ -20,7 +20,7 @@ function progressKeyboard(count) {
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFiles', { files: [] });
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте PDF-файлы по очереди (минимум 2). Когда закончите — нажмите «Объединить».\n\nОграничение размера: 20 МБ на файл.`,
+    `${TITLE}\n\nОтправьте PDF-файлы по очереди (минимум 2). Когда закончите - нажмите «Объединить».\n\nОграничение размера: 20 МБ на файл.`,
     { parse_mode: 'Markdown', ...backOnly('documents:pdf') },
   );
 }

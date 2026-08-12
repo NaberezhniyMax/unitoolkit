@@ -11,7 +11,7 @@ const TITLE = '🗜 *Compress PDF*';
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте PDF — бот пересожмёт встроенные изображения через Ghostscript, чтобы уменьшить размер файла.\n\nОграничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте PDF - бот пересожмёт встроенные изображения, чтобы уменьшить размер файла.\n\nОграничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:pdf') },
   );
 }
@@ -55,7 +55,7 @@ async function handleFileInput(ctx, file) {
   } catch (err) {
     console.error('compressPdf error:', err);
     if (err instanceof ToolUnavailableError) {
-      await ctx.reply('⚠️ Сжатие PDF временно недоступно: на сервере не установлен Ghostscript.', backOnly('documents:pdf'));
+      await ctx.reply('⚠️ Сжатие PDF временно недоступно: на сервере cломался Ghostscript.', backOnly('documents:pdf'));
     } else {
       await ctx.reply('⚠️ Не удалось сжать документ. Проверьте, что это корректный PDF.', backOnly('documents:pdf'));
     }

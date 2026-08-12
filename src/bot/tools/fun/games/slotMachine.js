@@ -1,12 +1,14 @@
 const { Markup } = require('telegraf');
 const { backOnly } = require('../../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../../../utils/session');
-const { STARTING_BALANCE, getBalance, setBalance, addBalance } = require('../../../../utils/economyStore');
+const { STARTING_BALANCE, getBalance, getAccrualStatus, setBalance, addBalance } = require('../../../../utils/economyStore');
 
 const TOOL_NAME = 'slotMachine';
 const TITLE = '🎰 *Слот-машина*';
 const MIN_BET = 10;
 const BET_PRESETS = [10, 50, 100, 500];
+const SPIN_FRAME_DELAY_MS = 350;
+const SPIN_FRAMES = 2; // сколько промежуточных "прокруток" показать перед итогом
 
 // Чем реже символ, тем выше выплата за три одинаковых в ряд (классическая логика слотов).
 const SYMBOLS = [
@@ -33,8 +35,38 @@ function spinReels() {
   return [weightedPick(), weightedPick(), weightedPick()];
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => { setTimeout(resolve, ms); });
+}
+
+function formatNumber(value) {
+  return value.toLocaleString('ru-RU');
+}
+
+/** Оставшееся время до следующего пассивного начисления в формате "Xч Yм". */
+function formatDuration(ms) {
+  const totalMinutes = Math.max(1, Math.ceil(ms / 60000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours <= 0) return `${minutes} мин`;
+  if (minutes === 0) return `${hours} ч`;
+  return `${hours} ч ${minutes} мин`;
+}
+
+/** Барабаны в виде рамки моноширинным блоком — визуально похоже на настоящий автомат. */
 function renderReels(reels) {
-  return reels.map((s) => s.icon).join('  |  ');
+  const [a, b, c] = reels.map((s) => s.icon);
+  return [
+    '```',
+    '┌─────┬─────┬─────┐',
+    `│  ${a}  │  ${b}  │  ${c}  │`,
+    '└─────┴─────┴─────┘',
+    '```',
+  ].join('\n');
+}
+
+function renderAccrualLine(status) {
+  return `⏰ Следующее начисление +${formatNumber(status.amount)}: через ${formatDuration(status.msUntilNext)}`;
 }
 
 /**
@@ -58,6 +90,7 @@ function computeOutcome(reels, bet) {
 function claimKeyboard() {
   return Markup.inlineKeyboard([
     [Markup.button.callback('🎁 Получить стартовый баланс', 'fun:slot:claim')],
+    [Markup.button.callback('🏆 Таблица выплат', 'fun:slot:paytable')],
     [Markup.button.callback('⬅ Назад', 'fun:home')],
   ]);
 }
@@ -67,6 +100,7 @@ function betKeyboard(balance) {
     .filter((amount) => amount <= balance)
     .map((amount) => [Markup.button.callback(`💵 Ставка ${amount}`, `fun:slot:spin:${amount}`)]);
   rows.push([Markup.button.callback('✏️ Своя ставка', 'fun:slot:bet:custom')]);
+  rows.push([Markup.button.callback('🏆 Таблица выплат', 'fun:slot:paytable')]);
   rows.push([Markup.button.callback('⬅ Назад', 'fun:home')]);
   return Markup.inlineKeyboard(rows);
 }
@@ -83,48 +117,94 @@ function resultKeyboard(bet, balance) {
 
 async function showBetSelect(ctx, { viaReply } = {}) {
   clearAwaitingInput(ctx);
-  const balance = getBalance(ctx.from.id);
+  const status = getAccrualStatus(ctx.from.id);
   const send = viaReply ? ctx.reply.bind(ctx) : ctx.editMessageText.bind(ctx);
 
-  if (balance < MIN_BET) {
-    await send(`${TITLE}\n\n💰 Баланс: *${balance}*\n\nСтавок не осталось 😔`, {
-      parse_mode: 'Markdown',
-      ...claimKeyboard(),
-    });
+  if (status.balance < MIN_BET) {
+    await send(
+      `${TITLE}\n\n💰 Баланс: *${formatNumber(status.balance)}*\n${renderAccrualLine(status)}\n\nСтавок не осталось 😔`,
+      { parse_mode: 'Markdown', ...claimKeyboard() },
+    );
     return;
   }
 
-  await send(`${TITLE}\n\n💰 Баланс: *${balance}*\n\nВыберите ставку:`, {
-    parse_mode: 'Markdown',
-    ...betKeyboard(balance),
-  });
+  await send(
+    `${TITLE}\n\n💰 Баланс: *${formatNumber(status.balance)}*\n${renderAccrualLine(status)}\n\nВыберите ставку:`,
+    { parse_mode: 'Markdown', ...betKeyboard(status.balance) },
+  );
+}
+
+async function showPaytable(ctx) {
+  const lines = SYMBOLS
+    .slice()
+    .reverse()
+    .map((s) => `${s.icon}${s.icon}${s.icon}  —  ×${s.payout} от ставки`);
+
+  const text = [
+    TITLE,
+    '',
+    '🏆 *Таблица выплат* (три одинаковых символа):',
+    '',
+    ...lines,
+    '',
+    '🤝 Два любых одинаковых символа — ставка возвращается.',
+    '💸 Ни одного совпадения — ставка сгорает.',
+  ].join('\n');
+
+  await ctx.editMessageText(text, { parse_mode: 'Markdown', ...backOnly('fun:tool:slotMachine') });
 }
 
 async function doSpin(ctx, bet, { viaReply }) {
   const userId = ctx.from.id;
   addBalance(userId, -bet);
 
-  const reels = spinReels();
-  const outcome = computeOutcome(reels, bet);
+  const finalReels = spinReels();
+  const outcome = computeOutcome(finalReels, bet);
   if (outcome.credit) addBalance(userId, outcome.credit);
 
   const balance = getBalance(userId);
-  let resultLine;
+  clearAwaitingInput(ctx);
 
-  if (outcome.kind === 'jackpot') {
-    resultLine = `🎉 Три одинаковых! Выигрыш: *+${outcome.credit}* (×${outcome.symbol.payout})`;
+  const spinningText = (reels) => `${TITLE}\n\n${renderReels(reels)}\n\n🎲 Крутим барабаны...`;
+  const spinExtra = { parse_mode: 'Markdown' };
+
+  // Небольшая анимация "прокрутки" — пара кадров со случайными символами перед
+  // финальным результатом, чтобы автомат ощущался как настоящий, а не как мгновенный
+  // расчёт формулы.
+  let message = viaReply ? await ctx.reply(spinningText(spinReels()), spinExtra) : null;
+  if (!viaReply) await ctx.editMessageText(spinningText(spinReels()), spinExtra).catch(() => {});
+
+  const editFrame = async (text, extra) => {
+    if (viaReply) {
+      await ctx.telegram.editMessageText(ctx.chat.id, message.message_id, undefined, text, extra).catch(() => {});
+    } else {
+      await ctx.editMessageText(text, extra).catch(() => {});
+    }
+  };
+
+  for (let i = 0; i < SPIN_FRAMES; i += 1) {
+    await sleep(SPIN_FRAME_DELAY_MS);
+    await editFrame(spinningText(spinReels()), spinExtra);
+  }
+  await sleep(SPIN_FRAME_DELAY_MS);
+
+  let resultLine;
+  if (outcome.kind === 'jackpot' && outcome.symbol.icon === '7️⃣') {
+    resultLine = `🎰💰 *ДЖЕКПОТ!!!* 💰🎰\nТри семёрки! Выигрыш: *+${formatNumber(outcome.credit)}* (×${outcome.symbol.payout})`;
+  } else if (outcome.kind === 'jackpot') {
+    resultLine = `🎉 Три одинаковых! Выигрыш: *+${formatNumber(outcome.credit)}* (×${outcome.symbol.payout})`;
   } else if (outcome.kind === 'push') {
-    resultLine = `🤝 Два совпали — ставка возвращена.`;
+    resultLine = '🤝 Два совпали — ставка возвращена.';
   } else {
-    resultLine = `💸 Не повезло. Потеряно: *-${bet}*.`;
+    resultLine = `💸 Не повезло. Потеряно: *-${formatNumber(bet)}*.`;
   }
 
-  const text = `${TITLE}\n\n${renderReels(reels)}\n\n${resultLine}\n\n💰 Баланс: *${balance}*`;
+  const text = `${TITLE}\n\n${renderReels(finalReels)}\n\n${resultLine}\n\n💰 Баланс: *${formatNumber(balance)}*`;
   const extra = { parse_mode: 'Markdown', ...resultKeyboard(bet, balance) };
 
-  clearAwaitingInput(ctx);
   if (viaReply) {
-    await ctx.reply(text, extra);
+    await ctx.telegram.editMessageText(ctx.chat.id, message.message_id, undefined, text, extra)
+      .catch(async () => { await ctx.reply(text, extra); });
   } else {
     await ctx.editMessageText(text, extra);
   }
@@ -134,7 +214,7 @@ async function askForCustomBet(ctx) {
   const balance = getBalance(ctx.from.id);
   setAwaitingInput(ctx, TOOL_NAME, 'awaitBet', {});
   await ctx.editMessageText(
-    `${TITLE}\n\n✏️ Отправьте сумму ставки (целое число от ${MIN_BET} до ${balance}):`,
+    `${TITLE}\n\n✏️ Отправьте сумму ставки (целое число от ${MIN_BET} до ${formatNumber(balance)}):`,
     { parse_mode: 'Markdown', ...backOnly('fun:tool:slotMachine') },
   );
 }
@@ -148,7 +228,7 @@ async function handleTextInput(ctx, text) {
 
   if (!Number.isFinite(bet) || bet < MIN_BET || bet > balance) {
     await ctx.reply(
-      `⚠️ Введите целое число от ${MIN_BET} до ${balance}.`,
+      `⚠️ Введите целое число от ${MIN_BET} до ${formatNumber(balance)}.`,
       backOnly('fun:tool:slotMachine'),
     );
     return; // остаёмся на том же шаге, чтобы пользователь мог повторить ввод
@@ -167,6 +247,11 @@ function registerActions(bot) {
     await ctx.answerCbQuery('Баланс пополнен');
     setBalance(ctx.from.id, STARTING_BALANCE);
     await showBetSelect(ctx);
+  });
+
+  bot.action('fun:slot:paytable', async (ctx) => {
+    await ctx.answerCbQuery();
+    await showPaytable(ctx);
   });
 
   bot.action('fun:slot:bet:custom', async (ctx) => {

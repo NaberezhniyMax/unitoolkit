@@ -12,7 +12,7 @@ const MAX_PAGES_TO_SPLIT = 50; // защита от флуда — при бол
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте PDF — бот разобьёт его на отдельные файлы, по одной странице в каждом.\n\nМаксимум ${MAX_PAGES_TO_SPLIT} страниц за раз. Ограничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте PDF - бот разобьёт его на отдельные файлы, по одной странице в каждом.\n\nМаксимум ${MAX_PAGES_TO_SPLIT} страниц за раз. Ограничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:pdf') },
   );
 }
@@ -25,7 +25,7 @@ async function handleFileInput(ctx, file) {
 
     if (pageCount > MAX_PAGES_TO_SPLIT) {
       await ctx.reply(
-        `⚠️ В документе ${pageCount} страниц — это больше лимита в ${MAX_PAGES_TO_SPLIT}. Используйте «Extract Pages», чтобы выбрать нужный диапазон.`,
+        `⚠️ В документе ${pageCount} страниц - это больше лимита в ${MAX_PAGES_TO_SPLIT}. Используйте «Extract Pages», чтобы выбрать нужный диапазон.`,
         backOnly('documents:pdf'),
       );
       return;

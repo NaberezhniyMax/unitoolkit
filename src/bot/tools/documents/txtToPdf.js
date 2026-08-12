@@ -16,7 +16,7 @@ const LINE_HEIGHT = 16;
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте файл .txt — бот оформит его в PDF-документ.\n\nОграничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте файл .txt - бот оформит его в PDF-документ.\n\nОграничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:convert') },
   );
 }

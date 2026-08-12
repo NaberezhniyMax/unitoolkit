@@ -10,9 +10,9 @@ const PREVIEW_ROWS = 15;
 const PREVIEW_COLS = 8;
 
 const MODE_PROMPTS = {
-  view: 'Отправьте .xlsx файл — бот покажет предпросмотр первого листа.',
-  listSheets: 'Отправьте .xlsx файл — бот пришлёт список всех листов.',
-  exportSheet: 'Отправьте .xlsx файл — затем укажите, какой лист экспортировать в CSV.',
+  view: 'Отправьте .xlsx файл - бот покажет предпросмотр первого листа.',
+  listSheets: 'Отправьте .xlsx файл - бот пришлёт список всех листов.',
+  exportSheet: 'Отправьте .xlsx файл - затем укажите, какой лист экспортировать в CSV.',
 };
 
 async function startFlow(ctx, mode) {

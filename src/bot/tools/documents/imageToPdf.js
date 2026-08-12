@@ -20,7 +20,7 @@ function progressKeyboard(count) {
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFiles', { files: [] });
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте одно или несколько изображений (JPG/PNG). Каждое станет отдельной страницей PDF. Когда закончите — нажмите «Собрать PDF».`,
+    `${TITLE}\n\nОтправьте одно или несколько изображений (JPG/PNG). Каждое станет отдельной страницей PDF. Когда закончите - нажмите «Собрать PDF».`,
     { parse_mode: 'Markdown', ...backOnly('documents:convert') },
   );
 }
@@ -73,7 +73,7 @@ function registerActions(bot) {
       );
     } catch (err) {
       console.error('imageToPdf error:', err);
-      await ctx.reply('⚠️ Не удалось собрать PDF. Проверьте, что все файлы — корректные изображения JPG/PNG.', backOnly('documents:convert'));
+      await ctx.reply('⚠️ Не удалось собрать PDF. Проверьте, что все файлы - корректные изображения JPG/PNG.', backOnly('documents:convert'));
     } finally {
       clearAwaitingInput(ctx);
       await cleanupAccumulated(files);

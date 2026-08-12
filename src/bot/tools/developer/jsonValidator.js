@@ -6,7 +6,7 @@ const TITLE = '🧪 *JSON Validator*';
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitJson', {});
-  await ctx.editMessageText(`${TITLE}\n\nПроверяет, является ли присланный текст синтаксически корректным JSON. Если нет — покажет точную причину и место ошибки (без изменения самого текста).\n\n✏️ Отправьте JSON для проверки:`, {
+  await ctx.editMessageText(`${TITLE}\n\nПроверяет, является ли присланный текст синтаксически корректным JSON. Если нет - покажет точную причину и место ошибки (без изменения самого текста).\n\n✏️ Отправьте JSON для проверки:`, {
     parse_mode: 'Markdown',
     ...backOnly('main:developer'),
   });

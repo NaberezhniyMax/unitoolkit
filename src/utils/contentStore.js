@@ -24,13 +24,13 @@ const CONTENT_DEFS = {
   truth: {
     file: 'content-truth.json',
     defaults: DEFAULT_TRUTH_QUESTIONS,
-    label: '🙈 Правда — вопросы',
+    label: '🙈 Правда - вопросы',
     gameLabel: 'Правда или действие',
   },
   dare: {
     file: 'content-dare.json',
     defaults: DEFAULT_DARE_QUESTIONS,
-    label: '🔥 Действие — задания',
+    label: '🔥 Действие - задания',
     gameLabel: 'Правда или действие',
   },
 };

@@ -19,7 +19,7 @@ function escapeMarkdown(value) {
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте PDF (в том числе скан) — бот распознает текст на каждой странице (русский + английский).\n\nМаксимум ${MAX_PAGES_FOR_OCR} страниц. Ограничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте PDF (в том числе скан).\n\nМаксимум ${MAX_PAGES_FOR_OCR} страниц. Ограничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:pdf') },
   );
 }
@@ -47,7 +47,7 @@ async function handleFileInput(ctx, file) {
     if (pagePaths.length > MAX_PAGES_FOR_OCR) {
       await deleteProcessingMessage(ctx, processingMessage);
       await ctx.reply(
-        `⚠️ В документе ${pagePaths.length} страниц — это больше лимита в ${MAX_PAGES_FOR_OCR}. Используйте Extract Pages, чтобы уменьшить документ.`,
+        `⚠️ В документе ${pagePaths.length} страниц, это больше лимита в ${MAX_PAGES_FOR_OCR}. Используйте Extract Pages, чтобы уменьшить документ.`,
         backOnly('documents:pdf'),
       );
       return;

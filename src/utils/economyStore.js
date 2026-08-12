@@ -45,7 +45,7 @@ function applyAccrual(entry) {
 }
 
 /** Возвращает баланс пользователя, создавая запись со стартовым балансом при первом обращении. */
-function getBalance(userId) {
+function getEntry(userId) {
   const balances = loadBalances();
   const key = String(userId);
 
@@ -54,7 +54,18 @@ function getBalance(userId) {
   balances[key] = entry;
   saveBalances(balances);
 
-  return entry.balance;
+  return entry;
+}
+
+function getBalance(userId) {
+  return getEntry(userId).balance;
+}
+
+/** Баланс + сколько миллисекунд осталось до следующего пассивного начисления. */
+function getAccrualStatus(userId) {
+  const entry = getEntry(userId);
+  const msUntilNext = Math.max(0, ACCRUAL_INTERVAL_MS - (Date.now() - entry.lastAccrual));
+  return { balance: entry.balance, msUntilNext, amount: ACCRUAL_AMOUNT };
 }
 
 function setBalance(userId, amount) {
@@ -74,4 +85,12 @@ function addBalance(userId, delta) {
   return setBalance(userId, current + delta);
 }
 
-module.exports = { STARTING_BALANCE, ACCRUAL_INTERVAL_MS, ACCRUAL_AMOUNT, getBalance, setBalance, addBalance };
+module.exports = {
+  STARTING_BALANCE,
+  ACCRUAL_INTERVAL_MS,
+  ACCRUAL_AMOUNT,
+  getBalance,
+  getAccrualStatus,
+  setBalance,
+  addBalance,
+};

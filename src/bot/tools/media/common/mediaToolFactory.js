@@ -126,6 +126,20 @@ async function startFlow(ctx, config) {
     return;
   }
   setAwaitingInput(ctx, config.toolName, config.multi ? 'awaitFiles' : 'awaitFile', { files: [] });
+
+  // Некоторые инструменты (например Шакализатор) показывают картинку из
+  // data/photo_assets прямо в "шапке" приглашения прислать файл — вместо простого
+  // текстового сообщения отправляется фото с этим же текстом в подписи. Через
+  // editMessageText превратить текстовое сообщение в фото нельзя, поэтому в этом
+  // случае отправляется новое сообщение.
+  if (config.headerImage) {
+    await ctx.replyWithPhoto(
+      { source: config.headerImage },
+      { caption: buildPrompt(config), parse_mode: 'Markdown', ...progressKeyboard(config, 0) },
+    );
+    return;
+  }
+
   await ctx.editMessageText(buildPrompt(config), {
     parse_mode: 'Markdown',
     ...progressKeyboard(config, 0),

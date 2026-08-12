@@ -113,7 +113,7 @@ async function showModeMenu(ctx) {
 async function askForLines(ctx, modeKey) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitLines', { modeKey });
   await ctx.editMessageText(
-    `${TITLE}\n\nСпособ: *${SORT_MODES[modeKey].label}*\n\n✏️ Отправьте текст — каждая строка будет отсортирована отдельно (перенос строки — Shift+Enter):`,
+    `${TITLE}\n\nСпособ: *${SORT_MODES[modeKey].label}*\n\n✏️ Отправьте текст - каждая строка будет отсортирована отдельно (перенос строки — Shift+Enter):`,
     { parse_mode: 'Markdown', ...backOnly('doc:tool:sortTools') },
   );
 }

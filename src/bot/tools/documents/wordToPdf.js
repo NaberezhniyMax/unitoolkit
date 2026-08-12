@@ -12,7 +12,7 @@ const TITLE = '📝 *Word → PDF*';
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте файл .docx — бот сконвертирует его в PDF через LibreOffice.\n\nОграничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте файл .docx - бот сконвертирует его в PDF.\n\nОграничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:convert') },
   );
 }
@@ -47,7 +47,7 @@ async function handleFileInput(ctx, file) {
     await deleteProcessingMessage(ctx, processingMessage);
     console.error('wordToPdf error:', err);
     if (err instanceof ToolUnavailableError) {
-      await ctx.reply('⚠️ Конвертация Word → PDF временно недоступна: на сервере не установлен LibreOffice.', backOnly('documents:convert'));
+      await ctx.reply('⚠️ Конвертация Word → PDF временно недоступна: на сервере сломался LibreOffice.', backOnly('documents:convert'));
     } else {
       await ctx.reply('⚠️ Не удалось сконвертировать документ. Проверьте, что это корректный .docx файл.', backOnly('documents:convert'));
     }
