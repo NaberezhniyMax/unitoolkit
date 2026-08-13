@@ -142,5 +142,50 @@
       "userId": 786419802
     },
     "createdAt": "2026-08-12T11:57:16.041Z"
+  },
+  {
+    "message": "400: Bad Request: query is too old and response timeout expired or query ID is invalid",
+    "stack": "Error: 400: Bad Request: query is too old and response timeout expired or query ID is invalid\n    at Telegram.callApi (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\core\\network\\client.js:315:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\handlers\\funHandler.js:19:5\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-13T15:07:15.579Z"
+  },
+  {
+    "message": "lines_render is not defined",
+    "stack": "ReferenceError: lines_render is not defined\n    at showBetSelect (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:132:20)\n    at C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:249:11\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-13T15:45:16.689Z"
+  },
+  {
+    "message": "lines_render is not defined",
+    "stack": "ReferenceError: lines_render is not defined\n    at showBetSelect (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:132:20)\n    at C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:249:11\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-13T15:45:22.138Z"
+  },
+  {
+    "message": "lines_render is not defined",
+    "stack": "ReferenceError: lines_render is not defined\n    at showBetSelect (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:132:20)\n    at C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:249:11\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-13T15:45:56.426Z"
+  },
+  {
+    "message": "lines_render is not defined",
+    "stack": "ReferenceError: lines_render is not defined\n    at showBetSelect (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:132:20)\n    at C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\src\\bot\\tools\\fun\\games\\slotMachine.js:249:11\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)\n    at async C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:519:21\n    at async execute (C:\\Users\\brenz\\OneDrive\\Рабочий стол\\unitool\\node_modules\\telegraf\\lib\\composer.js:518:17)",
+    "context": {
+      "updateType": "callback_query",
+      "userId": 786419802
+    },
+    "createdAt": "2026-08-13T15:46:00.890Z"
   }
 ]

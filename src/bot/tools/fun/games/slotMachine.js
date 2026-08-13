@@ -7,10 +7,10 @@ const TOOL_NAME = 'slotMachine';
 const TITLE = '🎰 *Слот-машина*';
 const MIN_BET = 10;
 const BET_PRESETS = [10, 50, 100, 500];
-const SPIN_FRAME_DELAY_MS = 350;
-const SPIN_FRAMES = 2; // сколько промежуточных "прокруток" показать перед итогом
+const SPIN_FRAME_DELAY_MS = 250;
+const SPIN_FRAMES = 10; // прокруток перед итогом
 
-// Чем реже символ, тем выше выплата за три одинаковых в ряд (классическая логика слотов).
+// Чем реже символ, тем выше выплата
 const SYMBOLS = [
   { icon: '🍒', weight: 20, payout: 2 },
   { icon: '🍋', weight: 20, payout: 3 },
@@ -58,9 +58,9 @@ function renderReels(reels) {
   const [a, b, c] = reels.map((s) => s.icon);
   return [
     '```',
-    '┌─────┬─────┬───────┐',
-    `│  ${a}  │  ${b}  │  ${c}  │`,
-    '└─────┴─────┴───────┘',
+    '┌─────┬─────┬─────────┐',
+    `│ ${a}  │ ${b}  │ ${c}  │`,
+    '└─────┴─────┴─────────┘',
     '```',
   ].join('\n');
 }
@@ -133,6 +133,10 @@ async function showBetSelect(ctx, { viaReply } = {}) {
     { parse_mode: 'Markdown', ...betKeyboard(status.balance) },
   );
 }
+  const lines_render = SYMBOLS
+    .slice()
+    .reverse()
+    .map((s) => `${s.icon}${s.icon}${s.icon}  -  ×${s.payout}`);
 
 async function showPaytable(ctx) {
   const lines = SYMBOLS
@@ -165,7 +169,8 @@ async function doSpin(ctx, bet, { viaReply }) {
   const balance = getBalance(userId);
   clearAwaitingInput(ctx);
 
-  const spinningText = (reels) => `${TITLE}\n\n${renderReels(reels)}\n\n🎲 Крутим барабаны...`;
+
+  const spinningText = (reels) => `${TITLE}\n\n${lines_render.join('\n')}\n\n${renderReels(reels)}\n\n🎲 Крутим барабаны...`;
   const spinExtra = { parse_mode: 'Markdown' };
 
   // Небольшая анимация "прокрутки" — пара кадров со случайными символами перед
@@ -198,8 +203,8 @@ async function doSpin(ctx, bet, { viaReply }) {
   } else {
     resultLine = `💸 Не повезло. Потеряно: *-${formatNumber(bet)}*.`;
   }
-
-  const text = `${TITLE}\n\n${renderReels(finalReels)}\n\n${resultLine}\n\n💰 Баланс: *${formatNumber(balance)}*`;
+ // Финальный результат — барабаны, выигрыш/проигрыш и текущий баланс.
+  const text = `${TITLE}\n\n${lines_render.join('\n')}\n\n${renderReels(finalReels)}\n\n${resultLine}\n\n💰 Баланс: *${formatNumber(balance)}*`;
   const extra = { parse_mode: 'Markdown', ...resultKeyboard(bet, balance) };
 
   if (viaReply) {
