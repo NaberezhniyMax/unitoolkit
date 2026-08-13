@@ -8,7 +8,7 @@ const TITLE = '🔗 *URL Analyser*';
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitUrl', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте ссылку для анализа:`, {
+  await ctx.editMessageText(`${TITLE}\n\nРазбирает структуру URL и дополнительно проверяет доступность конечного адреса.\n\n✏️ Отправьте ссылку для анализа:`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

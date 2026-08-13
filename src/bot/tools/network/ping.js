@@ -11,7 +11,7 @@ const PING_COUNT = 4;
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitHost', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте домен или IP-адрес для проверки (например, \`google.com\`):`, {
+  await ctx.editMessageText(`${TITLE}\n\nПроверяет доступность хоста и измеряет время прохождения сетевого запроса и ответа.\n\n✏️ Отправьте домен или IP-адрес для проверки (например, \`google.com\`):`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

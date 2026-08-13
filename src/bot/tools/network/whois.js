@@ -8,7 +8,7 @@ const TITLE = '🌐 *Whois*';
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitDomain', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте домен (например, \`example.com\`):`, {
+  await ctx.editMessageText(`${TITLE}\n\nЗапрашивает регистрационные сведения о домене через WHOIS-сервер.\n\n✏️ Отправьте домен (например, \`example.com\`):`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

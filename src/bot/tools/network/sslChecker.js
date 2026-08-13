@@ -10,7 +10,7 @@ const CONNECT_TIMEOUT_MS = 7000;
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitHost', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте домен для проверки SSL-сертификата (например, \`example.com\`):`, {
+  await ctx.editMessageText(`${TITLE}\n\nУстанавливает TLS-соединение с сервером и проверяет его сертификат и срок действия.\n\n✏️ Отправьте домен для проверки SSL-сертификата (например, \`example.com\`):`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

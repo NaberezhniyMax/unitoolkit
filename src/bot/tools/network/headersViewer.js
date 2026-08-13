@@ -8,7 +8,7 @@ const TITLE = '📋 *Headers Viewer*';
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitUrl', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте ссылку для просмотра заголовков ответа (например, \`example.com\`):`, {
+  await ctx.editMessageText(`${TITLE}\n\nПолучает HTTP-заголовки ответа и показывает параметры, которые сервер передаёт клиенту. \n\n✏️ Отправьте ссылку для просмотра заголовков ответа (например, \`example.com\`):`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

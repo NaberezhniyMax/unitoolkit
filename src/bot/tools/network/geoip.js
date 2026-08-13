@@ -23,7 +23,7 @@ function cleanInput(text) {
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitTarget', {});
   await ctx.editMessageText(
-    `${TITLE}\n\n✏️ Отправьте IP-адрес или домен.\n\n💡 Отправьте \`me\`, чтобы узнать геолокацию IP-адреса сервера, на котором работает бот (это не IP вашего устройства — Telegram Bot API не передаёт боту реальный IP пользователя).`,
+    `${TITLE}\n\n✏️ Отправьте IP-адрес или домен.\n\n💡 Отправьте \`me\`, чтобы узнать геолокацию IP-адреса сервера, на котором работает бот (это не IP вашего устройства ибо Telegram Bot API не дает такой возможности).`,
     { parse_mode: 'Markdown', ...backOnly('network:home') },
   );
 }

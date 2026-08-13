@@ -22,7 +22,7 @@ const PORT_NAMES = {
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitHost', {});
   await ctx.editMessageText(
-    `${TITLE}\n\n✏️ Отправьте домен или IP-адрес хоста для сканирования:`,
+    `${TITLE}\n\nПроверяет TCP-порты хоста и определяет, какие из них принимают соединения.\n\n✏️ Отправьте домен или IP-адрес хоста для сканирования:`,
     { parse_mode: 'Markdown', ...backOnly('network:home') },
   );
 }

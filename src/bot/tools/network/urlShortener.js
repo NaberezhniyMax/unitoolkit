@@ -9,7 +9,7 @@ const API_URL = 'https://tinyurl.com/api-create.php?url=';
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitUrl', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте ссылку, которую нужно сократить:`, {
+  await ctx.editMessageText(`${TITLE}\n\nСокращает URL, делая его более компактным и удобным для использования.\n\n✏️ Отправьте ссылку, которую нужно сократить:`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

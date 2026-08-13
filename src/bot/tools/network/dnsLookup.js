@@ -19,7 +19,7 @@ const RECORD_RESOLVERS = [
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitDomain', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте домен (например, \`example.com\`):`, {
+  await ctx.editMessageText(`${TITLE}\n\n Определяет DNS-записи домена и показывает, как он связан с сетевой инфраструктурой. \n\n✏️ Отправьте домен (например, \`example.com\`):`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

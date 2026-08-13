@@ -12,7 +12,7 @@ const BINARY = os.platform() === 'win32' ? 'tracert' : 'traceroute';
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitHost', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nПоказывает путь до сервера — список промежуточных узлов (хопов) между ботом и хостом.\n\n✏️ Отправьте домен или IP-адрес:`,
+    `${TITLE}\n\nПоследовательно определяет сетевые узлы на пути от сервера бота до указанного хоста.\nБуквально путь отсюда до сервера ссылки\n\n✏️ Отправьте домен или IP-адрес:`,
     { parse_mode: 'Markdown', ...backOnly('network:home') },
   );
 }

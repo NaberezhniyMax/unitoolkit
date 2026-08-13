@@ -20,7 +20,7 @@ function methodMenuKeyboard() {
 
 async function showMethodMenu(ctx) {
   clearAwaitingInput(ctx);
-  await ctx.editMessageText(`${TITLE}\n\nВыберите HTTP-метод:`, { parse_mode: 'Markdown', ...methodMenuKeyboard() });
+  await ctx.editMessageText(`${TITLE} \n\nОтправляет HTTP-запрос к серверу и показывает его ответ, статус и основные заголовки.\n\n📖 Гайд по запросам:\nGET - получить данные\nPOST - отправить данные\nPUT - обновить данные\nPATCH - частично обновить данные\nDELETE - удалить данные\n\nВыберите HTTP-метод:`, { parse_mode: 'Markdown', ...methodMenuKeyboard() });
 }
 
 async function askForUrl(ctx, method) {

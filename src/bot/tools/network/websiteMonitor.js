@@ -96,7 +96,7 @@ async function startFlow(ctx) {
     ? `\n\n📡 Сейчас уже отслеживается: \`${activeMonitors.get(chatId).url}\`. Новый адрес заменит текущий мониторинг.`
     : '';
 
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Отправьте ссылку сайта для мониторинга:${activeNote}`, {
+  await ctx.editMessageText(`${TITLE}\n\nПериодически отправляет HTTP-запрос к сайту и отслеживает изменение его доступности.\n\n✏️ Отправьте ссылку сайта для мониторинга:${activeNote}`, {
     parse_mode: 'Markdown',
     ...(hasActive ? monitorControlsKeyboard() : backOnly('network:home')),
   });
