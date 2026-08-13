@@ -74,7 +74,7 @@ function createTwoFileMediaTool(config) {
       console.error(`${config.key} error:`, err);
       await deleteProcessingMessage(ctx, processingMessage);
       const friendly = err instanceof ToolUnavailableError
-        ? '⚠️ FFmpeg не установлен на сервере — обработка временно недоступна.'
+        ? '⚠️ FFmpeg не установлен на сервере - обработка временно недоступна.'
         : `⚠️ Не удалось выполнить операцию. ${err.message}`;
       await ctx.reply(friendly, backKeyboard());
     } finally {

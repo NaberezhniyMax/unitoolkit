@@ -221,7 +221,7 @@ async function processRemoveBackground(config, file) {
   }
 
   throw new Error(
-    'Remove Background недоступен: локальный rembg не установлен на сервере, а переменная окружения POOF_API_KEY не задана.',
+    'Remove Background недоступен: rembg сломался на сервере.',
   );
 }
 
@@ -231,7 +231,7 @@ async function processVoiceToText(config, file) {
   const text = await transcribeWithGroq(file.localPath);
 
   if (!text) {
-    return { text: 'ℹ *Voice → Text*\n\n⚠️ Речь не распознана — файл может быть пустым или без разборчивой речи.' };
+    return { text: 'ℹ *Voice → Text*\n\n⚠️ Речь не распознана - файл может быть пустым или без разборчивой речи.' };
   }
 
   const trimmed = text.length > MAX_TRANSCRIPT_LENGTH
@@ -259,7 +259,7 @@ async function processVideoToText(config, file) {
     const text = await transcribeWithGroq(audioPath);
 
     if (!text) {
-      return { text: `${config.title}\n\n⚠️ Речь не распознана — в видео может не быть разборчивой речи или звуковой дорожки.` };
+      return { text: `${config.title}\n\n⚠️ Речь не распознана - в видео может не быть разборчивой речи или звуковой дорожки.` };
     }
 
     const trimmed = text.length > MAX_TRANSCRIPT_LENGTH
@@ -276,7 +276,7 @@ async function processStickerToPng(config, file) {
   const ext = path.extname(file.fileName).toLowerCase();
 
   if (ext === '.tgs') {
-    throw new Error('Анимированные стикеры (TGS) пока не поддерживаются — только статичные (WEBP) и видео-стикеры (WEBM).');
+    throw new Error('Анимированные стикеры (TGS) пока не поддерживаются - только статичные (WEBP) и видео-стикеры (WEBM).');
   }
 
   const outputName = safeOutputName(file.fileName, '.png');

@@ -6,7 +6,7 @@ const STARTING_BALANCE = 1000;
 // Пассивное начисление: раз в 3 часа на баланс капает 500 — начисляется "лениво"
 // при каждом обращении к балансу (а не фоновым таймером), чтобы ничего не терялось
 // при перезапуске бота.
-const ACCRUAL_INTERVAL_MS = 3 * 60 * 60 * 1000;
+const ACCRUAL_INTERVAL_MS = 5 * 60 * 60 * 1000;
 const ACCRUAL_AMOUNT = 500;
 
 function loadBalances() {

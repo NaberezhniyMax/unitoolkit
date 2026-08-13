@@ -48,7 +48,7 @@ function createSplitAtSecondTool(config) {
       [
         config.title,
         '',
-        `✏️ Теперь пришлите файл — разделю его на 2 части по ${second} сек.`,
+        `✏️ Теперь пришлите файл - разделю его на 2 части по ${second} сек.`,
         '',
         `Поддерживаемые форматы: ${formatSupportedFormats(config.mediaType)}.`,
         'Максимальный размер файла: 20 МБ.',

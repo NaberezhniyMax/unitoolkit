@@ -12,13 +12,13 @@ const SPIN_FRAMES = 2; // сколько промежуточных "прокр�
 
 // Чем реже символ, тем выше выплата за три одинаковых в ряд (классическая логика слотов).
 const SYMBOLS = [
-  { icon: '🍒', weight: 30, payout: 2 },
-  { icon: '🍋', weight: 25, payout: 3 },
+  { icon: '🍒', weight: 20, payout: 2 },
+  { icon: '🍋', weight: 20, payout: 3 },
   { icon: '🍊', weight: 20, payout: 4 },
   { icon: '🍇', weight: 15, payout: 5 },
-  { icon: '🔔', weight: 6, payout: 10 },
-  { icon: '💎', weight: 3, payout: 20 },
-  { icon: '7️⃣', weight: 1, payout: 50 },
+  { icon: '🔔', weight: 10, payout: 10 },
+  { icon: '💎', weight: 6, payout: 20 },
+  { icon: '7️⃣', weight: 5, payout: 50 },
 ];
 const TOTAL_WEIGHT = SYMBOLS.reduce((sum, s) => sum + s.weight, 0);
 
@@ -58,9 +58,9 @@ function renderReels(reels) {
   const [a, b, c] = reels.map((s) => s.icon);
   return [
     '```',
-    '┌─────┬─────┬─────┐',
+    '┌─────┬─────┬───────┐',
     `│  ${a}  │  ${b}  │  ${c}  │`,
-    '└─────┴─────┴─────┘',
+    '└─────┴─────┴───────┘',
     '```',
   ].join('\n');
 }
@@ -138,7 +138,7 @@ async function showPaytable(ctx) {
   const lines = SYMBOLS
     .slice()
     .reverse()
-    .map((s) => `${s.icon}${s.icon}${s.icon}  —  ×${s.payout} от ставки`);
+    .map((s) => `${s.icon}${s.icon}${s.icon}  -  ×${s.payout} от ставки`);
 
   const text = [
     TITLE,
@@ -147,8 +147,8 @@ async function showPaytable(ctx) {
     '',
     ...lines,
     '',
-    '🤝 Два любых одинаковых символа — ставка возвращается.',
-    '💸 Ни одного совпадения — ставка сгорает.',
+    '🤝 Два любых одинаковых символа - ставка возвращается.',
+    '💸 Ни одного совпадения - ставка сгорает.',
   ].join('\n');
 
   await ctx.editMessageText(text, { parse_mode: 'Markdown', ...backOnly('fun:tool:slotMachine') });
@@ -194,7 +194,7 @@ async function doSpin(ctx, bet, { viaReply }) {
   } else if (outcome.kind === 'jackpot') {
     resultLine = `🎉 Три одинаковых! Выигрыш: *+${formatNumber(outcome.credit)}* (×${outcome.symbol.payout})`;
   } else if (outcome.kind === 'push') {
-    resultLine = '🤝 Два совпали — ставка возвращена.';
+    resultLine = '🤝 Два совпали! Ставка возвращена.';
   } else {
     resultLine = `💸 Не повезло. Потеряно: *-${formatNumber(bet)}*.`;
   }
@@ -214,7 +214,7 @@ async function askForCustomBet(ctx) {
   const balance = getBalance(ctx.from.id);
   setAwaitingInput(ctx, TOOL_NAME, 'awaitBet', {});
   await ctx.editMessageText(
-    `${TITLE}\n\n✏️ Отправьте сумму ставки (целое число от ${MIN_BET} до ${formatNumber(balance)}):`,
+    `${TITLE}\n\n✏️ Отправьте сумму ставки (число от ${MIN_BET} до ${formatNumber(balance)}):`,
     { parse_mode: 'Markdown', ...backOnly('fun:tool:slotMachine') },
   );
 }

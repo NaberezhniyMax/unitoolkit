@@ -303,7 +303,7 @@ const AUDIO_TOOLS = {
     outputExtension: '.mp4',
     outputAs: 'video',
     // Пикселизация кадра + сниженный fps + шум/цвет как у blurImage-версии + низкий битрейт
-    // видео и звука — комплексный эффект «древнего устройства».
+    // видео и звука - комплексный эффект «древнего устройства».
     buildArgs: (input, output) => ffmpegArgs(input, output, [
       '-vf', 'scale=iw*0.2:ih*0.2:flags=bilinear,scale=iw*5:ih*5:flags=neighbor,fps=15,noise=alls=14:allf=t,eq=saturation=0.65:contrast=1.15',
       '-b:v', '250k', '-b:a', '48k', '-ar', '22050',
