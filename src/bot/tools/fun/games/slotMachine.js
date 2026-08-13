@@ -52,7 +52,7 @@ function formatDuration(ms) {
   return `${hours} ч ${minutes} мин`;
 }
 
-/** Барабаны в виде рамки моноширинным блоком — визуально похоже на настоящий автомат. */
+/** Барабаны в виде рамки моноширинным блоком — визуально похоже на настоящий автомат.  */
 function renderReels(reels) {
   const [a, b, c] = reels.map((s) => s.icon);
   return [
