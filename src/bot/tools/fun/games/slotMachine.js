@@ -12,13 +12,12 @@ const SPIN_FRAMES = 10; // прокруток перед итогом
 
 // Чем реже символ, тем выше выплата
 const SYMBOLS = [
-  { icon: '🍒', weight: 20, payout: 2 },
-  { icon: '🍋', weight: 20, payout: 3 },
-  { icon: '🍊', weight: 20, payout: 4 },
-  { icon: '🍇', weight: 15, payout: 5 },
-  { icon: '🔔', weight: 10, payout: 10 },
-  { icon: '💎', weight: 6, payout: 20 },
-  { icon: '7️⃣', weight: 5, payout: 50 },
+  { icon: '🍒', weight: 30, payout: 2 },
+  { icon: '🍋', weight: 23, payout: 3 },
+  { icon: '🍇', weight: 20, payout: 5 },
+  { icon: '🔔', weight: 15, payout: 10 },
+  { icon: '💎', weight: 8, payout: 20 },
+  { icon: '7️⃣', weight: 4, payout: 50 },
 ];
 const TOTAL_WEIGHT = SYMBOLS.reduce((sum, s) => sum + s.weight, 0);
 
@@ -58,9 +57,9 @@ function renderReels(reels) {
   const [a, b, c] = reels.map((s) => s.icon);
   return [
     '```',
-    '┌─────┬─────┬─────────┐',
-    `│ ${a}  │ ${b}  │ ${c}  │`,
-    '└─────┴─────┴─────────┘',
+    ' ┌─────┬─────┬─────┐',
+    ` │ ${a} │ ${b} │ ${c}  │`,
+    ' └─────┴─────┴─────┘',
     '```',
   ].join('\n');
 }
