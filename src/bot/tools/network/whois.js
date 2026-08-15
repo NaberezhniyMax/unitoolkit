@@ -2,36 +2,31 @@ const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../utils/progressMessage');
 const { lookupDomainWhois, parseWhoisFields } = require('./common/whoisClient');
+const { classifyHost } = require('./common/hostInput');
 
 const TOOL_NAME = 'whois';
 const TITLE = '🌐 *Whois*';
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitDomain', {});
-  await ctx.editMessageText(`${TITLE}\n\nЗапрашивает регистрационные сведения о домене через WHOIS-сервер.\n\n✏️ Отправьте домен (например, \`example.com\`):`, {
+  await ctx.editMessageText(`${TITLE}\n\nЗапрашивает регистрационные сведения о домене или IP-адресе через WHOIS-сервер.\n\n✏️ Отправьте домен (например, \`example.com\`) или IP-адрес:`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });
-}
-
-function cleanDomain(text) {
-  return String(text || '')
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/.*$/, '')
-    .replace(/^www\./i, '')
-    .toLowerCase();
 }
 
 function escapeMarkdown(value) {
   return String(value).replace(/([_*`[\]])/g, '\\$1');
 }
 
-async function showResult(ctx, domain) {
-  const { raw, server } = await lookupDomainWhois(domain);
+async function showResult(ctx, host, kind) {
+  const { raw, server } = await lookupDomainWhois(host);
+  const label = kind === 'ip' ? 'IP' : 'Домен';
 
-  if (/no match|not found|no entries found|no data found|status:\s*free/i.test(raw)) {
-    await ctx.reply(`${TITLE}\n\n❌ Домен \`${domain}\` свободен или не зарегистрирован.`, {
+  // Проверка "свободен/не найден" актуальна только для доменов — у IP-адресов
+  // и подсетей всегда есть владелец (RIR или организация), "свободных" IP не бывает.
+  if (kind === 'domain' && /no match|not found|no entries found|no data found|status:\s*free/i.test(raw)) {
+    await ctx.reply(`${TITLE}\n\n❌ Домен \`${host}\` свободен или не зарегистрирован.`, {
       parse_mode: 'Markdown',
       ...backOnly('network:home'),
     });
@@ -45,15 +40,15 @@ async function showResult(ctx, domain) {
     // Не удалось распознать структурированные поля — показываем сырой ответ,
     // так пользователь всё равно получает пользу от запроса.
     await ctx.reply(
-      `${TITLE}\n\n✅ Домен: \`${domain}\`\n(сервер: ${server})\n\n⚠️ Не удалось распознать структурированные поля, вот сырой ответ:\n\n\`\`\`\n${raw.trim().slice(0, 2500)}\n\`\`\``,
+      `${TITLE}\n\n✅ ${label}: \`${host}\`\n(сервер: ${server})\n\n⚠️ Не удалось распознать структурированные поля, вот сырой ответ:\n\n\`\`\`\n${raw.trim().slice(0, 2500)}\n\`\`\``,
       { parse_mode: 'Markdown', ...backOnly('network:home') },
     );
     return;
   }
 
-  const text = fieldEntries.map(([label, value]) => `*${label}:* ${escapeMarkdown(value)}`).join('\n');
+  const text = fieldEntries.map(([fieldLabel, value]) => `*${fieldLabel}:* ${escapeMarkdown(value)}`).join('\n');
 
-  await ctx.reply(`${TITLE}\n\n✅ Домен: \`${domain}\`\n(сервер: ${server})\n\n${text}`, {
+  await ctx.reply(`${TITLE}\n\n✅ ${label}: \`${host}\`\n(сервер: ${server})\n\n${text}`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });
@@ -67,21 +62,21 @@ function registerActions(bot) {
 }
 
 async function handleTextInput(ctx, text) {
-  const domain = cleanDomain(text);
+  const { host, kind } = classifyHost(text);
   clearAwaitingInput(ctx);
 
-  if (!domain || !domain.includes('.')) {
-    await ctx.reply(`${TITLE}\n\n⚠️ Введите корректный домен, например \`example.com\`.`, {
+  if (!kind) {
+    await ctx.reply(`${TITLE}\n\n⚠️ Введите корректный домен (например, \`example.com\`) или IP-адрес.`, {
       parse_mode: 'Markdown',
       ...backOnly('network:home'),
     });
     return;
   }
 
-  const processingMsg = await sendProcessingMessage(ctx, `⏳ Запрашиваю WHOIS для ${domain}...`);
+  const processingMsg = await sendProcessingMessage(ctx, `⏳ Запрашиваю WHOIS для ${host}...`);
 
   try {
-    await showResult(ctx, domain);
+    await showResult(ctx, host, kind);
     await deleteProcessingMessage(ctx, processingMsg);
   } catch (err) {
     await deleteProcessingMessage(ctx, processingMsg);

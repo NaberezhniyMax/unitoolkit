@@ -42,15 +42,21 @@ function queryWhoisServer(server, query) {
 }
 
 function extractReferralServer(text) {
-  const match = text.match(/whois:\s*([^\s]+)/i) || text.match(/ReferralServer:\s*whois:\/\/([^\s]+)/i);
+  // Для доменов IANA отдаёт поле "whois:", а для IP-адресов и подсетей (запрос к
+  // whois.iana.org отвечает информацией о RIR) — поле "refer:". Раньше учитывалось
+  // только "whois:", из-за чего WHOIS для IP-адресов не находил реальный сервер
+  // регистратора (ARIN/RIPE/APNIC/LACNIC/AFRINIC) и просто возвращал ответ IANA.
+  const match = text.match(/whois:\s*([^\s]+)/i)
+    || text.match(/ReferralServer:\s*whois:\/\/([^\s]+)/i)
+    || text.match(/^refer:\s*([^\s]+)/im);
   return match ? match[1].trim() : null;
 }
 
 /**
- * Выполняет полный WHOIS-запрос для домена: сначала спрашивает whois.iana.org,
- * какой сервер отвечает за нужную зону, затем при необходимости повторяет запрос
- * уже на найденном сервере реестра.
- * @param {string} domain
+ * Выполняет полный WHOIS-запрос для домена или IP-адреса: сначала спрашивает
+ * whois.iana.org, какой сервер отвечает за нужную зону/блок адресов, затем при
+ * необходимости повторяет запрос уже на найденном сервере реестра.
+ * @param {string} query - домен или IP-адрес
  * @returns {Promise<{raw:string, server:string}>}
  */
 async function lookupDomainWhois(domain) {
@@ -88,6 +94,12 @@ const FIELD_PATTERNS = {
   'Дата обновления': /^(?:Updated Date|last-update|Last Modified):\s*(.+)$/im,
   'Владелец': /^(?:Registrant Organization|Registrant Name|org):\s*(.+)$/im,
   'Статус': /^(?:Domain Status|status):\s*(.+)$/im,
+  // Поля из ответов RIR (ARIN/RIPE/APNIC и т.п.) для WHOIS по IP-адресам и подсетям.
+  'Диапазон': /^(?:NetRange|inetnum):\s*(.+)$/im,
+  'CIDR': /^CIDR:\s*(.+)$/im,
+  'Название сети': /^(?:NetName|netname):\s*(.+)$/im,
+  'Организация': /^(?:Organization|OrgName|org-name|descr):\s*(.+)$/im,
+  'Страна': /^(?:Country|country):\s*(.+)$/im,
 };
 
 /**

@@ -2,6 +2,7 @@ const dns = require('dns').promises;
 const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
 const { sanitizeForCodeSpan } = require('./common/textSafety');
+const { classifyHost } = require('./common/hostInput');
 
 const TOOL_NAME = 'dnsLookup';
 const TITLE = '🔎 *DNS Lookup*';
@@ -19,18 +20,28 @@ const RECORD_RESOLVERS = [
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitDomain', {});
-  await ctx.editMessageText(`${TITLE}\n\n Определяет DNS-записи домена и показывает, как он связан с сетевой инфраструктурой. \n\n✏️ Отправьте домен (например, \`example.com\`):`, {
+  await ctx.editMessageText(`${TITLE}\n\n Определяет DNS-записи домена, а для IP-адреса — обратную (PTR) запись. \n\n✏️ Отправьте домен (например, \`example.com\`) или IP-адрес:`, {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });
 }
 
-function cleanDomain(text) {
-  return String(text || '')
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/.*$/, '')
-    .replace(/^www\./i, '');
+async function showIpResult(ctx, ip) {
+  try {
+    const hostnames = await dns.reverse(ip);
+    if (!hostnames.length) throw new Error('no ptr');
+
+    const text = `*PTR:*\n${hostnames.map((h) => `\`${sanitizeForCodeSpan(h)}\``).join('\n')}`;
+    await ctx.reply(`${TITLE}\n\n✅ IP: \`${ip}\`\n\n${text}`, {
+      parse_mode: 'Markdown',
+      ...backOnly('network:home'),
+    });
+  } catch (err) {
+    await ctx.reply(`${TITLE}\n\n❌ Для IP \`${ip}\` не найдена обратная (PTR) запись.`, {
+      parse_mode: 'Markdown',
+      ...backOnly('network:home'),
+    });
+  }
 }
 
 async function showResult(ctx, domain) {
@@ -73,11 +84,11 @@ function registerActions(bot) {
 }
 
 async function handleTextInput(ctx, text) {
-  const domain = cleanDomain(text);
+  const { host, kind } = classifyHost(text);
   clearAwaitingInput(ctx);
 
-  if (!domain || !domain.includes('.')) {
-    await ctx.reply(`${TITLE}\n\n⚠️ Введите корректный домен, например \`example.com\`.`, {
+  if (!kind) {
+    await ctx.reply(`${TITLE}\n\n⚠️ Введите корректный домен (например, \`example.com\`) или IP-адрес.`, {
       parse_mode: 'Markdown',
       ...backOnly('network:home'),
     });
@@ -85,7 +96,11 @@ async function handleTextInput(ctx, text) {
   }
 
   try {
-    await showResult(ctx, domain);
+    if (kind === 'ip') {
+      await showIpResult(ctx, host);
+    } else {
+      await showResult(ctx, host);
+    }
   } catch (err) {
     console.error('dnsLookup error:', err);
     await ctx.reply(`${TITLE}\n\n⚠️ Не удалось выполнить DNS-запрос.`, {

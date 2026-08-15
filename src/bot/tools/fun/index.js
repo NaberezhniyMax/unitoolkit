@@ -1,4 +1,4 @@
-const funFact = require('./funFact');
+const randomCat = require('./randomCat');
 const anycrap = require('./anycrap');
 const excuser = require('./excuser');
 const uselessFact = require('./uselessFact');
@@ -18,7 +18,7 @@ const truthOrDare = require('./games/truthOrDare');
 // Ключи должны совпадать с TOOL_NAME внутри каждого модуля —
 // именно по этому ключу textInputRouter/documentInputRouter находят нужный обработчик.
 module.exports = {
-  funFact,
+  randomCat,
   anycrap,
   excuser,
   uselessFact,

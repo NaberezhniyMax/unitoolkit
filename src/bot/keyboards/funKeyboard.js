@@ -13,7 +13,7 @@ const FUN_GAME_ITEMS = [
 ];
 
 const FUN_TOOL_ITEMS = [
-  ['🎲 Fun Fact', 'funFact'],
+  ['🐱 Случайный котик', 'randomCat'],
   ['🗑 Anycrap', 'anycrap'],
   ['🙈 Excuser', 'excuser'],
   ['🥱 Useless Fact', 'uselessFact'],
