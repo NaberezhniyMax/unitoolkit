@@ -8,6 +8,7 @@ const SETTINGS_ITEMS = [
   { label: '📖 Help', action: 'help' },
   { label: '❓ FAQ', action: 'faq' },
   { label: '📝 DevBlog', url: 'https://telegra.ph/DevBlog-08-11' },
+   { label: '📝 Changelog', url: 'https://telegra.ph/Changelog-08-15-12' },
   { label: '📜 Terms of Service (Ru/En)', url: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11' },
   { label: '🔒 Privacy Policy (Ru/En)', url: 'https://telegra.ph/Privacy-Policy-Toolkit-08-11' },
   { label: '💬 Feedback', action: 'feedback' },
