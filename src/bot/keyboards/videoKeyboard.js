@@ -14,6 +14,7 @@ const VIDEO_ITEMS = [
   ['🐢 Slow Down', 'slowDownVideo'],
   ['🔄 Reverse Video', 'reverseVideo'],
   ['📐 Resize Video', 'resizeVideo'],
+  ['🔄 Convert', 'convertVideo'],
   ['💧 Add Watermark', 'addWatermarkVideo'],
   ['🎬 Merge Videos', 'mergeVideos'],
   ['⏱ Change FPS', 'changeFps'],

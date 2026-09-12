@@ -37,6 +37,17 @@ const CONVERT_IMAGE_FORMATS = {
   gif: { label: 'GIF', extension: '.gif' },
 };
 
+// videoCodec/audioCodec не заданы для gif — она обрабатывается отдельной веткой в
+// buildArgs convertVideo (без звука, через палитровый fps/scale фильтр).
+const CONVERT_VIDEO_FORMATS = {
+  mp4: { label: 'MP4', extension: '.mp4', videoCodec: 'libx264', audioCodec: 'aac' },
+  mov: { label: 'MOV', extension: '.mov', videoCodec: 'libx264', audioCodec: 'aac' },
+  mkv: { label: 'MKV', extension: '.mkv', videoCodec: 'libx264', audioCodec: 'aac' },
+  webm: { label: 'WEBM', extension: '.webm', videoCodec: 'libvpx-vp9', audioCodec: 'libopus' },
+  avi: { label: 'AVI', extension: '.avi', videoCodec: 'mpeg4', audioCodec: 'libmp3lame' },
+  gif: { label: 'GIF', extension: '.gif' },
+};
+
 async function ensureFfmpeg() {
   if (!(await commandExists('ffmpeg'))) {
     throw new Error('FFmpeg не найден на сервере.');
@@ -268,6 +279,42 @@ const VIDEO_TOOLS = {
     outputExtension: '.mp4',
     outputAs: 'video',
     buildArgs: (input, output) => ffmpegArgs(input, output, ['-filter:v', 'fps=30', '-c:a', 'copy']),
+  },
+  convertVideo: {
+    key: 'convertVideo',
+    toolName: 'media_convertVideo',
+    category: 'video',
+    mediaType: 'video',
+    title: '🔄 *Convert*',
+    description: 'Конвертирует видео в выбранный формат.',
+    presetPrompt: 'В какой формат конвертировать?',
+    presets: Object.entries(CONVERT_VIDEO_FORMATS).map(([value, { label }]) => ({ label, value })),
+    // Расширение результата зависит от выбранного пресета — mp4/mov уйдут как video,
+    // gif как animation, остальные (mkv/webm/avi) Telegram как "video" не всегда
+    // корректно проигрывает, поэтому шлём документом (см. resolveOutputAs в
+    // mediaResultSender.js).
+    outputExtension: (params) => CONVERT_VIDEO_FORMATS[params.preset]?.extension || '.mp4',
+    outputAsByExtension: true,
+    // Как и Speed Up/Reverse Video — проверяем наличие звука перед сборкой аргументов,
+    // чтобы не пытаться закодировать несуществующую аудиодорожку (ffmpeg иначе падает).
+    needsAudioProbe: true,
+    buildArgs: (input, output, params) => {
+      const format = CONVERT_VIDEO_FORMATS[params.preset] || CONVERT_VIDEO_FORMATS.mp4;
+
+      if (params.preset === 'gif') {
+        return ffmpegArgs(input, output, ['-vf', 'fps=12,scale=640:-1:flags=lanczos']);
+      }
+
+      const videoArgs = format.videoCodec === 'libx264'
+        ? ['-c:v', format.videoCodec, '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p']
+        : format.videoCodec === 'libvpx-vp9'
+          ? ['-c:v', format.videoCodec, '-b:v', '0', '-crf', '32']
+          : ['-c:v', format.videoCodec, '-q:v', '5'];
+
+      const audioArgs = params.hasAudio ? ['-c:a', format.audioCodec, '-b:a', '128k'] : ['-an'];
+
+      return ffmpegArgs(input, output, [...videoArgs, ...audioArgs]);
+    },
   },
 };
 

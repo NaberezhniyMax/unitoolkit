@@ -15,6 +15,7 @@ const tools = [
   require('./videoMetadata'),
   require('./mergeVideos'),
   require('./changeFps'),
+  require('./convertVideo'),
   require('./videoToText'),
   require('./shakalizeVideo'),
   require('./mp3ToVoice'),

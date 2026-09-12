@@ -6,7 +6,6 @@ const SETTINGS_ITEMS = [
   { label: '🧹 Auto Delete', action: 'auto_delete' },
   { label: '👁 Отображение', action: 'display' },
   { label: '📖 Help', action: 'help' },
-  { label: '❓ FAQ', action: 'faq' },
   { label: '📝 DevBlog', url: 'https://telegra.ph/DevBlog-08-11' },
    { label: '📝 Changelog', url: 'https://telegra.ph/Changelog-08-15-12' },
   { label: '📜 Terms of Service (Ru/En)', url: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11' },

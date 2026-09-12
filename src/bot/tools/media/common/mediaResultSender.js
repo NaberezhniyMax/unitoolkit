@@ -10,10 +10,21 @@ function getBackCallback(config) {
 // Bot API либо отклонит файл, либо молча перекодирует его.
 const PHOTO_SENDABLE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png']);
 
+// Аналогично для видео: как "video" нормально проигрываются только MP4/MOV —
+// MKV/AVI Telegram часто не умеет стримить инлайн, поэтому шлём их документом.
+// GIF — отдельный кейс, отправляется как animation (см. sendResult).
+const VIDEO_SENDABLE_EXTENSIONS = new Set(['.mp4', '.mov']);
+
 function resolveOutputAs(config, result) {
   if (typeof config.outputAs === 'function') return config.outputAs(result);
   if (config.outputAsByExtension) {
     const ext = path.extname(result.outputName || '').toLowerCase();
+
+    if (config.mediaType === 'video') {
+      if (ext === '.gif') return 'animation';
+      return VIDEO_SENDABLE_EXTENSIONS.has(ext) ? 'video' : 'document';
+    }
+
     return PHOTO_SENDABLE_EXTENSIONS.has(ext) ? 'photo' : 'document';
   }
   return config.outputAs;
@@ -68,6 +79,11 @@ async function sendResult(ctx, config, result) {
 
   if (outputAs === 'video') {
     await ctx.replyWithVideo({ source: result.outputPath, filename: result.outputName }, options);
+    return;
+  }
+
+  if (outputAs === 'animation') {
+    await ctx.replyWithAnimation({ source: result.outputPath, filename: result.outputName }, options);
     return;
   }
 

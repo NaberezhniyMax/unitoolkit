@@ -8,7 +8,7 @@ const TITLE = '🏷 *Steam Sales*';
 // стороннего агрегатора используем официальный (хоть и недокументированный) Steam Store
 // API, который не требует ключа и отдаёт те же витринные подборки, что и сайт store.steampowered.com.
 const API_URL = 'https://store.steampowered.com/api/featuredcategories/?cc=us&l=russian';
-const ITEMS_COUNT = 10;
+const ITEMS_COUNT = 15;
 const UNDER_PRICE_CENTS = 1000; // $10.00
 
 const CATEGORIES = {
