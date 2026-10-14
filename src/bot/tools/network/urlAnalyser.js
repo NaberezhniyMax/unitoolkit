@@ -4,6 +4,10 @@ const { sendProcessingMessage, deleteProcessingMessage } = require('../../../uti
 const { normalizeUrl, requestWithRedirects } = require('./common/httpClient');
 
 const TOOL_NAME = 'urlAnalyser';
+// Что принимает инструмент на шаге ввода адреса: проверка делается централизованно
+// в textInputRouter (IP не попадёт в URL-инструмент и наоборот), а suggestFor задаёт,
+// в какие подборки "что сделать с этим адресом" инструмент попадает.
+const TARGET_INPUT = { steps: ['awaitUrl'], accepts: ['url', 'domain'], suggestFor: ['url', 'domain'], inputMode: 'raw' };
 const TITLE = '🔗 *URL Analyser*';
 
 async function startFlow(ctx) {
@@ -97,4 +101,4 @@ async function handleTextInput(ctx, text) {
   }
 }
 
-module.exports = { TOOL_NAME, registerActions, handleTextInput };
+module.exports = { TOOL_NAME, TARGET_INPUT, registerActions, handleTextInput };

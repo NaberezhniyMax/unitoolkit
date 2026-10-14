@@ -12,6 +12,7 @@ const {
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../../utils/progressMessage');
 const { ToolUnavailableError } = require('../../../../utils/systemTools');
 const { sendResult } = require('./mediaResultSender');
+const { sectionsForMediaType } = require('../../../../utils/fileToolCompat');
 
 /**
  * Создаёт инструмент, который последовательно принимает ДВА файла (например
@@ -126,7 +127,12 @@ function createTwoFileMediaTool(config) {
     await askFirst(ctx);
   }
 
-  return { TOOL_NAME: config.toolName, registerActions, handleFileInput };
+  return {
+    TOOL_NAME: config.toolName,
+    ACCEPTS_SECTIONS: sectionsForMediaType(config.firstMediaType),
+    registerActions,
+    handleFileInput,
+  };
 }
 
 module.exports = { createTwoFileMediaTool };

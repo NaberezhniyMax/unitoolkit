@@ -14,6 +14,7 @@ const { registerUtilitiesHandlers } = require('./bot/handlers/utilitiesHandler')
 const { registerAdminHandlers } = require('./bot/handlers/adminHandler');
 const { registerTextInputRouter } = require('./bot/handlers/textInputRouter');
 const { registerDocumentInputRouter } = require('./bot/handlers/documentInputRouter');
+const { registerPendingInputHooks } = require('./bot/handlers/pendingInputHook');
 const { autoDeleteMiddleware } = require('./bot/middlewares/autoDeleteMiddleware');
 const { createDefaultSession, trackUserAction } = require('./utils/session');
 const { trackUser } = require('./utils/userStore');
@@ -57,6 +58,10 @@ bot.use((ctx, next) => {
 
   return next();
 });
+
+// Хук подстановки ранее присланного файла должен стоять ДО обработчиков разделов -
+// он оборачивает их вызов (await next()) и смотрит, что они выставили в сессии.
+registerPendingInputHooks(bot);
 
 registerStartCommand(bot);
 registerHelpCommand(bot);

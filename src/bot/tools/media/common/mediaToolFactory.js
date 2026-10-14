@@ -19,9 +19,8 @@ const {
 const { processMedia } = require('./mediaProcessor');
 const { sendResult, getBackCallback } = require('./mediaResultSender');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../../utils/progressMessage');
+const { sectionsForMediaType } = require('../../../../utils/fileToolCompat');
 
-// Раздел (из автоопределения вложения) -> mediaType инструмента, который его обрабатывает
-const SECTION_TO_MEDIA_TYPE = { video: 'video', audio: 'audio', images: 'image' };
 
 /**
  * Если пользователь недавно прислал файл "просто так" (сработало автоопределение вложения)
@@ -31,7 +30,7 @@ const SECTION_TO_MEDIA_TYPE = { video: 'video', audio: 'audio', images: 'image' 
 async function tryConsumePendingAttachment(ctx, config) {
   const pending = getPendingAttachment(ctx);
   if (!pending) return null;
-  if (SECTION_TO_MEDIA_TYPE[pending.sectionKey] !== config.mediaType) return null;
+  if (!sectionsForMediaType(config.mediaType).includes(pending.sectionKey)) return null;
 
   clearPendingAttachment(ctx);
 
@@ -284,6 +283,8 @@ function createMediaTool(config) {
 
   return {
     TOOL_NAME: config.toolName,
+    // Какие присланные ранее файлы можно подставить сюда автоматически (см. pendingInputHook)
+    ACCEPTS_SECTIONS: sectionsForMediaType(config.mediaType),
     registerActions,
     handleFileInput,
     // handleTextInput подключаем только для инструментов с кастомным числовым вводом

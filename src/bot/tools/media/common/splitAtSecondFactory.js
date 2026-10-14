@@ -1,4 +1,5 @@
 const path = require('path');
+const { sectionsForMediaType } = require('../../../../utils/fileToolCompat');
 const {
   setAwaitingInput,
   clearAwaitingInput,
@@ -124,6 +125,7 @@ function createSplitAtSecondTool(config) {
 
   return {
     TOOL_NAME: config.toolName,
+    ACCEPTS_SECTIONS: sectionsForMediaType(config.mediaType),
     registerActions,
     handleFileInput,
     handleTextInput,

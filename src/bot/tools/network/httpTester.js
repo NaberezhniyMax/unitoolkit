@@ -5,6 +5,17 @@ const { sendProcessingMessage, deleteProcessingMessage } = require('../../../uti
 const { normalizeUrl, requestWithRedirects } = require('./common/httpClient');
 
 const TOOL_NAME = 'httpTester';
+// Что принимает инструмент на шаге ввода адреса: проверка делается централизованно
+// в textInputRouter (IP не попадёт в URL-инструмент и наоборот), а suggestFor задаёт,
+// в какие подборки "что сделать с этим адресом" инструмент попадает.
+const TARGET_INPUT = {
+  steps: ['awaitUrl'],
+  accepts: ['url', 'domain'],
+  suggestFor: ['url', 'domain'],
+  inputMode: 'raw',
+  skipDefaultEntry: true,
+  entryActions: [{ pattern: /^http:method:([A-Z]+)$/, params: (match) => ({ method: match[1] }) }],
+};
 const TITLE = '🧪 *HTTP Tester*';
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
 const METHODS_WITH_BODY = new Set(['POST', 'PUT', 'PATCH']);
@@ -117,4 +128,4 @@ async function handleTextInput(ctx, text) {
   }
 }
 
-module.exports = { TOOL_NAME, registerActions, handleTextInput };
+module.exports = { TOOL_NAME, TARGET_INPUT, registerActions, handleTextInput };

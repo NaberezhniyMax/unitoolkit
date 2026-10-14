@@ -6,6 +6,13 @@ const funTools = require('../tools/fun');
 const utilitiesTools = require('../tools/utilities');
 const settingsTools = require('../tools/settings');
 const { isTikTokLink, handleTextInput: handleTikTokLink } = require('../tools/utilities/tiktokDownloader');
+const { detectTarget, validateTargetInput } = require('../tools/network/common/targetDetector');
+const {
+  suggestToolsForTarget,
+  rememberTarget,
+  replyTargetInputError,
+  inputForTool,
+} = require('./networkTargetHandler');
 const { getAwaitingInput, clearAwaitingInput } = require('../../utils/session');
 
 // Все реестры объединяются по уникальным ключам TOOL_NAME — один общий роутер
@@ -14,28 +21,70 @@ const allTools = {
   ...developerTools, ...documentsTools, ...mediaTools, ...networkTools, ...funTools, ...utilitiesTools, ...settingsTools,
 };
 
+/**
+ * Отдаёт текст инструменту, который его ждёт. Для инструментов Network, у которых на
+ * текущем шаге ждут адрес (TARGET_INPUT), ввод сначала проверяется ЗДЕСЬ, единым
+ * обработчиком: IP не попадёт в инструмент для URL/домена (и наоборот), а мусор вроде
+ * "-f" не дойдёт до системных утилит (ping, traceroute). При ошибке ожидание ввода
+ * сохраняется - пользователь может сразу прислать правильное значение.
+ */
+async function dispatchToAwaitingTool(ctx, tool, awaiting, text) {
+  const targetInput = tool.TARGET_INPUT;
+
+  if (targetInput && targetInput.steps.includes(awaiting.step)) {
+    const result = validateTargetInput(text, targetInput);
+    if (!result.ok) {
+      await replyTargetInputError(ctx, tool, result);
+      return;
+    }
+
+    rememberTarget(ctx, result.target);
+    await tool.handleTextInput(ctx, inputForTool(tool, result.target));
+    return;
+  }
+
+  await tool.handleTextInput(ctx, text);
+}
+
+/**
+ * Текст, который не ждёт ни один инструмент: распознаём TikTok-ссылку (скачиваем видео)
+ * или IP / домен / URL (показываем только подходящие операции раздела Network).
+ */
+async function handleUnsolicitedText(ctx, text) {
+  // Ссылку на TikTok можно прислать в любой момент, не заходя в Utilities →
+  // TikTok Downloader вручную — бот сам распознаёт её и скачивает видео.
+  if (isTikTokLink(text)) {
+    await handleTikTokLink(ctx, text);
+    return;
+  }
+
+  // В группах бот не реагирует на каждый упомянутый домен - только в личном чате.
+  if (ctx.chat?.type !== 'private') return;
+
+  const target = detectTarget(text);
+  if (target) {
+    await suggestToolsForTarget(ctx, target);
+  }
+}
+
 function registerTextInputRouter(bot) {
   bot.on('text', async (ctx) => {
     const text = ctx.message.text;
     const awaiting = getAwaitingInput(ctx);
 
-    if (!awaiting) {
-      // Ссылку на TikTok можно прислать в любой момент, не заходя в Utilities →
-      // TikTok Downloader вручную — бот сам распознаёт её и скачивает видео.
-      if (isTikTokLink(text)) {
-        await handleTikTokLink(ctx, text);
+    if (awaiting) {
+      const tool = allTools[awaiting.tool];
+      if (tool && typeof tool.handleTextInput === 'function') {
+        await dispatchToAwaitingTool(ctx, tool, awaiting, text);
         return;
       }
-      return; // Ни один инструмент не ждёт ввода — игнорируем сообщение
-    }
 
-    const tool = allTools[awaiting.tool];
-    if (!tool || typeof tool.handleTextInput !== 'function') {
+      // Инструмент ждал файл (или уже не существует), а пришёл текст: сбрасываем ожидание
+      // и разбираем сообщение как "просто присланное" - ссылка/адрес не пропадут молча.
       clearAwaitingInput(ctx);
-      return;
     }
 
-    await tool.handleTextInput(ctx, text);
+    await handleUnsolicitedText(ctx, text);
   });
 }
 

@@ -102,10 +102,19 @@ function getAwaitingInput(ctx) {
   return ctx.session.awaitingInput || null;
 }
 
+// Сколько времени "ранее присланные" файл/адрес остаются доступными для переиспользования.
+// Без лимита бот мог бы спустя часы неожиданно применить давно забытый файл или адрес
+// к инструменту, который пользователь открыл для совсем другой задачи.
+const PENDING_TTL_MS = 15 * 60 * 1000;
+
+function isFresh(entry) {
+  return Boolean(entry) && typeof entry.savedAt === 'number' && Date.now() - entry.savedAt <= PENDING_TTL_MS;
+}
+
 /**
  * Запоминает файл, который пользователь прислал БЕЗ выбора инструмента (после
  * автоопределения вложения). Когда пользователь затем выберет операцию в
- * подсказанном разделе, файл переиспользуется — просить прислать его заново не нужно.
+ * подсказанном разделе, файл переиспользуется - просить прислать его заново не нужно.
  */
 function setPendingAttachment(ctx, data) {
   ensureToolkitSession(ctx);
@@ -114,12 +123,50 @@ function setPendingAttachment(ctx, data) {
 
 function getPendingAttachment(ctx) {
   ensureToolkitSession(ctx);
-  return ctx.session.pendingAttachment || null;
+  const pending = ctx.session.pendingAttachment || null;
+  if (pending && !isFresh(pending)) {
+    ctx.session.pendingAttachment = null;
+    return null;
+  }
+  return pending;
 }
 
 function clearPendingAttachment(ctx) {
   ensureToolkitSession(ctx);
   ctx.session.pendingAttachment = null;
+}
+
+/**
+ * Запоминает последний IP / домен / URL, присланный пользователем (сам по себе или в
+ * сетевой инструмент). В отличие от файла, адрес НЕ сбрасывается после первого
+ * использования: типичный сценарий - прогнать один и тот же адрес через несколько
+ * инструментов подряд (ping, whois, geoip...).
+ * @param {{ type: 'ip'|'domain'|'url', value: string, host: string }} target
+ */
+function setPendingTarget(ctx, target) {
+  ensureToolkitSession(ctx);
+  ctx.session.pendingTarget = {
+    type: target.type,
+    value: target.value,
+    host: target.host,
+    ipVersion: target.ipVersion || 0,
+    savedAt: Date.now(),
+  };
+}
+
+function getPendingTarget(ctx) {
+  ensureToolkitSession(ctx);
+  const pending = ctx.session.pendingTarget || null;
+  if (pending && !isFresh(pending)) {
+    ctx.session.pendingTarget = null;
+    return null;
+  }
+  return pending;
+}
+
+function clearPendingTarget(ctx) {
+  ensureToolkitSession(ctx);
+  ctx.session.pendingTarget = null;
 }
 
 module.exports = {
@@ -135,4 +182,8 @@ module.exports = {
   setPendingAttachment,
   getPendingAttachment,
   clearPendingAttachment,
+  setPendingTarget,
+  getPendingTarget,
+  clearPendingTarget,
+  PENDING_TTL_MS,
 };

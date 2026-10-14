@@ -3,6 +3,7 @@ const { NETWORK_MENU_MESSAGE } = require('../../utils/messages');
 const { clearAwaitingInput } = require('../../utils/session');
 const { renderMenu } = require('../../utils/navigation');
 const networkTools = require('../tools/network');
+const { registerNetworkTargetHandlers } = require('./networkTargetHandler');
 
 function registerNetworkHandlers(bot) {
   bot.action('main:network', async (ctx) => {
@@ -22,6 +23,10 @@ function registerNetworkHandlers(bot) {
       ...getNetworkMenuKeyboard(),
     });
   });
+
+  // Перехват нажатий на инструменты (подстановка ранее присланного адреса) должен быть
+  // зарегистрирован РАНЬШЕ самих инструментов - Telegraf вызывает обработчики по порядку.
+  registerNetworkTargetHandlers(bot);
 
   Object.values(networkTools).forEach((tool) => {
     tool.registerActions(bot);

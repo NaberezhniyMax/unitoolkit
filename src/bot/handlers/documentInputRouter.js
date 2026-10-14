@@ -1,37 +1,34 @@
-const path = require('path');
-const documentsTools = require('../tools/documents');
-const mediaTools = require('../tools/media');
-const networkTools = require('../tools/network');
-const funTools = require('../tools/fun');
 const {
   getAwaitingInput,
   clearAwaitingInput,
-  incrementProcessedFiles,
   setPendingAttachment,
 } = require('../../utils/session');
-const { downloadTelegramFile, createWorkDir, isWithinSizeLimit } = require('../../utils/fileUtils');
-const { FILE_TOO_LARGE_MESSAGE, GENERIC_FILE_ERROR_MESSAGE } = require('../../utils/messages');
+const { isWithinSizeLimit } = require('../../utils/fileUtils');
+const { FILE_TOO_LARGE_MESSAGE } = require('../../utils/messages');
 const { guessSectionFromDocument } = require('../../utils/attachmentDetector');
 const { suggestSectionForAttachment } = require('./attachmentSuggestionHandler');
+const { allFileTools, deliverFileToTool } = require('./fileDelivery');
 
 async function handleIncomingFile(ctx, fileId, suggestedName, mimeType, fileSize, sectionKey, caption) {
   const awaiting = getAwaitingInput(ctx);
+  const awaitingTool = awaiting ? allFileTools[awaiting.tool] : null;
+  const toolWantsFile = Boolean(awaitingTool) && typeof awaitingTool.handleFileInput === 'function';
 
-  if (!awaiting) {
-    // Ни один инструмент не запрашивал файл — пользователь прислал его "просто так".
-    // Запоминаем файл, чтобы переиспользовать его, когда пользователь выберет операцию,
-    // и показываем раздел, который скорее всего ему нужен.
-    if (isWithinSizeLimit(fileSize)) {
-      setPendingAttachment(ctx, { fileId, fileName: suggestedName, mimeType, fileSize, sectionKey });
+  if (!toolWantsFile) {
+    // Ни один файловый инструмент не ждёт файл (в том числе - ждал текст, а пришёл файл):
+    // сбрасываем неактуальное ожидание и обрабатываем файл как присланный "просто так".
+    // Раньше в случае "ждал текст" файл молча терялся, а ожидание сбрасывалось без ответа.
+    if (awaiting) clearAwaitingInput(ctx);
+
+    if (!isWithinSizeLimit(fileSize)) {
+      await ctx.reply(FILE_TOO_LARGE_MESSAGE);
+      return;
     }
-    await suggestSectionForAttachment(ctx, sectionKey);
-    return;
-  }
 
-  const allFileTools = { ...documentsTools, ...mediaTools, ...networkTools, ...funTools };
-  const tool = allFileTools[awaiting.tool];
-  if (!tool || typeof tool.handleFileInput !== 'function') {
-    clearAwaitingInput(ctx);
+    // Запоминаем файл, чтобы переиспользовать его, когда пользователь выберет операцию
+    // (см. pendingInputHook), и показываем раздел, который скорее всего ему нужен.
+    setPendingAttachment(ctx, { fileId, fileName: suggestedName, mimeType, fileSize, sectionKey });
+    await suggestSectionForAttachment(ctx, sectionKey);
     return;
   }
 
@@ -40,28 +37,13 @@ async function handleIncomingFile(ctx, fileId, suggestedName, mimeType, fileSize
     return;
   }
 
-  try {
-    const workDir = await createWorkDir();
-    const safeName = suggestedName || `file-${Date.now()}`;
-    const localPath = path.join(workDir, safeName);
-    await downloadTelegramFile(ctx, fileId, localPath);
-
-    await tool.handleFileInput(ctx, {
-      localPath,
-      workDir,
-      fileName: safeName,
-      mimeType,
-      fileSize,
-      // Подпись к файлу (caption) — используется, например, Resize для выбора
-      // разрешения без промежуточного шага с кнопками.
-      caption,
-    });
-    incrementProcessedFiles(ctx);
-  } catch (err) {
-    console.error('Ошибка обработки входящего файла:', err);
-    clearAwaitingInput(ctx);
-    await ctx.reply(GENERIC_FILE_ERROR_MESSAGE);
-  }
+  await deliverFileToTool(ctx, awaitingTool, {
+    fileId,
+    fileName: suggestedName,
+    mimeType,
+    fileSize,
+    caption,
+  });
 }
 
 function registerDocumentInputRouter(bot) {

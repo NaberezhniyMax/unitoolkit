@@ -4,6 +4,10 @@ const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
 
 const TOOL_NAME = 'ipLookup';
+// Что принимает инструмент на шаге ввода адреса: проверка делается централизованно
+// в textInputRouter (IP не попадёт в URL-инструмент и наоборот), а suggestFor задаёт,
+// в какие подборки "что сделать с этим адресом" инструмент попадает.
+const TARGET_INPUT = { steps: ['awaitTarget'], accepts: ['ip', 'domain', 'url'], suggestFor: ['ip', 'domain'], inputMode: 'host' };
 const TITLE = '🌎 *IP Lookup*';
 
 async function startFlow(ctx) {
@@ -72,4 +76,4 @@ async function handleTextInput(ctx, text) {
   }
 }
 
-module.exports = { TOOL_NAME, registerActions, handleTextInput };
+module.exports = { TOOL_NAME, TARGET_INPUT, registerActions, handleTextInput };
