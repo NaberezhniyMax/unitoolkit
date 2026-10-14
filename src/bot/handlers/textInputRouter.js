@@ -14,6 +14,7 @@ const {
   inputForTool,
 } = require('./networkTargetHandler');
 const { getAwaitingInput, clearAwaitingInput } = require('../../utils/session');
+const { debugRoute } = require('../../utils/routingDebug');
 
 // Все реестры объединяются по уникальным ключам TOOL_NAME — один общий роутер
 // текстового ввода обслуживает инструменты из любого раздела Toolkit.
@@ -33,6 +34,7 @@ async function dispatchToAwaitingTool(ctx, tool, awaiting, text) {
 
   if (targetInput && targetInput.steps.includes(awaiting.step)) {
     const result = validateTargetInput(text, targetInput);
+    debugRoute(ctx, 'text->tool', { tool: tool.TOOL_NAME, valid: result.ok, reason: result.reason, detected: result.detected?.type });
     if (!result.ok) {
       await replyTargetInputError(ctx, tool, result);
       return;
@@ -62,6 +64,7 @@ async function handleUnsolicitedText(ctx, text) {
   if (ctx.chat?.type !== 'private') return;
 
   const target = detectTarget(text);
+  debugRoute(ctx, 'text->unsolicited', { detected: target ? target.type : null });
   if (target) {
     await suggestToolsForTarget(ctx, target);
   }
@@ -79,6 +82,7 @@ function registerTextInputRouter(bot) {
         return;
       }
 
+      debugRoute(ctx, 'text->no-text-handler', { awaitingTool: awaiting.tool, known: Boolean(tool) });
       // Инструмент ждал файл (или уже не существует), а пришёл текст: сбрасываем ожидание
       // и разбираем сообщение как "просто присланное" - ссылка/адрес не пропадут молча.
       clearAwaitingInput(ctx);

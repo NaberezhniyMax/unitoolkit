@@ -17,6 +17,7 @@ const {
 } = require('../../utils/session');
 const { renderMenu } = require('../../utils/navigation');
 const { isSectionEnabled } = require('../../utils/toolAvailability');
+const { debugRoute } = require('../../utils/routingDebug');
 
 const MAX_SHOWN_VALUE_LENGTH = 200;
 const BUTTONS_PER_ROW = 2;
@@ -181,7 +182,14 @@ function registerNetworkTargetHandlers(bot) {
     const tool = networkTools[ctx.match[1]];
     const pending = getPendingTarget(ctx);
 
-    if (!pending || !tool?.TARGET_INPUT || tool.TARGET_INPUT.skipDefaultEntry || !isCompatible(tool, pending)) {
+    let skipReason = null;
+    if (!pending) skipReason = 'no-pending-target';
+    else if (!tool?.TARGET_INPUT) skipReason = 'tool-has-no-TARGET_INPUT';
+    else if (tool.TARGET_INPUT.skipDefaultEntry) skipReason = 'tool-skips-default-entry';
+    else if (!isCompatible(tool, pending)) skipReason = `incompatible(${pending.type} not in ${tool.TARGET_INPUT.accepts})`;
+    debugRoute(ctx, 'tool-click', { tool: ctx.match[1], reuse: !skipReason, skipReason });
+
+    if (skipReason) {
       return next();
     }
 
