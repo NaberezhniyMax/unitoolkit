@@ -8,7 +8,7 @@ const { createWorkDir, cleanupWorkDir, formatBytes } = require('../../../utils/f
 const { runCommand, commandExists } = require('../media/common/commandRunner');
 
 const TOOL_NAME = 'reelsDownloader';
-const TITLE = '📲 *Instagram / YouTube Shorts*';
+const TITLE = '📲 *Instagram / YouTube*';
 const BACK_TARGET = 'main:utilities';
 
 // Instagram: reel / reels / p (пост с видео) / tv. YouTube: только Shorts - обычные ролики
@@ -48,7 +48,7 @@ function explainDownloadError(err, source) {
     return new ReelsError('Видео недоступно: оно приватное, удалено или ограничено по региону.');
   }
   if (/age|sign in to confirm/.test(details)) {
-    return new ReelsError('Видео нельзя скачать без входа в аккаунт (возрастное ограничение или защита от ботов)(Позже настрою, пока впадлу).');
+    return new ReelsError('Видео нельзя скачать без входа в аккаунт (возрастное ограничение или защита от ботов)(Если ссылка на ютуб, то он пока не поддерживается).');
   }
   return new ReelsError('Не удалось скачать видео. Проверь ссылку и попробуй ещё раз позже.');
 }

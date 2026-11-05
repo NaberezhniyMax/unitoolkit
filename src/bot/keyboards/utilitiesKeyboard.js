@@ -4,7 +4,7 @@ const UTILITIES_TOOL_ITEMS = [
   ['🔳 QR Generator', 'qrGenerator'],
   ['📊 Barcode', 'barcode'],
   ['🎵 TikTok Downloader', 'tiktokDownloader'],
-  ['📲 Instagram / Shorts', 'reelsDownloader'],
+  ['📲 Instagram / YT', 'reelsDownloader'],
 ];
 
 function getUtilitiesMenuKeyboard() {
