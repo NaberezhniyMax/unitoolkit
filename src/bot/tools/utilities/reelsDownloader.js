@@ -48,7 +48,7 @@ function explainDownloadError(err, source) {
     return new ReelsError('Видео недоступно: оно приватное, удалено или ограничено по региону.');
   }
   if (/age|sign in to confirm/.test(details)) {
-    return new ReelsError('Видео нельзя скачать без входа в аккаунт (возрастное ограничение или защита от ботов).');
+    return new ReelsError('Видео нельзя скачать без входа в аккаунт (возрастное ограничение или защита от ботов)(Позже настрою, пока впадлу).');
   }
   return new ReelsError('Не удалось скачать видео. Проверь ссылку и попробуй ещё раз позже.');
 }
@@ -79,7 +79,7 @@ function buildArgs(url, workDir) {
 
 async function downloadVideo(url, source) {
   if (!(await commandExists('yt-dlp'))) {
-    throw new ReelsError('Загрузчик не настроен на сервере: не найден yt-dlp. \n Напиши об этом в Настройки 👉 Feedback');
+    throw new ReelsError('Небольшие проблемки, подожди 20 секунд. Если видео не скачалось, попробуй позже. (Ошибка: yt-dlp не установлен на сервере.)');
   }
 
   const workDir = await createWorkDir();
@@ -112,7 +112,7 @@ async function downloadVideo(url, source) {
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitUrl', {});
-  await ctx.editMessageText(`${TITLE}\n\n✏️ Пришлите ссылку на Instagram Reels (или пост с видео) либо на YouTube Shorts:`, {
+  await ctx.editMessageText(`${TITLE}\n\n✏️ Пришлите ссылку на Instagram Reels (или пост с видео) либо на YouTube Shorts/music/video:`, {
     parse_mode: 'Markdown',
     ...backOnly(BACK_TARGET),
   });
