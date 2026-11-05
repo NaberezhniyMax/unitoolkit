@@ -1,5 +1,4 @@
 const fs = require('fs/promises');
-const fsSync = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
@@ -69,10 +68,6 @@ function formatBytes(bytes) {
   return `${value.toFixed(1)} ${units[unitIndex]}`;
 }
 
-function fileExists(filePath) {
-  return fsSync.existsSync(filePath);
-}
-
 module.exports = {
   MAX_FILE_SIZE_MB,
   createWorkDir,
@@ -80,5 +75,4 @@ module.exports = {
   downloadTelegramFile,
   isWithinSizeLimit,
   formatBytes,
-  fileExists,
 };

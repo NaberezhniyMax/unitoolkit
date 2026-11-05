@@ -73,4 +73,4 @@ function registerPendingInputHooks(bot) {
   });
 }
 
-module.exports = { registerPendingInputHooks };
+module.exports = { registerPendingInputHooks, reuseAttachmentIfPossible };

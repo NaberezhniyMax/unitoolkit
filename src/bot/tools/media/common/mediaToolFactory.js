@@ -12,7 +12,6 @@ const {
   isSupportedFile,
   formatSupportedFormats,
   buildBackKeyboard,
-  buildResultKeyboard,
   cleanupFiles,
   describeFile,
 } = require('./mediaUtils');
@@ -44,6 +43,16 @@ async function tryConsumePendingAttachment(ctx, config) {
     console.error('Не удалось переиспользовать ранее присланный файл:', err);
     return null;
   }
+}
+
+// Из кнопки редактируем текущее сообщение бота, из слэш-команды редактировать нечего
+// (callbackQuery нет) - тогда отправляем новое сообщение.
+async function respond(ctx, text, extra) {
+  if (ctx.callbackQuery) {
+    await ctx.editMessageText(text, extra);
+    return;
+  }
+  await ctx.reply(text, extra);
 }
 
 function getActionCallback(config) {
@@ -86,7 +95,8 @@ function presetKeyboard(config) {
 
 async function showPresetPicker(ctx, config) {
   clearAwaitingInput(ctx);
-  await ctx.editMessageText(
+  await respond(
+    ctx,
     [`${config.title}`, '', config.presetPrompt || 'Выберите значение:'].join('\n'),
     { parse_mode: 'Markdown', ...presetKeyboard(config) },
   );
@@ -102,7 +112,7 @@ async function askForCustomPresetValue(ctx, config) {
 
 async function askForFileWithPreset(ctx, config, preset) {
   setAwaitingInput(ctx, config.toolName, 'awaitFile', { preset });
-  await ctx.editMessageText(buildPrompt(config), {
+  await respond(ctx, buildPrompt(config), {
     parse_mode: 'Markdown',
     ...progressKeyboard(config, 0),
   });
@@ -119,7 +129,16 @@ async function askForFileWithPresetViaReply(ctx, config, preset) {
   });
 }
 
-async function startFlow(ctx, config) {
+/**
+ * @param {object} [options]
+ * @param {string|number} [options.preset] - заранее выбранное значение пресета (например 'png'
+ *   для /topng): picker пропускается, сразу ждём файл с этим значением.
+ */
+async function startFlow(ctx, config, options = {}) {
+  if (config.presets && options.preset !== undefined) {
+    await askForFileWithPreset(ctx, config, options.preset);
+    return;
+  }
   if (config.presets) {
     await showPresetPicker(ctx, config);
     return;
@@ -139,7 +158,7 @@ async function startFlow(ctx, config) {
     return;
   }
 
-  await ctx.editMessageText(buildPrompt(config), {
+  await respond(ctx, buildPrompt(config), {
     parse_mode: 'Markdown',
     ...progressKeyboard(config, 0),
   });
@@ -283,6 +302,8 @@ function createMediaTool(config) {
 
   return {
     TOOL_NAME: config.toolName,
+    // Открывает инструмент без нажатия кнопки (используется слэш-командами, см. bot/commands).
+    startFlow: (ctx, options) => startFlow(ctx, config, options),
     // Какие присланные ранее файлы можно подставить сюда автоматически (см. pendingInputHook)
     ACCEPTS_SECTIONS: sectionsForMediaType(config.mediaType),
     registerActions,

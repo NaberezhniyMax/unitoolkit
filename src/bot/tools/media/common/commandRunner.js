@@ -5,6 +5,7 @@ const COMMAND_ENV = {
   ffprobe: 'FFPROBE_PATH',
   exiftool: 'EXIFTOOL_PATH',
   rembg: 'REMBG_PATH',
+  'yt-dlp': 'YTDLP_PATH',
 };
 
 function resolveCommand(command) {

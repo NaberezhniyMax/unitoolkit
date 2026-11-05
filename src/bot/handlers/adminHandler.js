@@ -12,7 +12,7 @@ const { getRecentErrors, getErrorsCount, clearErrors } = require('../../utils/er
 const { getRecentFeedback, getFeedbackCount } = require('../../utils/feedbackStore');
 const { toggleSection } = require('../../utils/toolAvailability');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../utils/session');
-const { CONTENT_DEFS, getList, addItems, removeItemAt, resetToDefaults } = require('../../utils/contentStore');
+const { CONTENT_DEFS, getList, addItems, removeItemAt } = require('../../utils/contentStore');
 
 const BROADCAST_TOOL = 'adminBroadcast';
 const CONTENT_TOOL = 'adminContent';

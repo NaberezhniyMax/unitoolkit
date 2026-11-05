@@ -6,6 +6,7 @@ const funTools = require('../tools/fun');
 const utilitiesTools = require('../tools/utilities');
 const settingsTools = require('../tools/settings');
 const { isTikTokLink, handleTextInput: handleTikTokLink } = require('../tools/utilities/tiktokDownloader');
+const { isReelsLink, handleTextInput: handleReelsLink } = require('../tools/utilities/reelsDownloader');
 const { detectTarget, validateTargetInput } = require('../tools/network/common/targetDetector');
 const {
   suggestToolsForTarget,
@@ -49,14 +50,20 @@ async function dispatchToAwaitingTool(ctx, tool, awaiting, text) {
 }
 
 /**
- * Текст, который не ждёт ни один инструмент: распознаём TikTok-ссылку (скачиваем видео)
- * или IP / домен / URL (показываем только подходящие операции раздела Network).
+ * Текст, который не ждёт ни один инструмент: распознаём ссылку на TikTok, Instagram Reels
+ * или YouTube Shorts (скачиваем видео) либо IP / домен / URL (показываем только подходящие операции раздела Network).
  */
 async function handleUnsolicitedText(ctx, text) {
   // Ссылку на TikTok можно прислать в любой момент, не заходя в Utilities →
   // TikTok Downloader вручную — бот сам распознаёт её и скачивает видео.
   if (isTikTokLink(text)) {
     await handleTikTokLink(ctx, text);
+    return;
+  }
+
+  // То же для Instagram Reels и YouTube Shorts.
+  if (isReelsLink(text)) {
+    await handleReelsLink(ctx, text);
     return;
   }
 

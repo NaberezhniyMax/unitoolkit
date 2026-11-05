@@ -65,6 +65,7 @@ registerPendingInputHooks(bot);
 
 registerStartCommand(bot);
 registerHelpCommand(bot);
+require('./bot/commands/mediaCommands').registerMediaCommands(bot); // слэш-команды-алиасы (/tomp3, /ocr...)
 registerMainMenuHandlers(bot);
 registerSettingsHandlers(bot);
 registerDeveloperHandlers(bot);

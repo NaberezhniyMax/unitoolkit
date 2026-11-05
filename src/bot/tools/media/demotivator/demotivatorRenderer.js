@@ -1,23 +1,5 @@
-const path = require('path');
-const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
-
-const TITLE_FONT_FAMILY = 'PT Serif Bold';
-const CAPTION_FONT_FAMILY = 'PT Serif';
-
-let fontsRegistered = false;
-
-/**
- * Регистрирует шрифты PT Serif (с поддержкой кириллицы) один раз за время жизни процесса.
- * Шрифты лежат в src/assets/fonts — так рендер не зависит от того, установлены ли
- * системные шрифты на сервере (актуально и для Windows, и для Linux-хостинга).
- */
-function ensureFonts() {
-  if (fontsRegistered) return;
-  const fontsDir = path.join(__dirname, '../../../../assets/fonts');
-  GlobalFonts.registerFromPath(path.join(fontsDir, 'PTSerif-Bold.ttf'), TITLE_FONT_FAMILY);
-  GlobalFonts.registerFromPath(path.join(fontsDir, 'PTSerif-Regular.ttf'), CAPTION_FONT_FAMILY);
-  fontsRegistered = true;
-}
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { getMemeFontFamily } = require('../../../../utils/memeFont');
 
 const CANVAS_WIDTH = 800;
 const OUTER_MARGIN = 40; // чёрное поле вокруг рамки и по краям холста
@@ -25,10 +7,10 @@ const FRAME_GAP = 8; // расстояние между двумя линиям�
 const FRAME_LINE_INSET = 4; // отступ фото от внутренней линии рамки
 const IMAGE_MAX_WIDTH = CANVAS_WIDTH - OUTER_MARGIN * 2 - FRAME_GAP * 2 - FRAME_LINE_INSET * 2;
 const IMAGE_MAX_HEIGHT = 480;
-const TITLE_FONT_SIZE = 42;
-const TITLE_LETTER_SPACING = 4;
+const TITLE_FONT_SIZE = 52; // Impact более узкий, чем прежний PT Serif, поэтому кегль крупнее
+const TITLE_LETTER_SPACING = 2;
 const TITLE_LINE_HEIGHT = TITLE_FONT_SIZE + 12;
-const CAPTION_FONT_SIZE = 22;
+const CAPTION_FONT_SIZE = 26;
 const CAPTION_LINE_HEIGHT = CAPTION_FONT_SIZE + 8;
 const MAX_TITLE_LINES = 3;
 const MAX_CAPTION_LINES = 5;
@@ -88,8 +70,6 @@ function truncateLines(lines, maxLines) {
  * @returns {Promise<Buffer>} PNG-изображение
  */
 async function renderDemotivator(photoPath, titleText, captionText) {
-  ensureFonts();
-
   const image = await loadImage(photoPath);
   const scale = Math.min(IMAGE_MAX_WIDTH / image.width, IMAGE_MAX_HEIGHT / image.height, 1);
   const imgWidth = Math.max(1, Math.round(image.width * scale));
@@ -105,14 +85,14 @@ async function renderDemotivator(photoPath, titleText, captionText) {
   const measureCtx = createCanvas(10, 10).getContext('2d');
 
   const title = String(titleText || '').trim().toUpperCase();
-  measureCtx.font = `${TITLE_FONT_SIZE}px "${TITLE_FONT_FAMILY}"`;
+  measureCtx.font = `${TITLE_FONT_SIZE}px "${getMemeFontFamily()}"`;
   let titleLines = title
     ? wrapByWords((t) => measureSpacedWidth(measureCtx, t, TITLE_LETTER_SPACING), title, textMaxWidth)
     : [];
   titleLines = truncateLines(titleLines, MAX_TITLE_LINES);
 
   const caption = String(captionText || '').trim();
-  measureCtx.font = `${CAPTION_FONT_SIZE}px "${CAPTION_FONT_FAMILY}"`;
+  measureCtx.font = `${CAPTION_FONT_SIZE}px "${getMemeFontFamily()}"`;
   let captionLines = caption ? wrapByWords((t) => measureCtx.measureText(t).width, caption, textMaxWidth) : [];
   captionLines = truncateLines(captionLines, MAX_CAPTION_LINES);
 
@@ -141,7 +121,7 @@ async function renderDemotivator(photoPath, titleText, captionText) {
 
   if (titleLines.length) {
     ctx.fillStyle = '#ffffff';
-    ctx.font = `${TITLE_FONT_SIZE}px "${TITLE_FONT_FAMILY}"`;
+    ctx.font = `${TITLE_FONT_SIZE}px "${getMemeFontFamily()}"`;
     ctx.textBaseline = 'alphabetic';
     titleLines.forEach((line) => {
       drawSpacedText(ctx, line, canvasWidth / 2, cursorY, TITLE_LETTER_SPACING);
@@ -152,7 +132,7 @@ async function renderDemotivator(photoPath, titleText, captionText) {
 
   if (captionLines.length) {
     ctx.fillStyle = '#a8a8a8';
-    ctx.font = `${CAPTION_FONT_SIZE}px "${CAPTION_FONT_FAMILY}"`;
+    ctx.font = `${CAPTION_FONT_SIZE}px "${getMemeFontFamily()}"`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     captionLines.forEach((line) => {

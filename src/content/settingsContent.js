@@ -13,11 +13,15 @@ const SETTINGS_CONTENT = {
 
 '',
 
-'🔗 Отправь ссылку на TikTok - получи видео без водяного знака.',
+'⌨️ Или используй команды вместе с файлом (подписью или следующим сообщением): /tomp3 /togif /topng /tojpg /tomp4 /voicetotext /ocr /compress /resize /trim /mute /sticker /nobg и другие.',
 
 '',
 
-'  Или просто отправь его в Toolkit не выходя из TikTok: Поделиться 👉 Telegram 👉 Toolkit.',
+'🔗 Отправь ссылку на TikTok, Instagram Reels или YouTube Shorts - получи видео. TikTok - без водяного знака.',
+
+'',
+
+'  Или просто отправь его в Toolkit не выходя из приложения: Поделиться 👉 Telegram 👉 Toolkit.',
 
 '',
 

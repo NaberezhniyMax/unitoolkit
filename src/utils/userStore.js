@@ -49,8 +49,4 @@ function getAllUsers() {
   return loadUsers();
 }
 
-function getUsersCount() {
-  return loadUsers().length;
-}
-
-module.exports = { trackUser, getAllUsers, getUsersCount };
+module.exports = { trackUser, getAllUsers };

@@ -38,14 +38,9 @@ function toggleSection(sectionId) {
   return enabled;
 }
 
-function getAvailabilityMap() {
-  return loadAvailability();
-}
-
 module.exports = {
   MANAGEABLE_SECTIONS,
   isSectionEnabled,
   setSectionEnabled,
   toggleSection,
-  getAvailabilityMap,
 };

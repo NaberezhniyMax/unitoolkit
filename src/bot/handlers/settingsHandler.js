@@ -20,17 +20,6 @@ function escapeMarkdown(value) {
   return String(value || '').replace(/([_*`[])/g, '\\$1');
 }
 
-function formatDate(value) {
-  if (!value) return 'неизвестно';
-  return new Intl.DateTimeFormat('ru-RU', {
-    year: 'numeric',
-    month: 'long',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value));
-}
-
 function getProfileText(ctx) {
   ensureToolkitSession(ctx);
 

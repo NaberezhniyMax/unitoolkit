@@ -1,5 +1,4 @@
 const { Markup } = require('telegraf');
-const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { escapeMarkdown } = require('../network/common/textSafety');
 const { fetchJson, FunApiError } = require('./common/funApiClient');
 

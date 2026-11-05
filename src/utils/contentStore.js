@@ -84,13 +84,6 @@ function removeItemAt(key, index) {
   return { items, removed };
 }
 
-function resetToDefaults(key) {
-  const def = getDef(key);
-  const items = [...def.defaults];
-  setList(key, items);
-  return items;
-}
-
 module.exports = {
   CONTENT_DEFS,
   CONTENT_KEYS,
@@ -98,5 +91,4 @@ module.exports = {
   setList,
   addItems,
   removeItemAt,
-  resetToDefaults,
 };
