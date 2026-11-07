@@ -44,12 +44,13 @@ async function checkYtdlp() {
 
 async function checkFfmpeg() {
   try {
-    const { stdout } = await runCommand('ffmpeg', { timeoutMs: 10000 });
-    return check('ok', 'ffmpeg');
+    const { stdout } = await runCommand('ffmpeg', ['-version'], { timeoutMs: 10000 });
+    return check('ok', 'ffmpeg', stdout.split('\n')[0].replace(/^ffmpeg version\s+/i, 'версия ').slice(0, 60));
   } catch (err) {
-    return check('fail', 'ffmpeg', 'не найден');
+    return check('fail', 'ffmpeg', 'не найден', 'Нужен для склейки YouTube-видео и для MP3. Установите ffmpeg или задайте FFMPEG_PATH.');
   }
 }
+
 
 async function checkJsRuntime() {
   const args = getJsRuntimeArgs();
