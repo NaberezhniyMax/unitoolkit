@@ -12,12 +12,19 @@ function resolveCommand(command) {
   return process.env[COMMAND_ENV[command]] || command;
 }
 
+// options.maxBuffer - лимит вывода в байтах (по умолчанию 1 МБ, как у execFile). Нужен, например,
+// для `yt-dlp --dump-single-json`: описание YouTube-видео со списком форматов весит несколько МБ.
 function runCommand(command, args, options = {}) {
+  const timeout = options.timeoutMs || 120000;
+  const execOptions = { timeout };
+  if (options.maxBuffer) execOptions.maxBuffer = options.maxBuffer;
+
   return new Promise((resolve, reject) => {
-    execFile(resolveCommand(command), args, { timeout: options.timeoutMs || 120000 }, (error, stdout, stderr) => {
+    execFile(resolveCommand(command), args, execOptions, (error, stdout, stderr) => {
       if (error) {
         const details = stderr || stdout || error.message;
-        reject(new Error(`${command} failed: ${details}`));
+        // error.killed - процесс остановлен по таймауту: помечаем, чтобы это было видно в тексте ошибки
+        reject(new Error(`${command} failed: ${error.killed ? `timeout after ${timeout} ms. ` : ''}${details}`));
         return;
       }
 

@@ -10,6 +10,7 @@ const { renderMenu } = require('../../utils/navigation');
 const { SETTINGS_CONTENT } = require('../../content/settingsContent');
 const settingsTools = require('../tools/settings');
 const { showAdminMenu } = require('./adminHandler');
+const { getHelpKeyboard } = require('../commands/help');
 
 function isAdmin(ctx) {
   const adminId = process.env.ADMIN_ID;
@@ -171,7 +172,8 @@ function registerSettingsHandlers(bot) {
       await ctx.answerCbQuery();
       await ctx.editMessageText(SETTINGS_CONTENT[action], {
         parse_mode: 'Markdown',
-        ...getSettingsBackKeyboard(),
+        // У справки своя клавиатура: кнопка "Команды" + возврат в Settings
+        ...(action === 'help' ? getHelpKeyboard('settings') : getSettingsBackKeyboard()),
       });
     });
   });

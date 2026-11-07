@@ -13,11 +13,11 @@ const SETTINGS_CONTENT = {
 
 '',
 
-'⌨️ Или используй команды вместе с файлом (подписью или следующим сообщением): /tomp3 /togif /topng /tojpg /tomp4 /voicetotext /ocr /compress /resize /trim /mute /sticker /nobg и другие.',
+'⌨️ Быстрые команды (/tomp3, /ocr, /compress и другие) - по кнопке «Команды» ниже.',
 
 '',
 
-'🔗 Отправь ссылку на TikTok, Instagram Reels или YouTube Shorts - получи видео. TikTok - без водяного знака.',
+'🔗 Отправь ссылку на TikTok, Instagram Reels, YouTube Shorts или YouTube - получи видео (YouTube - до 20 МБ) либо музыку в MP3. TikTok - без водяного знака.',
 
 '',
 
