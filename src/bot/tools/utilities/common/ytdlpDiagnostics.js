@@ -33,21 +33,21 @@ async function checkYtdlp() {
     if (match) {
       const age = daysSince(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
       if (age > STALE_YTDLP_DAYS) {
-        return check('warn', 'yt-dlp', `версия ${version}, ей ${age} дн.`, 'Обновите: yt-dlp -U (YouTube и Instagram часто ломают старые версии).');
+        return check('warn', 'yt-dlp', `версия ${version}, ей ${age} дн.`, 'Обновить: yt-dlp');
       }
     }
     return check('ok', 'yt-dlp', `версия ${version}`);
   } catch (err) {
-    return check('fail', 'yt-dlp', 'не найден или не запускается', 'Установите yt-dlp и/или задайте путь в YTDLP_PATH (см. docs/DOWNLOADER_SETUP.md, раздел 2).');
+    return check('fail', 'yt-dlp', 'не найден или не запускается');
   }
 }
 
 async function checkFfmpeg() {
   try {
-    const { stdout } = await runCommand('ffmpeg', ['-version'], { timeoutMs: 10000 });
-    return check('ok', 'ffmpeg', stdout.split('\n')[0].replace(/^ffmpeg version\s+/i, 'версия ').slice(0, 60));
+    const { stdout } = await runCommand('ffmpeg', { timeoutMs: 10000 });
+    return check('ok', 'ffmpeg');
   } catch (err) {
-    return check('fail', 'ffmpeg', 'не найден', 'Нужен для склейки YouTube-видео и для MP3. Установите ffmpeg или задайте FFMPEG_PATH.');
+    return check('fail', 'ffmpeg', 'не найден');
   }
 }
 
@@ -60,7 +60,7 @@ async function checkJsRuntime() {
   if (args.length) parts.push(`Node ${process.versions.node} (передаётся как ${args[1].split(':')[0]})`);
   if (process.env.YTDLP_JS_RUNTIME) parts.push(`YTDLP_JS_RUNTIME=${process.env.YTDLP_JS_RUNTIME}`);
 
-  if (parts.length) return check('ok', 'JS-движок для YouTube', parts.join('; '));
+  if (parts.length) return check('ok', 'JS-движок', parts.join('; '));
   return check(
     'warn',
     'JS-движок для YouTube',
@@ -73,7 +73,7 @@ async function checkJsRuntime() {
 async function checkCookies() {
   const source = getCookiesSource();
   if (!source) {
-    return check('warn', 'Cookies', 'не настроены', 'Для Instagram и для YouTube с серверных IP они почти всегда нужны (docs/DOWNLOADER_SETUP.md, раздел 5).');
+    return check('warn', 'Cookies', 'не настроены' );
   }
 
   let content;
@@ -86,7 +86,7 @@ async function checkCookies() {
       content = Buffer.from(source.value, 'base64').toString('utf8');
     }
   } catch (err) {
-    return check('fail', 'Cookies', `файл из YTDLP_COOKIES не читается (${err.code || err.message})`, 'Проверьте путь и права доступа.');
+    return check('fail', 'Cookies', `файл из YTDLP_COOKIES не читается (${err.code || err.message})`);
   }
 
   const lines = content.split(/\r?\n/).filter((line) => line.trim() && (!line.startsWith('#') || line.startsWith('#HttpOnly_')));
@@ -153,9 +153,7 @@ async function buildDiagnosticsReport({ extraUrl } = {}) {
   });
   lines.push(
     '',
-    `Лимиты: YouTube-видео ${LIMITS.videoMb} МБ, музыка ${LIMITS.audioMb} МБ, Reels/Shorts ${LIMITS.shortMb} МБ.`,
-    extraUrl ? '' : 'Проверить конкретную ссылку (например Instagram): /ytcheck <ссылка>',
-    'Инструкция: docs/DOWNLOADER_SETUP.md',
+    `Лимиты: YouTube-видео ${LIMITS.videoMb} МБ, музыка ${LIMITS.audioMb} МБ, Reels/Shorts ${LIMITS.shortMb} МБ.`
   );
   return lines.filter((line, index, all) => !(line === '' && all[index - 1] === '')).join('\n');
 }

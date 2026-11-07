@@ -31,7 +31,7 @@ class DownloaderError extends Error {
   constructor(message, { code = 'unknown', hint = '' } = {}) {
     super(message);
     this.code = code;
-    this.hint = hint; // подсказка для администратора (в лог), пользователю не показывается
+    this.hint = hint; 
   }
 }
 
@@ -97,16 +97,16 @@ const ERROR_RULES = [
     user: (limitMb) => `Видео слишком большое для отправки в Telegram (лимит ${limitMb} МБ).` },
   { code: 'age', test: /confirm your age|age.restricted|inappropriate for some users/,
     user: () => 'Видео с возрастным ограничением: без входа в аккаунт его не скачать.',
-    hint: 'Возрастные видео требуют cookies залогиненного аккаунта (YTDLP_COOKIES). См. docs/DOWNLOADER_SETUP.md, раздел "Cookies".' },
+    hint: 'Возрастные видео требуют cookies.' },
   { code: 'bot-check', test: /sign in to confirm you.?re not a bot|confirm you.?re not a bot/,
     user: () => 'YouTube сейчас блокирует загрузку с сервера бота. Попробуйте позже.',
-    hint: 'YouTube требует вход с IP сервера: добавьте свежие cookies (YTDLP_COOKIES) или прокси (YTDLP_PROXY). См. docs/DOWNLOADER_SETUP.md.' },
+    hint: 'YouTube требует вход с IP сервера: добавьте свежие cookies (YTDLP_COOKIES) или прокси (YTDLP_PROXY)' },
   { code: 'js-runtime', test: /javascript runtime|n challenge|signature solving|jsc|challenge solving/,
     user: () => 'Сервис загрузки YouTube сейчас недоступен. Администратор уже может это исправить, попробуйте позже.',
-    hint: 'yt-dlp не смог выполнить JS-проверку YouTube: нужен JS-движок (Node 22+ / Deno) и свежий yt-dlp. См. docs/DOWNLOADER_SETUP.md, раздел "JS-движок".' },
+    hint: 'yt-dlp не смог выполнить JS-проверку YouTube: нужен JS-движок (Node 22+ / Deno) и свежий yt-dlp. JS-движок".' },
   { code: 'login', test: /login required|log in|rate.?limit|empty media response|requiring login|checkpoint/,
     user: () => 'Instagram не отдал видео: оно закрыто, удалено или нужен вход в аккаунт. Попробуйте другую публичную ссылку.',
-    hint: 'Instagram требует вход или ограничил запросы с IP сервера: подключите cookies (YTDLP_COOKIES). См. docs/DOWNLOADER_SETUP.md.' },
+    hint: 'Instagram требует вход или ограничил запросы с IP сервера: подключите cookies (YTDLP_COOKIES).' },
   { code: 'private', test: /private video|video is private|members.only|join this channel/,
     user: () => 'Видео приватное или доступно только участникам канала.' },
   { code: 'unavailable', test: /unavailable|not available|removed|deleted|404|copyright|blocked it/,
