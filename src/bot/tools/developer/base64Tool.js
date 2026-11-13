@@ -7,8 +7,8 @@ const TITLE = '🔐 *Text Crypto*';
 
 function modeMenuKeyboard() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('Encode', 'base64:mode:encode')],
-    [Markup.button.callback('Decode', 'base64:mode:decode')],
+    [Markup.button.callback('🔒 Закодировать', 'base64:mode:encode')],
+    [Markup.button.callback('🔓 Раскодировать', 'base64:mode:decode')],
     [Markup.button.callback('⬅ Назад', 'main:developer')],
   ]);
 }

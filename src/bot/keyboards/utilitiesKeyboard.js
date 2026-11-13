@@ -1,10 +1,10 @@
 const { Markup } = require('telegraf');
 
 const UTILITIES_TOOL_ITEMS = [
-  ['🔳 QR Generator', 'qrGenerator'],
-  ['📊 Barcode', 'barcode'],
-  ['🎵 TikTok Downloader', 'tiktokDownloader'],
-  ['📲 Instagram / YouTube', 'reelsDownloader'],
+  ['🔳 Создать QR-код', 'qrGenerator'],
+  ['📊 Создать штрихкод', 'barcode'],
+  ['🎵 Скачать видео TikTok', 'tiktokDownloader'],
+  ['📲 Скачать Instagram / YouTube', 'reelsDownloader'],
 ];
 
 function getUtilitiesMenuKeyboard() {

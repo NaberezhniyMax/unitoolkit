@@ -62,7 +62,7 @@ function buildTargetKeyboard(target) {
     }
   }
 
-  rows.push([Markup.button.callback('🌐 Все инструменты Network', 'network:home')]);
+  rows.push([Markup.button.callback('🌐 Все инструменты раздела «Сеть»', 'network:home')]);
   return Markup.inlineKeyboard(rows);
 }
 

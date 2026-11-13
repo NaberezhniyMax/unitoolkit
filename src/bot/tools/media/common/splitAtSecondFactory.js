@@ -100,7 +100,7 @@ function createSplitAtSecondTool(config) {
       await sendPart({ source: partOnePath, filename: partOneName }, { caption: `Часть 1 (0–${second} сек)` });
       await sendPart({ source: partTwoPath, filename: partTwoName }, { caption: `Часть 2 (${second} сек — конец)` });
       await ctx.reply(
-        '✅ Файл разделён на 2 части.\n\nНажмите ⬅ Back для возврата к списку операций.',
+        '✅ Файл разделён на 2 части.\n\nНажмите ⬅ Назад для возврата к списку операций.',
         backKeyboard(),
       );
     } catch (err) {

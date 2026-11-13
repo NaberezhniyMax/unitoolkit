@@ -8,17 +8,15 @@ const {
   getContentBackKeyboard,
 } = require('../keyboards/adminKeyboard');
 const { getAllUsers } = require('../../utils/userStore');
-const { getRecentErrors, getErrorsCount, clearErrors } = require('../../utils/errorLogStore');
-const { getRecentFeedback, getFeedbackCount } = require('../../utils/feedbackStore');
+const adminUsers = require('./adminUsers');
+const adminErrors = require('./adminErrors');
+const adminFeedback = require('./adminFeedback');
 const { toggleSection } = require('../../utils/toolAvailability');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../utils/session');
 const { CONTENT_DEFS, getList, addItems, removeItemAt } = require('../../utils/contentStore');
 
 const BROADCAST_TOOL = 'adminBroadcast';
 const CONTENT_TOOL = 'adminContent';
-const USERS_SHOWN = 20;
-const ERRORS_SHOWN = 10;
-const FEEDBACK_SHOWN = 10;
 const CONTENT_LIST_SHOWN = 50;
 const BROADCAST_DELAY_MS = 40; // пауза между отправками, чтобы не упереться в лимиты Telegram
 
@@ -31,61 +29,10 @@ function escapeMarkdown(value) {
   return String(value ?? '').replace(/([_*`[])/g, '\\$1');
 }
 
-function formatDate(iso) {
-  if (!iso) return 'неизвестно';
-  return new Intl.DateTimeFormat('ru-RU', {
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso));
-}
-
 async function showAdminMenu(ctx) {
-  await ctx.editMessageText('🛠 *Admin Panel*\n\nВыберите раздел:', {
+  await ctx.editMessageText('🛠 *Панель администратора*\n\nВыберите раздел:', {
     parse_mode: 'Markdown',
     ...getAdminMenuKeyboard(),
-  });
-}
-
-async function showUsers(ctx) {
-  const users = getAllUsers();
-  const sorted = [...users].sort((a, b) => new Date(b.lastSeenAt) - new Date(a.lastSeenAt));
-  const top = sorted.slice(0, USERS_SHOWN);
-
-  const lines = top.map((u) => {
-    const name = escapeMarkdown([u.firstName, u.lastName].filter(Boolean).join(' ') || 'без имени');
-    const username = u.username ? `@${escapeMarkdown(u.username)}` : '—';
-    return `\`${u.id}\` ${name} (${username})\n   действий: ${u.actionsCount} · последний раз: ${formatDate(u.lastSeenAt)}`;
-  });
-
-  const text = [
-    '👥 *Пользователи*',
-    '',
-    `Всего: *${users.length}*`,
-    '',
-    lines.length ? lines.join('\n\n') : '_Пока нет данных — статистика собирается по мере использования бота._',
-    users.length > top.length ? `\n_...и ещё ${users.length - top.length}_` : '',
-  ].join('\n');
-
-  await ctx.editMessageText(text, { parse_mode: 'Markdown', ...getAdminBackKeyboard() });
-}
-
-async function showErrors(ctx) {
-  const errors = getRecentErrors(ERRORS_SHOWN);
-  const lines = errors.map((e) => `⚠️ ${formatDate(e.createdAt)}\n\`${escapeMarkdown(e.message).slice(0, 250)}\``);
-
-  const text = [
-    '🧾 *Error Logs*',
-    '',
-    `Всего записей: *${getErrorsCount()}*`,
-    '',
-    lines.length ? lines.join('\n\n') : '_Ошибок пока не было 🎉_',
-  ].join('\n');
-
-  await ctx.editMessageText(text, {
-    parse_mode: 'Markdown',
-    ...Markup.inlineKeyboard([
-      [Markup.button.callback('🗑 Очистить логи', 'admin:errors:clear')],
-      [Markup.button.callback('⬅ Назад', 'settings:admin_panel')],
-    ]),
   });
 }
 
@@ -94,27 +41,9 @@ async function showAvailability(ctx) {
   await ctx.editMessageText(text, { parse_mode: 'Markdown', ...getAvailabilityKeyboard() });
 }
 
-async function showFeedback(ctx) {
-  const items = getRecentFeedback(FEEDBACK_SHOWN);
-  const lines = items.map((f) => {
-    const who = f.username ? `@${escapeMarkdown(f.username)}` : (f.firstName ? escapeMarkdown(f.firstName) : `id ${f.userId}`);
-    return `💬 *${who}* · ${formatDate(f.createdAt)}\n${escapeMarkdown(f.text)}`;
-  });
-
-  const text = [
-    '📬 *Feedback*',
-    '',
-    `Всего отзывов: *${getFeedbackCount()}*`,
-    '',
-    lines.length ? lines.join('\n\n') : '_Отзывов пока нет._',
-  ].join('\n');
-
-  await ctx.editMessageText(text, { parse_mode: 'Markdown', ...getAdminBackKeyboard() });
-}
-
 async function startBroadcast(ctx) {
   setAwaitingInput(ctx, BROADCAST_TOOL, 'awaitText', {});
-  await ctx.editMessageText('📢 *Broadcast*\n\n✏️ Отправьте сообщение, которое нужно разослать всем пользователям бота:', {
+  await ctx.editMessageText('📢 *Рассылка*\n\n✏️ Отправьте сообщение, которое нужно разослать всем пользователям бота:', {
     parse_mode: 'Markdown',
     ...getAdminBackKeyboard(),
   });
@@ -302,18 +231,20 @@ function registerAdminHandlers(bot) {
     };
   }
 
-  bot.action('admin:users', guarded(showUsers));
-  bot.action('admin:errors', guarded(showErrors));
-  bot.action('admin:errors:clear', guarded(async (ctx) => {
-    clearErrors();
-    await showErrors(ctx);
-  }));
+  bot.action('admin:noop', async (ctx) => {
+    await ctx.answerCbQuery();
+  });
+
+  // Пользователи, журнал ошибок и отзывы - в отдельных модулях (adminUsers/adminErrors/adminFeedback).
+  adminUsers.register(bot, guarded);
+  adminErrors.register(bot, guarded);
+  adminFeedback.register(bot, guarded);
+
   bot.action('admin:availability', guarded(showAvailability));
   bot.action(/^admin:availability:toggle:(\w+)$/, guarded(async (ctx) => {
     toggleSection(ctx.match[1]);
     await showAvailability(ctx);
   }));
-  bot.action('admin:feedback', guarded(showFeedback));
   bot.action('admin:broadcast', guarded(startBroadcast));
   bot.action('admin:broadcast:confirm', guarded(confirmBroadcast));
 
@@ -340,4 +271,8 @@ module.exports = {
   BROADCAST_TOOL,
   handleContentText,
   CONTENT_TOOL,
+  handleErrorSearchText: adminErrors.handleSearchText,
+  ERROR_SEARCH_TOOL: adminErrors.SEARCH_TOOL,
+  handleFeedbackReplyText: adminFeedback.handleReplyText,
+  FEEDBACK_REPLY_TOOL: adminFeedback.REPLY_TOOL,
 };

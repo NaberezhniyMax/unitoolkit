@@ -3,7 +3,8 @@ const documentsTools = require('../tools/documents');
 const mediaTools = require('../tools/media');
 const networkTools = require('../tools/network');
 const funTools = require('../tools/fun');
-const { incrementProcessedFiles, clearAwaitingInput } = require('../../utils/session');
+const { incrementProcessedFiles, clearAwaitingInput, getAwaitingInput } = require('../../utils/session');
+const { countOperation } = require('../../utils/operations');
 const { downloadTelegramFile, createWorkDir, cleanupWorkDir } = require('../../utils/fileUtils');
 const { GENERIC_FILE_ERROR_MESSAGE } = require('../../utils/messages');
 
@@ -50,6 +51,10 @@ async function deliverFileToTool(ctx, tool, fileInfo) {
       caption,
     });
     incrementProcessedFiles(ctx);
+
+    // Инструмент завершил работу, если он сбросил ожидание файла: добавление файла в набор
+    // (Merge, Image → PDF), отказ из-за формата и ошибка обработки - не считаются операцией.
+    if (!getAwaitingInput(ctx)) countOperation(ctx);
   } catch (err) {
     console.error('Ошибка обработки входящего файла:', err);
     clearAwaitingInput(ctx);

@@ -536,7 +536,7 @@ const IMAGE_TOOLS = {
     category: 'images',
     mediaType: 'image',
     title: '📷 *Image → Text*',
-    description: 'Распознаёт текст на изображении (OCR) — язык фиксирован: русский + английский.',
+    description: 'Распознаёт текст на изображении (OCR). Языки определяются автоматически: русский, украинский и английский.',
     kind: 'tesseractText',
   },
   resizeImage: {

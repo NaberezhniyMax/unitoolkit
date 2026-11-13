@@ -6,14 +6,14 @@ const FILE_NAME = 'toolAvailability.json';
 // инструмента по отдельности) — иначе админ-панели пришлось бы показывать переключатели
 // для ~90 отдельных инструментов, что неудобно и мало кто использует так гранулярно.
 const MANAGEABLE_SECTIONS = [
-  { id: 'developer', label: '🛠 Developer' },
-  { id: 'documents', label: '📄 Documents' },
-  { id: 'video', label: '🎬 Video' },
-  { id: 'audio', label: '🎵 Audio' },
-  { id: 'images', label: '🖼 Images' },
-  { id: 'network', label: '🌐 Network' },
-  { id: 'fun', label: '🎉 Fun' },
-  { id: 'utilities', label: '🧮 Utilities' },
+  { id: 'developer', label: '💻 Разработчикам' },
+  { id: 'documents', label: '📄 Документы' },
+  { id: 'video', label: '🎥 Видео' },
+  { id: 'audio', label: '🎵 Аудио' },
+  { id: 'images', label: '🖼 Изображения' },
+  { id: 'network', label: '🌐 Сеть' },
+  { id: 'fun', label: '🎉 Развлечения' },
+  { id: 'utilities', label: '🧮 Утилиты' },
 ];
 
 function loadAvailability() {

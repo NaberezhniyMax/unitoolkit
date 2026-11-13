@@ -1,21 +1,21 @@
 const { Markup } = require('telegraf');
 
 const IMAGE_ITEMS = [
-  ['📷 Image → Text', 'imageToText'], 
-  ['🖼 Remove Background', 'removeBackground'],
-  ['🎨 Blur', 'blurImage'],
+  ['📷 Фото → Текст (OCR)', 'imageToText'], 
+  ['🖼 Удалить фон', 'removeBackground'],
+  ['🎨 Размытие', 'blurImage'],
   ['📉 Шакализатор', 'shakalizeImage'],
-  ['🏷 Sticker → PNG', 'stickerToPng'],
-  ['🏷 Image → Sticker', 'imageToSticker'],
-  ['📏 Resize', 'resizeImage'],
-  ['🗜 Compress', 'compressImage'],
-  ['💧 Watermark', 'watermarkImage'],
-  ['🔄 Convert', 'convertImage'],
-  ['📷 Metadata', 'imageMetadata'],
-  ['🧹 Remove Metadata', 'removeImageMetadata'],
-  ['✏ Change Metadata', 'changeImageMetadata'],
-  ['🖼 Meme Generator', 'memeGenerator'],
-  ['📉 Demotivator', 'demotivator'],
+  ['🏷 Стикер → PNG', 'stickerToPng'],
+  ['🏷 Фото → Стикер', 'imageToSticker'],
+  ['📏 Изменить размер', 'resizeImage'],
+  ['🗜 Сжать', 'compressImage'],
+  ['💧 Водяной знак', 'watermarkImage'],
+  ['🔄 Сменить формат', 'convertImage'],
+  ['📷 Метаданные (EXIF)', 'imageMetadata'],
+  ['🧹 Удалить метаданные', 'removeImageMetadata'],
+  ['✏ Изменить метаданные', 'changeImageMetadata'],
+  ['🖼 Генератор мемов', 'memeGenerator'],
+  ['📉 Демотиватор', 'demotivator'],
 ];
 
 function getImagesMenuKeyboard() {

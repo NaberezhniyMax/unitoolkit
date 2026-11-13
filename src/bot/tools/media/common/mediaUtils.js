@@ -31,13 +31,13 @@ function formatSupportedFormats(mediaType) {
 
 function buildBackKeyboard(backCallback) {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('⬅ Back', backCallback)],
+    [Markup.button.callback('⬅ Назад', backCallback)],
   ]);
 }
 
 function buildResultKeyboard(backCallback) {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('⬅ Back', backCallback)],
+    [Markup.button.callback('⬅ Назад', backCallback)],
   ]);
 }
 

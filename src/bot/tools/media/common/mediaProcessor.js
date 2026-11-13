@@ -292,20 +292,59 @@ async function processStickerToPng(config, file) {
   return { outputPath, outputName };
 }
 
-// 'ukr' добавлен для распознавания украинского текста — tesseract.js сам скачает
-// недостающий языковой пакет (ukr.traineddata) при первом использовании.
-const OCR_LANGUAGE = 'rus+eng+ukr';
+// Языки OCR. Смесь 'rus+ukr+eng' одним проходом плохо читает чисто английский текст:
+// tesseract подмешивает похожие кириллические буквы (a/а, o/о, p/р, H/Н...). Поэтому, если
+// в результате почти нет кириллицы, делается второй проход только английской моделью, и
+// берётся тот результат, в котором распознавание увереннее. tesseract.js сам скачивает
+// недостающие языковые пакеты (ukr.traineddata и др.) при первом использовании.
+const OCR_LANGUAGE_MULTI = 'rus+ukr+eng';
+const OCR_LANGUAGE_ENGLISH = 'eng';
+const CYRILLIC_THRESHOLD_FOR_SECOND_PASS = 0.05; // доля кириллицы среди букв
+const CYRILLIC_THRESHOLD_FOR_CYRILLIC_TEXT = 0.3;
 const MAX_OCR_TEXT_LENGTH = 3500; // безопасный запас под лимит длины сообщения Telegram
 
-async function processImageToText(config, file) {
-  const worker = await createWorker(OCR_LANGUAGE);
-  let text;
+async function recognizeWithLanguage(imagePath, language) {
+  const worker = await createWorker(language);
   try {
-    const { data } = await worker.recognize(file.localPath);
-    text = (data.text || '').trim();
+    const { data } = await worker.recognize(imagePath);
+    return { text: (data.text || '').trim(), confidence: Number(data.confidence) || 0 };
   } finally {
     await worker.terminate();
   }
+}
+
+function cyrillicShare(text) {
+  const cyrillic = (text.match(/[\u0400-\u04FF]/g) || []).length;
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+  const letters = cyrillic + latin;
+  return letters ? cyrillic / letters : 0;
+}
+
+/**
+ * Распознаёт текст на русском, украинском и английском. Сначала общий проход; если текст
+ * получился (почти) без кириллицы - перепроверяет его английской моделью.
+ */
+async function recognizeAuto(imagePath) {
+  const multi = await recognizeWithLanguage(imagePath, OCR_LANGUAGE_MULTI);
+
+  // Кириллица есть - это русский/украинский (возможно, с английскими вставками), общий
+  // проход для такого текста и предназначен.
+  if (multi.text && cyrillicShare(multi.text) >= CYRILLIC_THRESHOLD_FOR_SECOND_PASS) {
+    return multi.text;
+  }
+
+  const english = await recognizeWithLanguage(imagePath, OCR_LANGUAGE_ENGLISH);
+  if (!english.text) return multi.text;
+  if (!multi.text) return english.text;
+
+  // Если общий проход всё же нашёл заметную долю кириллицы, английский результат должен
+  // быть заметно увереннее, чтобы его предпочесть; иначе берём тот, что увереннее.
+  const margin = cyrillicShare(multi.text) >= CYRILLIC_THRESHOLD_FOR_CYRILLIC_TEXT ? 20 : 0;
+  return english.confidence > multi.confidence + margin ? english.text : multi.text;
+}
+
+async function processImageToText(config, file) {
+  const text = await recognizeAuto(file.localPath);
 
   if (!text) {
     return { text: `${config.title}\n\n⚠️ Текст на изображении не найден.` };

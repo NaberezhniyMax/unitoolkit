@@ -1,6 +1,7 @@
 const { Markup } = require('telegraf');
 const fs = require('fs/promises');
 const { PDFDocument } = require('pdf-lib');
+const { countOperation } = require('../../../utils/operations');
 const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../../utils/session');
 const { cleanupWorkDir } = require('../../../utils/fileUtils');
@@ -71,6 +72,7 @@ function registerActions(bot) {
         { source: Buffer.from(pdfBytes), filename: 'images.pdf' },
         { caption: `✅ Собран PDF из ${files.length} изображений.`, ...backOnly('documents:convert') },
       );
+      countOperation(ctx);
     } catch (err) {
       console.error('imageToPdf error:', err);
       await ctx.reply('⚠️ Не удалось собрать PDF. Проверьте, что все файлы - корректные изображения JPG/PNG.', backOnly('documents:convert'));

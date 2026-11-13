@@ -17,6 +17,7 @@ const {
 } = require('./mediaUtils');
 const { processMedia } = require('./mediaProcessor');
 const { sendResult, getBackCallback } = require('./mediaResultSender');
+const { countOperation } = require('../../../../utils/operations');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../../utils/progressMessage');
 const { sectionsForMediaType } = require('../../../../utils/fileToolCompat');
 
@@ -68,17 +69,17 @@ function buildPrompt(config) {
     'Максимальный размер файла: 20 МБ.',
     ...(config.captionHint ? ['', config.captionHint] : []),
     '',
-    config.multi ? 'Отправьте файлы по очереди, затем нажмите “Process”.' : 'Отправьте файл для обработки.',
+    config.multi ? 'Отправьте файлы по очереди, затем нажмите «Обработать».' : 'Отправьте файл для обработки.',
   ].join('\n');
 }
 
 function progressKeyboard(config, count) {
   const rows = [];
   if (config.multi && count >= 2) {
-    rows.push([Markup.button.callback('✅ Process', `media:${config.key}:process`)]);
+    rows.push([Markup.button.callback('✅ Обработать', `media:${config.key}:process`)]);
   }
-  rows.push([Markup.button.callback('❌ Cancel', `media:${config.key}:cancel`)]);
-  rows.push([Markup.button.callback('⬅ Back', getBackCallback(config))]);
+  rows.push([Markup.button.callback('❌ Отмена', `media:${config.key}:cancel`)]);
+  rows.push([Markup.button.callback('⬅ Назад', getBackCallback(config))]);
   return Markup.inlineKeyboard(rows);
 }
 
@@ -89,7 +90,7 @@ function presetKeyboard(config) {
   if (config.customValueInput) {
     rows.push([Markup.button.callback(config.customValueInput.buttonLabel || '✏️ Своё значение', `media:tool:${config.key}:customPreset`)]);
   }
-  rows.push([Markup.button.callback('⬅ Back', getBackCallback(config))]);
+  rows.push([Markup.button.callback('⬅ Назад', getBackCallback(config))]);
   return Markup.inlineKeyboard(rows);
 }
 
@@ -199,6 +200,7 @@ function createMediaTool(config) {
       const result = await config.processMultiple(files);
       await deleteProcessingMessage(ctx, processingMessage);
       await sendResult(ctx, config, result, files[0]);
+      countOperation(ctx);
     } catch (err) {
       console.error(`${config.key} error:`, err);
       await deleteProcessingMessage(ctx, processingMessage);

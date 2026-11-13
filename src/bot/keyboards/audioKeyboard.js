@@ -1,18 +1,18 @@
 const { Markup } = require('telegraf');
 
 const AUDIO_ITEMS = [
-  ['📝 Voice → Text', 'voiceToText'],
-  ['🎤 MP3 → Voice', 'mp3ToVoice'],
-  ['🎵 Voice → MP3', 'voiceToMp3'],
-  ['✂ Trim Audio', 'trimAudio'],
-  ['🔊 Change Volume', 'changeVolume'],
-  ['🎧 Normalize Volume', 'normalizeVolume'],
-  ['⚡ Speed Up', 'speedUpAudio'],
-  ['🐢 Slow Down', 'slowDownAudio'],
-  ['🔄 Reverse Audio', 'reverseAudio'],
-  ['🎶 Merge Audio', 'mergeAudio'],
-  ['🔀 Split Audio', 'splitAudio'],
-  ['ℹ Audio Metadata', 'audioMetadata'],
+  ['📝 Голосовое → Текст', 'voiceToText'],
+  ['🎤 MP3 → Голосовое', 'mp3ToVoice'],
+  ['🎵 Голосовое → MP3', 'voiceToMp3'],
+  ['✂ Обрезать аудио', 'trimAudio'],
+  ['🔊 Изменить громкость', 'changeVolume'],
+  ['🎧 Выровнять громкость', 'normalizeVolume'],
+  ['⚡ Ускорить', 'speedUpAudio'],
+  ['🐢 Замедлить', 'slowDownAudio'],
+  ['🔄 Аудио задом наперёд', 'reverseAudio'],
+  ['🎶 Склеить аудио', 'mergeAudio'],
+  ['🔀 Разделить на 2 части', 'splitAudio'],
+  ['ℹ Информация об аудио', 'audioMetadata'],
 ];
 
 function getAudioMenuKeyboard() {

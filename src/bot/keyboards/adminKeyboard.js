@@ -1,14 +1,21 @@
 const { Markup } = require('telegraf');
 const { MANAGEABLE_SECTIONS, isSectionEnabled } = require('../../utils/toolAvailability');
 const { CONTENT_DEFS, CONTENT_KEYS, getList } = require('../../utils/contentStore');
+const { getErrorsCount, STATUS_NEW: ERROR_NEW } = require('../../utils/errorLogStore');
+const { getFeedbackCount, STATUS_NEW: FEEDBACK_NEW } = require('../../utils/feedbackStore');
+
+function withBadge(label, count) {
+  return count > 0 ? `${label} (${count})` : label;
+}
 
 function getAdminMenuKeyboard() {
+  // В скобках - сколько записей требуют внимания (необработанные ошибки, отзывы без ответа).
   return Markup.inlineKeyboard([
     [Markup.button.callback('👥 Пользователи', 'admin:users')],
-    [Markup.button.callback('🧾 Error Logs', 'admin:errors')],
+    [Markup.button.callback(withBadge('🧾 Журнал ошибок', getErrorsCount({ status: ERROR_NEW })), 'admin:errors')],
     [Markup.button.callback('🎛 Доступность разделов', 'admin:availability')],
-    [Markup.button.callback('📬 Feedback', 'admin:feedback')],
-    [Markup.button.callback('📢 Broadcast', 'admin:broadcast')],
+    [Markup.button.callback(withBadge('📬 Отзывы', getFeedbackCount(FEEDBACK_NEW)), 'admin:feedback')],
+    [Markup.button.callback('📢 Рассылка', 'admin:broadcast')],
     [Markup.button.callback('📚 Контент игр', 'admin:content')],
     [Markup.button.callback('⬅ Назад', 'main:settings')],
   ]);

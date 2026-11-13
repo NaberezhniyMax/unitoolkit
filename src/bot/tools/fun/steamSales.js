@@ -45,7 +45,7 @@ function categoryKeyboard() {
 function resultKeyboard() {
   return Markup.inlineKeyboard([
     [Markup.button.callback('⬅ К категориям', 'fun:tool:steamSales')],
-    [Markup.button.callback('⬅ В Fun', 'fun:home')],
+    [Markup.button.callback('⬅ В «Развлечения»', 'fun:home')],
   ]);
 }
 

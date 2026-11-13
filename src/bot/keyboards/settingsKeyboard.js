@@ -2,15 +2,15 @@ const { Markup } = require('telegraf');
 const { MAIN_MENU_ITEMS } = require('./mainMenuKeyboard');
 
 const SETTINGS_ITEMS = [
-  { label: '👤 Profile', action: 'profile' },
-  { label: '🧹 Auto Delete', action: 'auto_delete' },
+  { label: '👤 Профиль', action: 'profile' },
+  { label: '🧹 Автоудаление сообщений', action: 'auto_delete' },
   { label: '👁 Отображение', action: 'display' },
-  { label: '📖 Help', action: 'help' },
-  { label: '📝 DevBlog', url: 'https://telegra.ph/DevBlog-08-11' },
-   { label: '📝 Changelog', url: 'https://telegra.ph/Changelog-08-15-12' },
-  { label: '📜 Terms of Service (Ru/En)', url: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11' },
-  { label: '🔒 Privacy Policy (Ru/En)', url: 'https://telegra.ph/Privacy-Policy-Toolkit-08-11' },
-  { label: '💬 Feedback', action: 'feedback' },
+  { label: '📖 Справка', action: 'help' },
+  { label: '📝 Блог разработки', url: 'https://telegra.ph/DevBlog-08-11' },
+   { label: '📝 Список изменений', url: 'https://telegra.ph/Changelog-08-15-12' },
+  { label: '📜 Условия использования (Ru/En)', url: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11' },
+  { label: '🔒 Политика конфиденциальности (Ru/En)', url: 'https://telegra.ph/Privacy-Policy-Toolkit-08-11' },
+  { label: '💬 Обратная связь', action: 'feedback' },
 ];
 
 function getSettingsMenuKeyboard(isAdmin = false) {
@@ -19,7 +19,7 @@ function getSettingsMenuKeyboard(isAdmin = false) {
   ]);
 
   if (isAdmin) {
-    rows.push([Markup.button.callback('🛠 Admin Panel', 'settings:admin_panel')]);
+    rows.push([Markup.button.callback('🛠 Панель администратора', 'settings:admin_panel')]);
   }
 
   rows.push([Markup.button.callback('⬅ Назад', 'main:home')]);
@@ -35,7 +35,7 @@ function getSettingsBackKeyboard() {
 
 function getAutoDeleteKeyboard(autoDeleteSettings) {
   const targets = autoDeleteSettings.targets;
-  const enabledLabel = autoDeleteSettings.enabled ? '✅ Auto Delete: On' : '⬜ Auto Delete: Off';
+  const enabledLabel = autoDeleteSettings.enabled ? '✅ Автоудаление: включено' : '⬜ Автоудаление: выключено';
   const delayOptions = [5, 15, 30, 60];
   const targetRows = [
     ['errors', 'Ошибки'],

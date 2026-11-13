@@ -1,6 +1,7 @@
 const { Markup } = require('telegraf');
 const fs = require('fs/promises');
 const { PDFDocument } = require('pdf-lib');
+const { countOperation } = require('../../../utils/operations');
 const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../../utils/session');
 const { cleanupWorkDir } = require('../../../utils/fileUtils');
@@ -65,6 +66,7 @@ function registerActions(bot) {
         { source: Buffer.from(mergedBytes), filename: 'merged.pdf' },
         { caption: '✅ PDF-файлы успешно объединены.', ...backOnly('documents:pdf') },
       );
+      countOperation(ctx);
     } catch (err) {
       console.error('mergePdf error:', err);
       await ctx.reply('⚠️ Не удалось объединить файлы. Проверьте, что все они являются корректными PDF.', backOnly('documents:pdf'));

@@ -2,9 +2,9 @@ const { Markup } = require('telegraf');
 
 function getSecurityMenuKeyboard() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('🔐 Set Password', 'doc:tool:setPassword')],
-    [Markup.button.callback('🔓 Remove Password', 'doc:tool:removePassword')],
-    [Markup.button.callback('⬅️ Back', 'documents:home')],
+    [Markup.button.callback('🔐 Установить пароль', 'doc:tool:setPassword')],
+    [Markup.button.callback('🔓 Снять пароль', 'doc:tool:removePassword')],
+    [Markup.button.callback('⬅ Назад', 'documents:home')],
   ]);
 }
 

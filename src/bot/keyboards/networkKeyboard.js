@@ -1,20 +1,20 @@
 const { Markup } = require('telegraf');
 
 const NETWORK_ITEMS = [
-  ['🧪 HTTP Tester', 'httpTester'],
-  ['📶 Ping', 'ping'],
-  ['🔎 DNS Lookup', 'dnsLookup'],
-  ['🔐 SSL Checker', 'sslChecker'],
-  ['📋 Headers Viewer', 'headersViewer'],
-  ['📡 Website Monitor', 'websiteMonitor'],
-  ['🛰 Traceroute', 'traceroute'],
-  ['🔌 Port Scanner', 'portScanner'],
-  ['🌍 GeoIP', 'geoip'],
-  ['🌎 IP Lookup', 'ipLookup'],
-  ['🌐 Whois', 'whois'],
-  ['🔗 URL Analyser', 'urlAnalyser'],
-  ['✂️ URL Shortener', 'urlShortener'],
-  ['🍪 Cookie Parser', 'cookieParser'],
+  ['🧪 HTTP-запрос', 'httpTester'],
+  ['📶 Ping (доступность хоста)', 'ping'],
+  ['🔎 DNS-записи', 'dnsLookup'],
+  ['🔐 Проверка SSL-сертификата', 'sslChecker'],
+  ['📋 HTTP-заголовки', 'headersViewer'],
+  ['📡 Мониторинг сайта', 'websiteMonitor'],
+  ['🛰 Трассировка маршрута', 'traceroute'],
+  ['🔌 Сканер портов', 'portScanner'],
+  ['🌍 Геолокация по IP', 'geoip'],
+  ['🌎 Информация об IP', 'ipLookup'],
+  ['🌐 Whois (владелец домена)', 'whois'],
+  ['🔗 Анализ ссылки', 'urlAnalyser'],
+  ['✂️ Сократить ссылку', 'urlShortener'],
+  ['🍪 Разбор cookie', 'cookieParser'],
 ];
 
 function getNetworkMenuKeyboard() {

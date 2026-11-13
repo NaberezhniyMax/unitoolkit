@@ -2,6 +2,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { Markup } = require('telegraf');
 const { backOnly } = require('../../keyboards/navigationKeyboard');
+const { countOperation } = require('../../../utils/operations');
 const { escapeMarkdown } = require('../network/common/textSafety');
 const { setAwaitingInput, clearAwaitingInput, ensureToolkitSession } = require('../../../utils/session');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../utils/progressMessage');
@@ -250,6 +251,7 @@ async function sendResult(ctx, kind, result) {
         ...backOnly(BACK_TARGET),
       },
     );
+    countOperation(ctx);
     return;
   }
 
@@ -268,6 +270,7 @@ async function sendResult(ctx, kind, result) {
       ...backOnly(BACK_TARGET),
     },
   );
+  countOperation(ctx);
 }
 
 // ---------- задание: статус -> загрузка -> результат/ошибка ----------

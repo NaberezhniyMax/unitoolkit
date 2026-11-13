@@ -1,9 +1,42 @@
-[
-  {
-    "userId": 786419802,
-    "username": "Av1atorr",
-    "firstName": "aviatorov",
-    "text": "хуета полная(добавленно при тестировании)",
-    "createdAt": "2026-08-09T21:41:45.345Z"
-  }
-]
+{
+  "nextId": 3,
+  "entries": [
+    {
+      "id": 1,
+      "userId": 786419802,
+      "username": "Av1atorr",
+      "firstName": "aviatorov",
+      "status": "new",
+      "createdAt": "2026-08-09T21:41:45.345Z",
+      "updatedAt": "2026-08-09T21:41:45.345Z",
+      "messages": [
+        {
+          "from": "user",
+          "text": "хуета полная(добавленно при тестировании)",
+          "at": "2026-08-09T21:41:45.345Z"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "userId": 8358235532,
+      "username": "tixiliss3",
+      "firstName": "lisi🌹",
+      "status": "answered",
+      "createdAt": "2026-11-13T11:21:16.446Z",
+      "updatedAt": "2026-11-13T11:26:51.220Z",
+      "messages": [
+        {
+          "from": "user",
+          "text": "Бож чел, шо ты за хуйню сделал",
+          "at": "2026-11-13T11:21:16.446Z"
+        },
+        {
+          "from": "admin",
+          "text": "Cлыш, да ты пидор",
+          "at": "2026-11-13T11:26:51.220Z"
+        }
+      ]
+    }
+  ]
+}

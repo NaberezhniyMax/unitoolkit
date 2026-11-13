@@ -15,6 +15,7 @@ const {
   inputForTool,
 } = require('./networkTargetHandler');
 const { getAwaitingInput, clearAwaitingInput } = require('../../utils/session');
+const { countOperation } = require('../../utils/operations');
 const { debugRoute } = require('../../utils/routingDebug');
 
 // Все реестры объединяются по уникальным ключам TOOL_NAME — один общий роутер
@@ -22,6 +23,17 @@ const { debugRoute } = require('../../utils/routingDebug');
 const allTools = {
   ...developerTools, ...documentsTools, ...mediaTools, ...networkTools, ...funTools, ...utilitiesTools, ...settingsTools,
 };
+
+// Текстовые инструменты, чей завершённый запуск считается "операцией" пользователя
+// (см. utils/operations.js). Игры, настройки и админка - не операции. TikTok и Reels
+// засчитывают себя сами, после реальной отправки видео.
+const SELF_COUNTING_TOOLS = new Set(['tiktokDownloader', 'reelsDownloader']);
+const COUNTED_TOOL_NAMES = new Set([
+  ...Object.keys(developerTools),
+  ...Object.keys(documentsTools),
+  ...Object.keys(networkTools),
+  ...Object.keys(utilitiesTools),
+].filter((name) => !SELF_COUNTING_TOOLS.has(name)));
 
 /**
  * Отдаёт текст инструменту, который его ждёт. Для инструментов Network, у которых на
@@ -86,6 +98,10 @@ function registerTextInputRouter(bot) {
       const tool = allTools[awaiting.tool];
       if (tool && typeof tool.handleTextInput === 'function') {
         await dispatchToAwaitingTool(ctx, tool, awaiting, text);
+
+        // Инструмент сбросил ожидание - он выполнил работу (а при неверном вводе, многошаговом
+        // сценарии или ошибке ожидание остаётся/ответ - предупреждение, и операция не считается).
+        if (COUNTED_TOOL_NAMES.has(awaiting.tool) && !getAwaitingInput(ctx)) countOperation(ctx);
         return;
       }
 

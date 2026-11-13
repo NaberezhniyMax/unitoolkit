@@ -45,7 +45,7 @@ async function sendResult(ctx, config, result) {
 
   const caption = config.hideCaption
     ? null
-    : `✅ Операция выполнена успешно.\n\nФайл: ${result.outputName}\n\nНажмите ⬅ Back для возврата к списку операций.`;
+    : `✅ Операция выполнена успешно.\n\nФайл: ${result.outputName}\n\nНажмите ⬅ Назад для возврата к списку операций.`;
   const options = {
     ...(caption ? { caption } : {}),
     ...buildResultKeyboard(getBackCallback(config)),

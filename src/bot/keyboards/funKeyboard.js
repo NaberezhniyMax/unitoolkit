@@ -14,11 +14,11 @@ const FUN_GAME_ITEMS = [
 
 const FUN_TOOL_ITEMS = [
   ['🐱 Случайный котик', 'randomCat'],
-  ['🗑 Anycrap', 'anycrap'],
-  ['🙈 Excuser', 'excuser'],
-  ['🥱 Useless Fact', 'uselessFact'],
-  ['🏷 Steam Sales', 'steamSales'],
-  ['🎮 Epic Games', 'epicGames'],
+  ['🗑 Случайный товар (Anycrap)', 'anycrap'],
+  ['🙈 Случайная отмазка', 'excuser'],
+  ['🥱 Бесполезный факт', 'uselessFact'],
+  ['🏷 Скидки в Steam', 'steamSales'],
+  ['🎮 Epic Games: раздачи и скидки', 'epicGames'],
   // Meme Generator и Demotivator переехали в раздел Images.
 ];
 

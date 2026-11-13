@@ -35,8 +35,8 @@ const RESULTS_COUNT = 10;
 
 function categoryKeyboard() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('🔥 Deals', 'fun:epic:cat:deals')],
-    [Markup.button.callback('🎁 Free Games', 'fun:epic:cat:free')],
+    [Markup.button.callback('🔥 Скидки', 'fun:epic:cat:deals')],
+    [Markup.button.callback('🎁 Бесплатные игры', 'fun:epic:cat:free')],
     [Markup.button.callback('⬅ Назад', 'fun:home')],
   ]);
 }
@@ -44,7 +44,7 @@ function categoryKeyboard() {
 function resultKeyboard() {
   return Markup.inlineKeyboard([
     [Markup.button.callback('⬅ К категориям', 'fun:tool:epicGames')],
-    [Markup.button.callback('⬅ В Fun', 'fun:home')],
+    [Markup.button.callback('⬅ В «Развлечения»', 'fun:home')],
   ]);
 }
 

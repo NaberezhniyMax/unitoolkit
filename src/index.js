@@ -18,7 +18,8 @@ const { registerPendingInputHooks } = require('./bot/handlers/pendingInputHook')
 const { autoDeleteMiddleware } = require('./bot/middlewares/autoDeleteMiddleware');
 const { createDefaultSession, trackUserAction } = require('./utils/session');
 const { trackUser } = require('./utils/userStore');
-const { logError } = require('./utils/errorLogStore');
+const { logError, installConsoleCapture, purgeOldErrors } = require('./utils/errorLogStore');
+const { runWithContext } = require('./utils/errorContext');
 const { isSectionEnabled } = require('./utils/toolAvailability');
 
 const token = process.env.BOT_TOKEN;
@@ -28,7 +29,14 @@ if (!token) {
   process.exit(1);
 }
 
+// Все console.error(..., err) из инструментов попадают в журнал ошибок админ-панели.
+installConsoleCapture();
+
 const bot = new Telegraf(token);
+
+// Контекст апдейта (пользователь, раздел) нужен журналу ошибок и счётчику операций в любом
+// месте кода - в том числе там, куда ctx не передаётся. Стоит ПЕРВЫМ, чтобы покрыть все middleware.
+bot.use((ctx, next) => runWithContext(ctx, next));
 
 // Сессия хранит состояние текущего инструмента, профиль и пользовательские настройки.
 bot.use(session({ defaultSession: createDefaultSession }));
@@ -80,7 +88,7 @@ registerDocumentInputRouter(bot);
 
 bot.catch((err, ctx) => {
   console.error(`Ошибка при обработке ${ctx.updateType}:`, err);
-  logError(err, { updateType: ctx.updateType, userId: ctx.from?.id });
+  logError(err, { ctx, updateType: ctx.updateType, userId: ctx.from?.id });
   ctx.reply('⚠️ Произошла непредвиденная ошибка. Попробуйте еще раз или начните заново командой /start.').catch(() => {});
 });
 
@@ -93,6 +101,11 @@ async function configureBotMenu() {
   // Показывает список команд по кнопке "Меню" рядом с полем ввода сообщения
   await bot.telegram.setChatMenuButton({ type: 'commands' });
 }
+
+// Логи ошибок старше 20 дней удаляются автоматически: при старте и затем раз в час
+// (плюс при каждом открытии журнала в админ-панели).
+purgeOldErrors();
+setInterval(purgeOldErrors, 60 * 60 * 1000).unref();
 
 configureBotMenu().catch((err) => {
   console.error('Не удалось настроить меню бота:', err);

@@ -1,3 +1,4 @@
+const { countOperation } = require('../../../utils/operations');
 const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { escapeMarkdown } = require('../network/common/textSafety');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
@@ -131,6 +132,7 @@ async function handleTextInput(ctx, text) {
       { source: buffer, filename: `tiktok-${Date.now()}.mp4` },
       { caption, parse_mode: 'Markdown', ...backOnly('main:utilities') },
     );
+    countOperation(ctx);
   } catch (err) {
     await deleteProcessingMessage(ctx, processingMsg);
     console.error('TikTok downloader error:', err);

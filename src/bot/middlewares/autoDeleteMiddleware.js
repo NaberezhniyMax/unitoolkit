@@ -1,4 +1,5 @@
 const { getUserSettings } = require('../../utils/session');
+const { getStore } = require('../../utils/errorContext');
 
 // Таймеры автоудаления по ключу "chatId:messageId" — нужно, чтобы можно было отменить
 // запланированное удаление, если пользователь взаимодействует с сообщением раньше
@@ -59,6 +60,12 @@ function autoDeleteMiddleware(ctx, next) {
   const originalReply = ctx.reply.bind(ctx);
 
   ctx.reply = async (...args) => {
+    // Ответ-предупреждение/ошибка означает, что операция не удалась - счётчик операций
+    // пользователя (utils/operations.js) такой апдейт не засчитывает.
+    const type = detectMessageType(args[0]);
+    const store = getStore();
+    if (store && (type === 'errors' || type === 'warnings')) store.warned = true;
+
     const message = await originalReply(...args);
     scheduleDelete(ctx, message, args[0]);
     return message;

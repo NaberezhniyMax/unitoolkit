@@ -11,9 +11,9 @@ const DEFAULT_LANGUAGE = 'rus+eng';
 const MAX_TEXT_LENGTH = 3500; // безопасный запас под лимит длины сообщения Telegram
 
 const LANGUAGE_OPTIONS = [
-  { code: 'rus+eng', label: '🇷🇺 + 🇬🇧 Русский и English' },
+  { code: 'rus+eng', label: '🇷🇺 + 🇬🇧 Русский и английский' },
   { code: 'rus', label: '🇷🇺 Только русский' },
-  { code: 'eng', label: '🇬🇧 Only English' },
+  { code: 'eng', label: '🇬🇧 Только английский' },
 ];
 
 function getLanguage(ctx) {
@@ -22,14 +22,14 @@ function getLanguage(ctx) {
 
 function languageMenuKeyboard() {
   const rows = LANGUAGE_OPTIONS.map((opt) => [Markup.button.callback(opt.label, `doc:ocr:lang:${opt.code}`)]);
-  rows.push([Markup.button.callback('⬅️ Back', 'documents:ocr')]);
+  rows.push([Markup.button.callback('⬅ Назад', 'documents:ocr')]);
   return Markup.inlineKeyboard(rows);
 }
 
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
-    `${TITLE}\n\nОтправьте изображение с текстом (JPG/PNG).\nТекущий язык распознавания: *${getLanguage(ctx)}* (менять — «🌍 Select Language»).\n\nОграничение размера: 20 МБ.`,
+    `${TITLE}\n\nОтправьте изображение с текстом (JPG/PNG).\nТекущий язык распознавания: *${getLanguage(ctx)}* (менять — «🌍 Выбрать язык»).\n\nОграничение размера: 20 МБ.`,
     { parse_mode: 'Markdown', ...backOnly('documents:ocr') },
   );
 }

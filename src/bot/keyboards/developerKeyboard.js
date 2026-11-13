@@ -2,13 +2,13 @@ const { Markup } = require('telegraf');
 
 function getDeveloperMenuKeyboard() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('🔑 Hash Generator', 'dev:tool:hash')],
-    [Markup.button.callback('🆔 UUID Generator', 'dev:tool:uuid')],
-    [Markup.button.callback('🔐 Text Crypto', 'dev:tool:base64')],
-    [Markup.button.callback('🔒 Password Generator', 'dev:tool:password')],
-    [Markup.button.callback('🕒 Timestamp Converter', 'dev:tool:timestamp')],
-    [Markup.button.callback('🔍 Regex Tester', 'dev:tool:regex')],
-    [Markup.button.callback('🎫 JWT Decoder', 'dev:tool:jwt')],
+    [Markup.button.callback('🔑 Генератор хешей', 'dev:tool:hash')],
+    [Markup.button.callback('🆔 Генератор UUID', 'dev:tool:uuid')],
+    [Markup.button.callback('🔐 Кодирование текста (Base64)', 'dev:tool:base64')],
+    [Markup.button.callback('🔒 Генератор паролей', 'dev:tool:password')],
+    [Markup.button.callback('🕒 Конвертер времени (Unix)', 'dev:tool:timestamp')],
+    [Markup.button.callback('🔍 Проверка регулярок (Regex)', 'dev:tool:regex')],
+    [Markup.button.callback('🎫 Расшифровка JWT', 'dev:tool:jwt')],
     [Markup.button.callback('⬅ Назад', 'main:home')],
   ]);
 }
