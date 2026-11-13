@@ -107,9 +107,9 @@ async function handleTextInput(ctx, text) {
   await notifyAdmin(ctx, entry, value, isContinuation);
 
   await ctx.reply(
-    `${TITLE}\n\n✅ ${isContinuation ? 'Ответ отправлен администратору.' : 'Спасибо! Ваш отзыв сохранён.'}`,
+    `${TITLE}\n\n✅ ${isContinuation ? 'Ответ отправлен разрабу.' : 'Спасибо! Ваш отзыв сохранён.'}`,
     { parse_mode: 'Markdown', ...getSettingsBackKeyboard() },
   );
-}
+} 
 
 module.exports = { TOOL_NAME, registerActions, handleTextInput };
