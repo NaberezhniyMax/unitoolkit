@@ -1,4 +1,5 @@
 const fs = require('fs/promises');
+const { isAdminCtx } = require('../../../utils/admins');
 const path = require('path');
 const { Markup } = require('telegraf');
 const { backOnly } = require('../../keyboards/navigationKeyboard');
@@ -56,8 +57,7 @@ function isReelsLink(text) {
 }
 
 function isAdmin(ctx) {
-  const adminId = process.env.ADMIN_ID;
-  return Boolean(adminId && ctx.from?.id && String(ctx.from.id) === String(adminId));
+  return isAdminCtx(ctx);
 }
 
 // ---------- загрузка ----------

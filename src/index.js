@@ -16,10 +16,18 @@ const { registerTextInputRouter } = require('./bot/handlers/textInputRouter');
 const { registerDocumentInputRouter } = require('./bot/handlers/documentInputRouter');
 const { registerPendingInputHooks } = require('./bot/handlers/pendingInputHook');
 const { autoDeleteMiddleware } = require('./bot/middlewares/autoDeleteMiddleware');
+const { createAntiFloodMiddleware } = require('./bot/middlewares/antiFloodMiddleware');
+const { registerTextCommands } = require('./bot/commands/textCommands');
+const { isAdminCtx } = require('./utils/admins');
+const { touchActivity } = require('./utils/economyStore');
+const { recordActions } = require('./utils/actionRegistry');
+const { startWebServer, stopWebServer } = require('./web/server');
+const { chatFilesMiddleware, registerMiniAppCommands, isMiniAppEnabled, webAppUrl } = require('./web/botIntegration');
 const { createDefaultSession, trackUserAction } = require('./utils/session');
 const { trackUser } = require('./utils/userStore');
 const { logError, installConsoleCapture, purgeOldErrors } = require('./utils/errorLogStore');
 const { runWithContext } = require('./utils/errorContext');
+const { closeDb } = require('./utils/db');
 const { isSectionEnabled } = require('./utils/toolAvailability');
 
 const token = process.env.BOT_TOKEN;
@@ -33,18 +41,27 @@ if (!token) {
 installConsoleCapture();
 
 const bot = new Telegraf(token);
+recordActions(bot); // реестр bot.action: нужен Mini App и deep link t_<tool>
 
 // Контекст апдейта (пользователь, раздел) нужен журналу ошибок и счётчику операций в любом
 // месте кода - в том числе там, куда ctx не передаётся. Стоит ПЕРВЫМ, чтобы покрыть все middleware.
 bot.use((ctx, next) => runWithContext(ctx, next));
+
+// Защита от флуда стоит ДО сессии и записи в базу: заспамленные апдейты отсекаются
+// максимально рано и не нагружают ни хранилище, ни обработчики.
+bot.use(createAntiFloodMiddleware());
 
 // Сессия хранит состояние текущего инструмента, профиль и пользовательские настройки.
 bot.use(session({ defaultSession: createDefaultSession }));
 bot.use((ctx, next) => {
   trackUserAction(ctx);
   trackUser(ctx.from);
+  touchActivity(ctx.from?.id); // экономика: учёт активности для пассивного начисления
   return next();
 });
+
+// Файлы из чата запоминаются, чтобы Mini App мог предложить их без повторной загрузки.
+bot.use(chatFilesMiddleware());
 bot.use(autoDeleteMiddleware);
 
 // Гейт доступности разделов: если админ отключил раздел в Admin Panel → Доступность,
@@ -56,10 +73,7 @@ bot.use((ctx, next) => {
 
   if (match) {
     const sectionId = match[1];
-    const adminId = process.env.ADMIN_ID;
-    const requesterIsAdmin = Boolean(adminId && ctx.from?.id && String(ctx.from.id) === String(adminId));
-
-    if (!requesterIsAdmin && !isSectionEnabled(sectionId)) {
+    if (!isAdminCtx(ctx) && !isSectionEnabled(sectionId)) {
       return ctx.answerCbQuery('🚫 Раздел временно отключён администратором', { show_alert: true });
     }
   }
@@ -73,6 +87,8 @@ registerPendingInputHooks(bot);
 
 registerStartCommand(bot);
 registerHelpCommand(bot);
+registerTextCommands(bot); // /cat /fact /excuse /toupper /tolower /howmanywords /caesar /uncaesar
+registerMiniAppCommands(bot); // /app
 require('./bot/commands/mediaCommands').registerMediaCommands(bot); // слэш-команды-алиасы (/tomp3, /ocr...)
 registerMainMenuHandlers(bot);
 registerSettingsHandlers(bot);
@@ -94,12 +110,19 @@ bot.catch((err, ctx) => {
 
 
 async function configureBotMenu() {
-  await bot.telegram.setMyCommands([
+  const commands = [
     { command: 'start', description: 'Перезапустить бота' },
     { command: 'help', description: 'Справка по Toolkit' },
-  ]);
-  // Показывает список команд по кнопке "Меню" рядом с полем ввода сообщения
-  await bot.telegram.setChatMenuButton({ type: 'commands' });
+  ];
+  if (isMiniAppEnabled()) commands.push({ command: 'app', description: 'Открыть приложение' });
+  await bot.telegram.setMyCommands(commands);
+
+  // Кнопка "Меню" рядом с полем ввода: приложение (если настроено WEBAPP_URL с HTTPS), иначе список команд.
+  if (isMiniAppEnabled()) {
+    await bot.telegram.setChatMenuButton({ menuButton: { type: 'web_app', text: 'Toolkit', web_app: { url: webAppUrl() } } });
+  } else {
+    await bot.telegram.setChatMenuButton({ menuButton: { type: 'commands' } });
+  }
 }
 
 // Логи ошибок старше 20 дней удаляются автоматически: при старте и затем раз в час
@@ -117,9 +140,25 @@ configureBotMenu().catch((err) => {
 const launchPromise = bot.launch();
 console.log('🚀 Toolkit Bot запущен');
 
+let webServer = null;
+startWebServer(bot).then((server) => { webServer = server; }).catch((err) => {
+  console.error('Не удалось запустить Mini App сервер:', err);
+});
+
 launchPromise.then(() => {
   console.log('🛑 Toolkit Bot остановлен');
 });
 
-process.once('SIGINT', () => bot.stop('SIGINT'));
-process.once('SIGTERM', () => bot.stop('SIGTERM'));
+// Необработанные отказы промисов не должны ронять бота: логируем и продолжаем работу.
+process.on('unhandledRejection', (reason) => {
+  console.error('Необработанный отказ промиса:', reason);
+});
+
+function shutdown(signal) {
+  stopWebServer(webServer);
+  bot.stop(signal);
+  closeDb();
+}
+
+process.once('SIGINT', () => shutdown('SIGINT'));
+process.once('SIGTERM', () => shutdown('SIGTERM'));

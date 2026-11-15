@@ -13,7 +13,7 @@ const SETTINGS_CONTENT = {
 
 '',
 
-'⌨️ Быстрые команды (/tomp3, /ocr, /compress и другие) - по кнопке «Команды» ниже.',
+'⌨️ Быстрые команды (/tomp3, /ocr, /compress, /cat, /caesar, /toupper и другие) - по кнопке «Команды» ниже.',
 
 '',
 

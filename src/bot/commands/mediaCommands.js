@@ -43,7 +43,6 @@ const SECTION_LABELS = {
   images: 'изображение',
   documentsPdf: 'PDF',
   documentsConvert: 'Word',
-  documentsExcel: 'таблица',
   documents: 'документ',
 };
 

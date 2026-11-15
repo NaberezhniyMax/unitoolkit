@@ -175,7 +175,14 @@ const VIDEO_TOOLS = {
     description: 'Сжимает видео через H.264 с умеренной потерей размера.',
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-c:a', 'aac', '-b:a', '128k']),
+    // params необязательны: бот вызывает без них (CRF 28, исходное разрешение), Mini App
+    // передаёт crf (качество) и height (максимальная высота, 0 = как есть).
+    buildArgs: (input, output, params = {}) => {
+      const crf = Math.min(40, Math.max(18, Number(params.crf) || 28));
+      const height = Math.round(Number(params.height) || 0);
+      const scale = height >= 144 ? ['-vf', `scale=-2:'min(${height},ih)'`] : [];
+      return ffmpegArgs(input, output, [...scale, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k']);
+    },
   },
   speedUpVideo: {
     key: 'speedUpVideo',
@@ -246,7 +253,11 @@ const VIDEO_TOOLS = {
     description: 'Меняет ширину видео на 1280px с сохранением пропорций.',
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-vf', 'scale=1280:-2', '-c:a', 'copy']),
+    buildArgs: (input, output, params = {}) => {
+      const raw = Math.round(Number(params.width) || 1280);
+      const width = Math.min(7680, Math.max(16, raw)) - (Math.min(7680, Math.max(16, raw)) % 2); // чётная ширина для H.264
+      return ffmpegArgs(input, output, ['-vf', `scale=${width}:-2`, '-c:a', 'copy']);
+    },
   },
   videoMetadata: {
     key: 'videoMetadata',
@@ -278,7 +289,10 @@ const VIDEO_TOOLS = {
     description: 'Изменяет FPS видео на 30.',
     outputExtension: '.mp4',
     outputAs: 'video',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-filter:v', 'fps=30', '-c:a', 'copy']),
+    buildArgs: (input, output, params = {}) => {
+      const fps = Math.min(120, Math.max(1, Math.round(Number(params.fps) || 30)));
+      return ffmpegArgs(input, output, ['-filter:v', `fps=${fps}`, '-c:a', 'copy']);
+    },
   },
   convertVideo: {
     key: 'convertVideo',
@@ -574,7 +588,11 @@ const IMAGE_TOOLS = {
     description: 'Сжимает изображение в JPEG с хорошим балансом размера и качества.',
     outputExtension: '.jpg',
     outputAs: 'photo',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-q:v', '8']),
+    // params.qscale - шкала JPEG в ffmpeg (2 лучшее ... 31 худшее); по умолчанию 8, как раньше.
+    buildArgs: (input, output, params = {}) => {
+      const q = Math.min(31, Math.max(2, Math.round(Number(params.qscale) || 8)));
+      return ffmpegArgs(input, output, ['-q:v', String(q)]);
+    },
   },
   convertImage: {
     key: 'convertImage',

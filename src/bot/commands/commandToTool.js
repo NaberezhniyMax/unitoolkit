@@ -56,7 +56,7 @@ const COMMAND_TO_TOOL = {
   blur: [{ tool: 'blurImage' }],
   shakal: [{ tool: 'shakalizeVideo' }, { tool: 'shakalizeImage' }],
   meta: [{ tool: 'videoMetadata' }, { tool: 'audioMetadata' }, { tool: 'imageMetadata' }],
-  removemeta: [{ tool: 'removeImageMetadata' }, { tool: 'removeMetadata' }],
+  removemeta: [{ tool: 'removeImageMetadata' }],
   meme: [{ tool: 'memeGenerator', step: 'awaitPhoto', params: { mode: 'custom' }, label: 'фото' }],
   demotivator: [{ tool: 'demotivator', step: 'awaitPhoto', label: 'фото' }],
 };

@@ -1,4 +1,5 @@
 const { Markup } = require('telegraf');
+const { getAdminIds } = require('../../../utils/admins');
 const { getSettingsBackKeyboard } = require('../../keyboards/settingsKeyboard');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
 const { addFeedback } = require('../../../utils/feedbackStore');
@@ -32,12 +33,14 @@ function senderLabel(ctx) {
 }
 
 /**
- * Уведомляет администратора о новом сообщении в отзывах с кнопками "Ответить" / "Открыть".
- * Сбой доставки (админ не писал боту, не задан ADMIN_ID) не должен ломать отправку отзыва.
+ * Уведомляет ВСЕХ администраторов (ADMIN_ID, можно несколько через запятую) о новом
+ * сообщении в отзывах с кнопками "Ответить" / "Открыть". Автору отзыва уведомление не
+ * шлётся. Сбой доставки одному админу (не писал боту и т.п.) не мешает остальным и не
+ * ломает отправку отзыва.
  */
 async function notifyAdmin(ctx, entry, text, isContinuation) {
-  const adminId = process.env.ADMIN_ID;
-  if (!adminId || String(ctx.from?.id) === String(adminId)) return;
+  const recipients = getAdminIds().filter((id) => id !== String(ctx.from?.id));
+  if (!recipients.length) return;
 
   const header = isContinuation
     ? `🔔 <b>Новое сообщение в отзыве #${entry.id}</b>`
@@ -51,17 +54,18 @@ async function notifyAdmin(ctx, entry, text, isContinuation) {
     escapeHtml(truncate(text, 1500)),
   ].join('\n');
 
-  try {
-    await ctx.telegram.sendMessage(adminId, body, {
-      parse_mode: 'HTML',
-      ...Markup.inlineKeyboard([[
-        Markup.button.callback('✉️ Ответить', `admin:fb:reply:${entry.id}`),
-        Markup.button.callback('📂 Открыть', `admin:fb:view:${entry.id}`),
-      ]]),
-    });
-  } catch (err) {
-    console.error('Не удалось уведомить администратора об отзыве:', err.message);
-  }
+  const keyboard = Markup.inlineKeyboard([[
+    Markup.button.callback('✉️ Ответить', `admin:fb:reply:${entry.id}`),
+    Markup.button.callback('📂 Открыть', `admin:fb:view:${entry.id}`),
+  ]]);
+
+  await Promise.all(recipients.map(async (adminId) => {
+    try {
+      await ctx.telegram.sendMessage(adminId, body, { parse_mode: 'HTML', ...keyboard });
+    } catch (err) {
+      console.error(`Не удалось уведомить администратора ${adminId} об отзыве:`, err.message);
+    }
+  }));
 }
 
 function registerActions(bot) {

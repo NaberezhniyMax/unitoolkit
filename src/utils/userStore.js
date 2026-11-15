@@ -1,82 +1,94 @@
-const { readJson, writeJson } = require('./dataStore');
+const { getDb } = require('./db');
 
-const FILE_NAME = 'users.json';
-
-function loadUsers() {
-  return readJson(FILE_NAME, []);
+function rowToUser(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    username: r.username,
+    firstName: r.first_name,
+    lastName: r.last_name,
+    languageCode: r.language_code,
+    isPremium: Boolean(r.is_premium),
+    firstSeenAt: r.first_seen_at,
+    lastSeenAt: r.last_seen_at,
+    actionsCount: r.actions_count,
+    operationsCount: r.operations_count,
+    blockedBot: Boolean(r.blocked_bot),
+    blockedAt: r.blocked_at,
+    roleOverride: r.role_override || null,
+  };
 }
 
 /**
- * Обновляет запись о пользователе при каждом взаимодействии с ботом:
- * создаёт запись при первом контакте, иначе обновляет lastSeenAt и счётчик действий.
- * Вызывается из глобального middleware в index.js — не должна бросать исключения,
- * чтобы не ронять обработку апдейта из-за проблем с диском.
- *
- * isPremium берётся из поля is_premium, которое Telegram присылает в каждом апдейте
- * (это статус Telegram Premium самого пользователя).
+ * Обновляет запись о пользователе при каждом взаимодействии с ботом: создаёт при первом
+ * контакте, иначе обновляет lastSeenAt и счётчик действий. Если пользователь пишет боту -
+ * значит, он его не блокирует: отметка о блокировке снимается.
+ * Не бросает исключений, чтобы не ронять обработку апдейта.
  */
 function trackUser(from) {
   if (!from?.id) return;
 
   try {
-    const users = loadUsers();
     const now = new Date().toISOString();
-    const existing = users.find((u) => u.id === from.id);
-
-    if (existing) {
-      existing.lastSeenAt = now;
-      existing.actionsCount = (existing.actionsCount || 0) + 1;
-      existing.username = from.username || existing.username;
-      existing.firstName = from.first_name || existing.firstName;
-      existing.lastName = from.last_name || existing.lastName;
-      existing.isPremium = Boolean(from.is_premium);
-    } else {
-      users.push({
-        id: from.id,
-        username: from.username || null,
-        firstName: from.first_name || null,
-        lastName: from.last_name || null,
-        languageCode: from.language_code || null,
-        isPremium: Boolean(from.is_premium),
-        firstSeenAt: now,
-        lastSeenAt: now,
-        actionsCount: 1,
-        operationsCount: 0,
-      });
-    }
-
-    writeJson(FILE_NAME, users);
+    getDb().prepare(`
+      INSERT INTO users (id, username, first_name, last_name, language_code, is_premium, first_seen_at, last_seen_at, actions_count, operations_count)
+      VALUES (@id, @username, @first_name, @last_name, @language_code, @is_premium, @now, @now, 1, 0)
+      ON CONFLICT(id) DO UPDATE SET
+        last_seen_at = @now,
+        actions_count = actions_count + 1,
+        username = COALESCE(@username, username),
+        first_name = COALESCE(@first_name, first_name),
+        last_name = COALESCE(@last_name, last_name),
+        is_premium = @is_premium,
+        blocked_bot = 0,
+        blocked_at = NULL
+    `).run({
+      id: from.id,
+      username: from.username || null,
+      first_name: from.first_name || null,
+      last_name: from.last_name || null,
+      language_code: from.language_code || null,
+      is_premium: from.is_premium ? 1 : 0,
+      now,
+    });
   } catch (err) {
-    console.error('⚠️ Не удалось обновить users.json:', err.message);
+    console.error('⚠️ Не удалось обновить пользователя:', err.message);
   }
 }
 
-/**
- * +1 к счётчику ОПЕРАЦИЙ пользователя. Операция - это реально выполненная работа
- * (обработан файл, текст, скачано видео), в отличие от "действий" - любого апдейта
- * (нажатие кнопки, сообщение).
- */
+/** +1 к счётчику ОПЕРАЦИЙ (реально выполненная работа, в отличие от "действий" - любого апдейта). */
 function incrementOperations(userId) {
   if (!userId) return;
 
   try {
-    const users = loadUsers();
-    const user = users.find((u) => u.id === userId);
-    if (!user) return;
-
-    user.operationsCount = (user.operationsCount || 0) + 1;
-    writeJson(FILE_NAME, users);
+    getDb().prepare('UPDATE users SET operations_count = operations_count + 1 WHERE id = ?').run(userId);
   } catch (err) {
     console.error('⚠️ Не удалось обновить счётчик операций:', err.message);
   }
 }
 
+/** Отмечает, что бот заблокирован пользователем (или, наоборот, снова доступен). */
+function setBotBlocked(userId, blocked) {
+  try {
+    getDb().prepare('UPDATE users SET blocked_bot = ?, blocked_at = ? WHERE id = ?')
+      .run(blocked ? 1 : 0, blocked ? new Date().toISOString() : null, userId);
+  } catch (err) {
+    console.error('⚠️ Не удалось обновить отметку блокировки:', err.message);
+  }
+}
+
 function getAllUsers() {
-  return loadUsers();
+  return getDb().prepare('SELECT * FROM users').all().map(rowToUser);
 }
 
 function getUserById(userId) {
-  return loadUsers().find((u) => String(u.id) === String(userId)) || null;
+  return rowToUser(getDb().prepare('SELECT * FROM users WHERE id = ?').get(Number(userId)));
 }
 
-module.exports = { trackUser, incrementOperations, getAllUsers, getUserById };
+/** 'premium' | 'default' | null (сбросить - роль снова определяется по Telegram Premium). */
+function setRoleOverride(userId, role) {
+  const value = role === 'premium' || role === 'default' ? role : null;
+  return getDb().prepare('UPDATE users SET role_override = ? WHERE id = ?').run(value, Number(userId)).changes > 0;
+}
+
+module.exports = { trackUser, incrementOperations, setBotBlocked, setRoleOverride, getAllUsers, getUserById };

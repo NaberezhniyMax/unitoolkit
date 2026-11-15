@@ -1,6 +1,6 @@
-const { readJson, writeJson } = require('./dataStore');
+const { getDb } = require('./db');
 
-const FILE_NAME = 'toolAvailability.json';
+const KEY = 'toolAvailability';
 
 // Управление доступностью реализовано на уровне РАЗДЕЛОВ главного меню (а не каждого
 // инструмента по отдельности) — иначе админ-панели пришлось бы показывать переключатели
@@ -17,19 +17,25 @@ const MANAGEABLE_SECTIONS = [
 ];
 
 function loadAvailability() {
-  return readJson(FILE_NAME, {});
+  const row = getDb().prepare('SELECT value FROM kv WHERE key = ?').get(KEY);
+  if (!row) return {};
+  try {
+    return JSON.parse(row.value) || {};
+  } catch (err) {
+    return {};
+  }
 }
 
 /** По умолчанию (при отсутствии записи) раздел считается включённым. */
 function isSectionEnabled(sectionId) {
-  const map = loadAvailability();
-  return map[sectionId] !== false;
+  return loadAvailability()[sectionId] !== false;
 }
 
 function setSectionEnabled(sectionId, enabled) {
   const map = loadAvailability();
   map[sectionId] = enabled;
-  writeJson(FILE_NAME, map);
+  getDb().prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run(KEY, JSON.stringify(map));
 }
 
 function toggleSection(sectionId) {

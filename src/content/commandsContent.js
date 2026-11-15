@@ -34,12 +34,43 @@ const COMMAND_GROUPS = [
       ['blur', 'размыть картинку'],
       ['shakal', 'понизить качество видео или картинки'],
       ['meta', 'метаданные видео, аудио или изображения'],
-      ['removemeta', 'удалить метаданные картинки или PDF'],
+      ['removemeta', 'удалить метаданные картинки'],
       ['meme', 'мем из вашего фото'],
       ['demotivator', 'демотиватор из вашего фото'],
     ],
   },
 ];
+
+// Команды, которые работают с текстом, а не с файлами: у них нет инструмента-файла в
+// commandToTool.js (они зарегистрированы в bot/commands/textCommands.js), поэтому группы
+// вынесены отдельно от COMMAND_GROUPS.
+const TEXT_COMMAND_GROUPS = [
+  {
+    title: 'Текст',
+    commands: [
+      ['toupper', 'ВЕРХНИЙ РЕГИСТР: /toupper текст'],
+      ['tolower', 'нижний регистр: /tolower текст'],
+      ['howmanywords', 'сколько слов и символов: /howmanywords текст'],
+    ],
+  },
+  {
+    title: 'Шифр Цезаря',
+    commands: [
+      ['caesar', 'зашифровать: /caesar +3 текст (без сдвига - сдвиг 3)'],
+      ['uncaesar', 'расшифровать: /uncaesar +3 текст; без +сдвига перебирает все сдвиги'],
+    ],
+  },
+  {
+    title: 'Развлечения',
+    commands: [
+      ['cat', 'случайный котик'],
+      ['fact', 'бесполезный факт (с переводом)'],
+      ['excuse', 'случайная отмазка (с переводом)'],
+    ],
+  },
+];
+
+const TEXT_USAGE = 'Текстовые команды принимают текст после команды, либо работают как ответ (reply) на сообщение с текстом. Если текста нет, бот попросит прислать его.';
 
 const TOFORMAT_NOTE = 'Форматы для /toformat: (topng и т.д.) png, jpg, webp, bmp, tiff, gif (картинки); mp4, mov, mkv, webm, avi, gif (видео); mp3, voice, pdf, word.';
 
@@ -53,11 +84,11 @@ const USAGE = [
 ];
 
 function buildCommandsText() {
-  const blocks = COMMAND_GROUPS.map((group) => [
+  const blocks = [...COMMAND_GROUPS, ...TEXT_COMMAND_GROUPS].map((group) => [
     `*${group.title}*`,
     ...group.commands.map(([name, description]) => `/${name} - ${description}`),
   ].join('\n'));
-  return ['⌨️ *Команды*', '', USAGE.join('\n'), '', ...blocks.flatMap((block) => [block, '']), TOFORMAT_NOTE].join('\n');
+  return ['⌨️ *Команды*', '', USAGE.join('\n'), '', ...blocks.flatMap((block) => [block, '']), TOFORMAT_NOTE, '', TEXT_USAGE].join('\n');
 }
 
-module.exports = { COMMAND_GROUPS, buildCommandsText };
+module.exports = { COMMAND_GROUPS, TEXT_COMMAND_GROUPS, buildCommandsText };

@@ -1,64 +1,98 @@
-const { readJson, writeJson } = require('./dataStore');
+const { getDb } = require('./db');
 
-const FILE_NAME = 'economy.json';
 const STARTING_BALANCE = 1000;
 
-// Пассивное начисление: раз в 3 часа на баланс капает 500 — начисляется "лениво"
-// при каждом обращении к балансу (а не фоновым таймером), чтобы ничего не терялось
-// при перезапуске бота.
+// Пассивное начисление: раз в ACCRUAL_INTERVAL_MS на баланс капает ACCRUAL_AMOUNT.
+// Начисляется "лениво" при обращении к балансу (а не фоновым таймером), поэтому ничего
+// не теряется при перезапуске бота.
 const ACCRUAL_INTERVAL_MS = 5 * 60 * 60 * 1000;
 const ACCRUAL_AMOUNT = 500;
 
-function loadBalances() {
-  return readJson(FILE_NAME, {});
+// Начисление идёт только пока пользователь активен: если он не совершал действий дольше
+// INACTIVITY_LIMIT_MS, зачисления прекращаются. Первое же действие после паузы запускает
+// отсчёт заново (за время простоя ничего задним числом не начисляется).
+const INACTIVITY_LIMIT_MS = 2 * 24 * 60 * 60 * 1000;
+
+function rowToEntry(r) {
+  return { balance: r.balance, lastAccrual: r.last_accrual, lastActivity: r.last_activity };
 }
 
-function saveBalances(balances) {
-  writeJson(FILE_NAME, balances);
+function loadEntry(userId) {
+  const row = getDb().prepare('SELECT * FROM economy WHERE user_id = ?').get(String(userId));
+  return row ? rowToEntry(row) : null;
 }
 
-/** Приводит запись к виду { balance, lastAccrual }, мигрируя старый формат (просто число). */
-function normalizeEntry(entry) {
-  if (typeof entry === 'number') {
-    return { balance: entry, lastAccrual: Date.now() };
-  }
-  if (entry && typeof entry === 'object') {
-    return {
-      balance: typeof entry.balance === 'number' ? entry.balance : STARTING_BALANCE,
-      lastAccrual: typeof entry.lastAccrual === 'number' ? entry.lastAccrual : Date.now(),
-    };
-  }
-  return { balance: STARTING_BALANCE, lastAccrual: Date.now() };
+function saveEntry(userId, entry) {
+  getDb().prepare(`
+    INSERT INTO economy (user_id, balance, last_accrual, last_activity) VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET balance = excluded.balance, last_accrual = excluded.last_accrual, last_activity = excluded.last_activity
+  `).run(String(userId), entry.balance, entry.lastAccrual, entry.lastActivity);
 }
 
-/** Начисляет ACCRUAL_AMOUNT за каждый полный ACCRUAL_INTERVAL_MS, прошедший с последнего начисления. */
-function applyAccrual(entry) {
-  const now = Date.now();
-  const elapsed = now - entry.lastAccrual;
+function newEntry(now = Date.now()) {
+  return { balance: STARTING_BALANCE, lastAccrual: now, lastActivity: now };
+}
+
+/**
+ * Начисляет ACCRUAL_AMOUNT за каждый полный ACCRUAL_INTERVAL_MS, но не позже момента
+ * (последняя активность + INACTIVITY_LIMIT_MS). Чистая функция - возвращает новую запись.
+ */
+function applyAccrual(entry, now = Date.now()) {
+  const accrueUntil = Math.min(now, entry.lastActivity + INACTIVITY_LIMIT_MS);
+  const elapsed = accrueUntil - entry.lastAccrual;
   if (elapsed < ACCRUAL_INTERVAL_MS) return entry;
 
   const periods = Math.floor(elapsed / ACCRUAL_INTERVAL_MS);
   return {
+    ...entry,
     balance: entry.balance + periods * ACCRUAL_AMOUNT,
     lastAccrual: entry.lastAccrual + periods * ACCRUAL_INTERVAL_MS,
   };
 }
 
-/** Возвращает баланс пользователя, создавая запись со стартовым балансом при первом обращении. */
+/** Запись с актуальным балансом; создаётся со стартовым балансом при первом обращении. */
 function getEntry(userId) {
-  const balances = loadBalances();
-  const key = String(userId);
-
-  let entry = normalizeEntry(balances[key]);
-  entry = applyAccrual(entry);
-  balances[key] = entry;
-  saveBalances(balances);
-
+  const existing = loadEntry(userId);
+  const entry = applyAccrual(existing || newEntry());
+  if (!existing || entry !== existing) saveEntry(userId, entry);
   return entry;
+}
+
+/**
+ * Отмечает действие пользователя (вызывается из глобального middleware на каждый апдейт).
+ * Если до этого начисления были приостановлены из-за неактивности, отсчёт стартует заново.
+ */
+function touchActivity(userId, now = Date.now()) {
+  if (!userId) return;
+
+  try {
+    const existing = loadEntry(userId);
+    if (!existing) {
+      saveEntry(userId, newEntry(now));
+      return;
+    }
+
+    let entry = applyAccrual(existing, now); // доначисляем всё, что причиталось до паузы
+    if (now - existing.lastActivity > INACTIVITY_LIMIT_MS) {
+      entry = { ...entry, lastAccrual: now }; // пауза была - следующее начисление через полный интервал
+    }
+    saveEntry(userId, { ...entry, lastActivity: now });
+  } catch (err) {
+    console.error('⚠️ Не удалось обновить активность в экономике:', err.message);
+  }
 }
 
 function getBalance(userId) {
   return getEntry(userId).balance;
+}
+
+/**
+ * Баланс для отображения (профиль, админка) БЕЗ записи в базу и без создания записи:
+ * пользователю, у которого баланса ещё нет, показывается стартовый.
+ */
+function peekBalance(userId) {
+  const existing = loadEntry(userId);
+  return applyAccrual(existing || newEntry()).balance;
 }
 
 /** Баланс + сколько миллисекунд осталось до следующего пассивного начисления. */
@@ -69,14 +103,10 @@ function getAccrualStatus(userId) {
 }
 
 function setBalance(userId, amount) {
-  const balances = loadBalances();
-  const key = String(userId);
-  const existing = normalizeEntry(balances[key]);
-
-  balances[key] = { balance: Math.max(0, Math.round(amount)), lastAccrual: existing.lastAccrual };
-  saveBalances(balances);
-
-  return balances[key].balance;
+  const existing = loadEntry(userId) || newEntry();
+  const balance = Math.max(0, Math.round(amount));
+  saveEntry(userId, { ...existing, balance });
+  return balance;
 }
 
 /** delta может быть отрицательным (списание ставки) или положительным (выигрыш). */
@@ -89,7 +119,11 @@ module.exports = {
   STARTING_BALANCE,
   ACCRUAL_INTERVAL_MS,
   ACCRUAL_AMOUNT,
+  INACTIVITY_LIMIT_MS,
+  applyAccrual,
+  touchActivity,
   getBalance,
+  peekBalance,
   getAccrualStatus,
   setBalance,
   addBalance,

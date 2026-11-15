@@ -1,0 +1,327 @@
+const express = require('express');
+const multer = require('multer');
+const fs = require('fs/promises');
+const path = require('path');
+const crypto = require('crypto');
+const { getConfig } = require('../config');
+const { verifyDownload } = require('../auth');
+const { trackUser, getUserById } = require('../../utils/userStore');
+const { touchActivity, getAccrualStatus } = require('../../utils/economyStore');
+const { isAdminId } = require('../../utils/admins');
+const { getDb } = require('../../utils/db');
+const { loadCatalog, isToolEnabled, disabledToolIds, serverToolIds } = require('../catalog');
+const { sanitizeParams } = require('../params');
+const { botActionFor } = require('../toolRunners');
+const tasks = require('../tasks');
+const { writeZip } = require('../zip');
+const { COMMAND_GROUPS, TEXT_COMMAND_GROUPS } = require('../../content/commandsContent');
+const { rateLimit } = require('../rateLimit');
+
+const MB = 1024 * 1024;
+const CHAT_FILE_TTL_MS = 15 * 60 * 1000;
+
+const MIME_BY_EXT = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+  mp3: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', wav: 'audio/wav', opus: 'audio/ogg', aac: 'audio/aac',
+  mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+};
+
+function roleOf(userRow, telegramUser) {
+  if (isAdminId(telegramUser.id)) return 'admin';
+  return userRow?.roleOverride || (userRow?.isPremium || telegramUser.is_premium ? 'premium' : 'default');
+}
+
+function extOf(name) {
+  return path.extname(String(name || '')).slice(1).toLowerCase();
+}
+
+function fail(res, status, message, code = 'bad_request') {
+  return res.status(status).json({ error: code, message });
+}
+
+function buildUpload(cfg) {
+  const incoming = path.join(cfg.tasksDir, '_incoming');
+  const storage = multer.diskStorage({
+    destination: (req, file, cb) => fs.mkdir(incoming, { recursive: true }).then(() => cb(null, incoming), cb),
+    filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex')),
+  });
+  return multer({
+    storage,
+    limits: { fileSize: cfg.maxUploadMb * MB, files: cfg.maxFilesPerTask, fields: 12, fieldSize: 64 * 1024, parts: cfg.maxFilesPerTask + 14 },
+  });
+}
+
+function parseJsonField(value, fallback) {
+  try { const parsed = JSON.parse(value); return parsed ?? fallback; } catch (err) { return fallback; }
+}
+
+function createApiRouter(bot) {
+  const cfg = getConfig();
+  const router = express.Router();
+  const upload = buildUpload(cfg);
+
+  /* ------------------------------------------------------------ me / config */
+
+  router.get('/me', (req, res) => {
+    const { user } = req.auth;
+    trackUser(user); // открытие Mini App - такое же действие пользователя, как сообщение боту
+    touchActivity(user.id);
+    const row = getUserById(user.id);
+    const balance = getAccrualStatus(user.id);
+
+    res.json({
+      id: user.id,
+      name: [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Гость',
+      username: user.username ? `@${user.username}` : null,
+      lang: user.language_code || 'ru',
+      role: roleOf(row, user),
+      isAdmin: req.auth.isAdmin,
+      balance: balance.balance,
+      accrual: { amount: balance.amount, msUntilNext: balance.msUntilNext },
+      stats: { actions: row?.actionsCount || 0, operations: row?.operationsCount || 0 },
+    });
+  });
+
+  router.get('/config', (req, res) => {
+    res.json({
+      version: cfg.version,
+      bot: bot?.botInfo?.username || process.env.BOT_USERNAME || 'toolkit_tgbot',
+      maxUploadMb: cfg.maxUploadMb,
+      storageMinutes: cfg.storageMinutes,
+      maxFilesPerTask: cfg.maxFilesPerTask,
+      links: cfg.links,
+      serverTools: serverToolIds(),
+      // Администратору доступно всё, даже отключённое для остальных.
+      disabledTools: req.auth.isAdmin ? [] : disabledToolIds(),
+      commands: [...COMMAND_GROUPS, ...TEXT_COMMAND_GROUPS].flatMap((g) => g.commands.map(([cmd, desc]) => [`/${cmd}`, desc])),
+    });
+  });
+
+  /* ------------------------------------------------------------- chat files */
+
+  router.get('/chat-files', (req, res) => {
+    const rows = getDb().prepare('SELECT * FROM chat_files WHERE user_id = ? AND saved_at > ? ORDER BY saved_at DESC LIMIT 8')
+      .all(req.auth.user.id, Date.now() - CHAT_FILE_TTL_MS);
+    res.json(rows.map((r) => ({
+      id: r.id, name: String(r.file_name).replace(/^(photo|video|voice|audio|animation|video_note)-\d{10,}/, '$1'), size: r.file_size, section: r.section,
+      leftMinutes: Math.max(1, Math.ceil((r.saved_at + CHAT_FILE_TTL_MS - Date.now()) / 60000)),
+    })));
+  });
+
+  /* ------------------------------------------------------------------ tasks */
+
+  router.get('/tasks', (req, res) => {
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    res.json(tasks.listTaskRows(req.auth.user.id, limit).map(tasks.serialize));
+  });
+
+  router.get('/tasks/:id', (req, res) => {
+    const row = tasks.getTaskRow(req.params.id);
+    if (!row || row.user_id !== req.auth.user.id) return fail(res, 404, 'Задача не найдена.', 'not_found');
+    return res.json(tasks.serialize(row));
+  });
+
+  const createLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, key: (req) => `create:${req.auth.user.id}`, message: 'Слишком много запусков. Подождите минуту.' });
+
+  router.post('/tasks', createLimiter, (req, res, next) => {
+    upload.array('files', cfg.maxFilesPerTask)(req, res, (err) => {
+      if (!err) return next();
+      if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, `Файл больше ${cfg.maxUploadMb} МБ.`, 'too_large');
+      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return fail(res, 400, `Можно загрузить не больше ${cfg.maxFilesPerTask} файлов.`);
+      return fail(res, 400, 'Не удалось принять файл.');
+    });
+  }, async (req, res) => {
+    const files = req.files || [];
+    const discard = () => Promise.all(files.map((f) => fs.rm(f.path, { force: true }).catch(() => {})));
+
+    try {
+      const { user } = req.auth;
+      const catalog = loadCatalog();
+      const tool = catalog.byId.get(String(req.body.toolId || ''));
+
+      if (!tool) { await discard(); return fail(res, 404, 'Инструмент не найден.', 'not_found'); }
+      if (tool.runner !== 'server') {
+        await discard();
+        return fail(res, 409, 'Этот инструмент работает в чате с ботом.', 'bot_only');
+      }
+      if (!req.auth.isAdmin && !isToolEnabled(tool)) { await discard(); return fail(res, 403, 'Раздел временно отключён администратором.', 'disabled'); }
+      if (tasks.countActive(user.id) >= cfg.maxActivePerUser) {
+        await discard();
+        return fail(res, 429, `Одновременно можно выполнять не больше ${cfg.maxActivePerUser} задач. Дождитесь завершения.`, 'busy');
+      }
+
+      const params = sanitizeParams(tool, parseJsonField(req.body.params, {}));
+      const text = String(req.body.text || '').slice(0, 4000);
+      const url = String(req.body.url || '').trim().slice(0, 2000);
+      const names = parseJsonField(req.body.fileNames, []);
+      const chatIds = parseJsonField(req.body.chatFileIds, []).map(Number).filter(Number.isInteger).slice(0, cfg.maxFilesPerTask);
+
+      if (tool.input === 'text' && !text.trim()) { await discard(); return fail(res, 400, 'Введите текст.'); }
+      if (tool.input === 'url' && !(url || text).trim()) { await discard(); return fail(res, 400, 'Введите адрес.'); }
+
+      const uploads = [];
+      if (tool.input === 'file') {
+        const chatRows = chatIds.length
+          ? getDb().prepare(`SELECT * FROM chat_files WHERE user_id = ? AND saved_at > ? AND id IN (${chatIds.map(() => '?').join(',')})`).all(user.id, Date.now() - CHAT_FILE_TTL_MS, ...chatIds)
+          : [];
+        const chatById = new Map(chatRows.map((r) => [r.id, r]));
+        const ordered = chatIds.map((id) => chatById.get(id)).filter(Boolean);
+        const total = ordered.length + files.length;
+        const needed = tool.slots ? tool.slots.length : (tool.multi ? 1 : 1);
+
+        if (total < needed) { await discard(); return fail(res, 400, tool.slots ? `Нужно файлов: ${needed}.` : 'Выберите файл.'); }
+        if (!tool.multi && !tool.slots && total > 1) { await discard(); return fail(res, 400, 'Этот инструмент принимает один файл.'); }
+        if (tool.slots && total !== needed) { await discard(); return fail(res, 400, `Нужно файлов: ${needed}.`); }
+
+        const chatEntries = new Map(ordered.map((r) => [`c:${r.id}`, { chatFile: { fileId: r.file_id, name: r.file_name, size: r.file_size } }]));
+        const uploadEntries = new Map(files.map((f, i) => [`u:${i}`, { tmp: f, name: String(names[i] || f.originalname || 'file').slice(0, 200) }]));
+
+        // Клиент присылает порядок файлов (важен для склейки и слотов "видео + водяной знак"),
+        // в том числе когда часть файлов взята из чата, а часть загружена. Без order: сначала чат, затем загрузки.
+        const entries = [];
+        const used = new Set();
+        for (const token of parseJsonField(req.body.order, []).filter((t) => typeof t === 'string')) {
+          const entry = chatEntries.get(token) || uploadEntries.get(token);
+          if (entry && !used.has(token)) { entries.push(entry); used.add(token); }
+        }
+        [...chatEntries, ...uploadEntries].forEach(([token, entry]) => { if (!used.has(token)) entries.push(entry); });
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          const name = entry.chatFile ? entry.chatFile.name : entry.name;
+          const allowed = (tool.slots ? tool.slots[i]?.formats : tool.formats) || [];
+          if (allowed.length && !allowed.includes(extOf(name))) {
+            await discard();
+            return fail(res, 400, `Формат «${extOf(name) || 'без расширения'}» не поддерживается этим инструментом.`);
+          }
+        }
+
+        const idx = { n: 0 };
+        for (const entry of entries) {
+          if (entry.chatFile) uploads.push({ chatFile: entry.chatFile });
+          else {
+            idx.n += 1;
+            const safe = path.basename(entry.name).replace(/[^\p{L}\p{N}._ ()-]/gu, '_') || 'file';
+            uploads.push({ name: entry.name, stored: `${String(idx.n).padStart(2, '0')}-${safe}`, size: entry.tmp.size, mime: entry.tmp.mimetype, tmp: entry.tmp.path });
+          }
+        }
+      }
+
+      trackUser(user);
+      touchActivity(user.id);
+
+      const id = tasks.createTask({ user, tool, uploads: uploads.map(({ tmp, ...rest }) => rest), params, text: tool.input === 'text' ? text : '', url: tool.input === 'url' ? (url || text) : '' });
+      const row = tasks.getTaskRow(id);
+
+      if (uploads.some((u) => u.tmp)) {
+        const inDir = path.join(row.work_dir, 'in');
+        await fs.mkdir(inDir, { recursive: true });
+        for (const u of uploads.filter((x) => x.tmp)) {
+          // eslint-disable-next-line no-await-in-loop
+          await fs.rename(u.tmp, path.join(inDir, u.stored));
+        }
+      }
+
+      tasks.enqueue(id);
+      return res.status(201).json(tasks.serialize(tasks.getTaskRow(id)));
+    } catch (err) {
+      console.error('create task error:', err);
+      await discard();
+      return fail(res, 500, 'Не удалось создать задачу.', 'server_error');
+    }
+  });
+
+  router.post('/tasks/:id/cancel', (req, res) => {
+    const row = tasks.getTaskRow(req.params.id);
+    if (!row || row.user_id !== req.auth.user.id) return fail(res, 404, 'Задача не найдена.', 'not_found');
+    tasks.cancelTask(row.id);
+    return res.json(tasks.serialize(tasks.getTaskRow(row.id)));
+  });
+
+  router.post('/tasks/:id/retry', async (req, res) => {
+    const row = tasks.getTaskRow(req.params.id);
+    if (!row || row.user_id !== req.auth.user.id) return fail(res, 404, 'Задача не найдена.', 'not_found');
+    if (tasks.countActive(req.auth.user.id) >= cfg.maxActivePerUser) return fail(res, 429, 'Слишком много активных задач.', 'busy');
+    const result = await tasks.retryTask(row, req.auth.user);
+    if (result.error) return fail(res, 410, result.error, 'gone');
+    return res.status(201).json(tasks.serialize(tasks.getTaskRow(result.id)));
+  });
+
+  router.delete('/tasks/:id', async (req, res) => {
+    const row = tasks.getTaskRow(req.params.id);
+    if (!row || row.user_id !== req.auth.user.id) return fail(res, 404, 'Задача не найдена.', 'not_found');
+    if (tasks.ACTIVE.includes(row.status)) tasks.cancelTask(row.id);
+    await fs.rm(row.work_dir, { recursive: true, force: true }).catch(() => {});
+    getDb().prepare('DELETE FROM web_tasks WHERE id = ?').run(row.id);
+    return res.json({ ok: true });
+  });
+
+  const sendLimiter = rateLimit({ windowMs: 60 * 1000, max: 6, key: (req) => `send:${req.auth.user.id}`, message: 'Слишком часто. Подождите минуту.' });
+  router.post('/tasks/:id/send', sendLimiter, async (req, res) => {
+    const row = tasks.getTaskRow(req.params.id);
+    if (!row || row.user_id !== req.auth.user.id) return fail(res, 404, 'Задача не найдена.', 'not_found');
+    if (row.status !== 'completed' || row.files_deleted || row.expires_at < Date.now()) return fail(res, 410, 'Результат уже недоступен.', 'gone');
+    try {
+      await tasks.sendResultToChat(row);
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('send to chat error:', err.message);
+      return fail(res, 502, 'Не удалось отправить в чат. Откройте чат с ботом и нажмите «Старт».', 'send_failed');
+    }
+  });
+
+  /* -------------------------------------------------- tool -> bot handoff */
+
+  router.get('/handoff/:toolId', (req, res) => {
+    const tool = loadCatalog().byId.get(req.params.toolId);
+    if (!tool) return fail(res, 404, 'Инструмент не найден.', 'not_found');
+    return res.json({ toolId: tool.id, startParam: botActionFor(tool.id) ? `t_${tool.id}` : '' });
+  });
+
+  return router;
+}
+
+/* Скачивание: ссылки подписаны (HMAC), поэтому открываются без заголовка авторизации. */
+function createDownloadRouter() {
+  const router = express.Router();
+
+  router.get('/dl/:id/:part', async (req, res) => {
+    const { id, part } = req.params;
+    const { e, u, s } = req.query;
+    if (!verifyDownload(id, part, u, e, s)) return res.status(403).send('Ссылка недействительна или устарела.');
+
+    const row = tasks.getTaskRow(id);
+    if (!row || String(row.user_id) !== String(u) || row.status !== 'completed' || row.files_deleted) return res.status(404).send('Файл больше недоступен.');
+
+    let result;
+    try { result = JSON.parse(row.result); } catch (err) { return res.status(404).send('Нет результата.'); }
+    const files = result.files || [];
+
+    if (part === 'all') {
+      if (!files.length) return res.status(404).send('Нет файлов.');
+      const base = path.parse(row.file_name || 'result').name.slice(0, 60) || 'result';
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="result.zip"; filename*=UTF-8''${encodeURIComponent(`${base}-result.zip`)}`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      try { await writeZip(res, files); } catch (err) { res.destroy(); }
+      return undefined;
+    }
+
+    const file = files[Number(part)];
+    if (!file) return res.status(404).send('Файл не найден.');
+
+    const ext = extOf(file.name);
+    const inline = req.query.inline === '1' && tasks.previewKind(file.name);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; media-src 'self'; img-src 'self'");
+    res.setHeader('Content-Type', inline ? MIME_BY_EXT[ext] : 'application/octet-stream');
+    res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="download.${ext || 'bin'}"; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    return res.sendFile(file.path, { dotfiles: 'allow', headers: {} }, (err) => {
+      if (err && !res.headersSent) res.status(404).send('Файл больше недоступен.');
+    });
+  });
+
+  return router;
+}
+
+module.exports = { createApiRouter, createDownloadRouter, roleOf };

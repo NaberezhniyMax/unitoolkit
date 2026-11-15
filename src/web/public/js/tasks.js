@@ -1,0 +1,388 @@
+import { api } from './api.js';
+import { state, byId } from './state.js';
+import { esc, ic, fmtSize, fmtDate, fmtDuration, markdownLite, copyText } from './util.js';
+import { toast, pushScreen, popScreen, refreshMain, refreshTop, confirmSheet } from './ui.js';
+import { downloadFile, haptic } from './tg.js';
+
+/* Задачи: создание (загрузка с прогрессом), опрос статуса, карточки, экран деталей, скачивание. */
+
+const ACTIVE = ['uploading', 'queued', 'processing'];
+export const isActive = (t) => ACTIVE.includes(t.status);
+
+const localTasks = []; // задачи на этапе загрузки (ещё нет на сервере)
+let localSeq = 1;
+let activeDetailId = null;
+const redirects = new Map(); // local_N -> серверный id (если загрузка завершилась раньше, чем открылся экран задачи)
+let pollTimer = null;
+
+export const allTasks = () => [...localTasks, ...state.tasks].sort((a, b) => b.createdAt - a.createdAt);
+export const findTask = (id) => allTasks().find((t) => t.id === id);
+
+export function statusLabel(status) {
+  return { uploading: 'Загружается', queued: 'В очереди', processing: 'Обрабатывается', completed: 'Завершена', error: 'Ошибка', cancelled: 'Отменена' }[status] || status;
+}
+
+export function statusTag(status) {
+  const cls = status === 'completed' ? 'ok' : status === 'error' ? 'err' : status === 'cancelled' ? 'warn' : 'acc';
+  return `<span class="tag ${cls}">${statusLabel(status)}</span>`;
+}
+
+const taskIcon = (t) => (byId(t.toolId) ? byId(t.toolId).cat : 'file');
+const iconFor = (t) => ic(taskIcon(t));
+
+function signature(t) {
+  return `${t.status}|${t.error || ''}|${t.result ? 'r' : ''}|${t.filesExpired ? 'x' : ''}`;
+}
+
+/* ------------------------------------------------------------------ карточки */
+
+function progressBlock(t) {
+  if (t.status === 'uploading') {
+    const speed = t.speed ? `${(t.speed / 1048576).toFixed(1)} МБ/с` : '';
+    return `
+      <div class="progress"><div data-prog="${t.id}" style="width:${Math.round(t.progress || 0)}%"></div></div>
+      <div class="task-meta"><span data-prog-text="${t.id}">${Math.round(t.progress || 0)}%</span><span data-prog-speed="${t.id}">${speed}</span></div>`;
+  }
+  return `
+    <div class="progress indeterminate"><div></div></div>
+    <div class="task-meta"><span>${t.status === 'queued' ? 'Ждёт своей очереди…' : 'Обрабатывается на сервере…'}</span></div>`;
+}
+
+function resultSummary(t) {
+  const files = t.result?.files || [];
+  const texts = t.result?.texts || [];
+  if (files.length) {
+    const first = files[0];
+    return `
+      <div class="task-result">
+        <span class="ic">${ic('check')}</span>
+        <span class="gr"><b>${esc(files.length > 1 ? `${files.length} файла(ов)` : first.name)}</b><small>${files.length > 1 ? esc(first.name) : fmtSize(first.size)}${t.filesExpired ? ' · файлы удалены' : ''}</small></span>
+        ${t.filesExpired ? '' : `<button class="btn small" data-download="${t.id}">${ic('download')} Скачать</button>`}
+      </div>`;
+  }
+  if (texts.length) {
+    return `<div class="task-result"><span class="ic">${ic('check')}</span><span class="gr"><b>Результат готов</b><small>Откройте, чтобы посмотреть</small></span></div>`;
+  }
+  return '';
+}
+
+export function taskCard(t) {
+  const active = isActive(t);
+  return `
+    <div class="task-card" data-task-id="${t.id}" data-status="${t.status}">
+      <div class="head">
+        <span class="ic">${iconFor(t)}</span>
+        <span class="gr"><b>${esc(t.toolName)}</b><small>${esc(t.fileName)}${t.fileSize ? ` · ${fmtSize(t.fileSize)}` : ''}</small></span>
+        ${statusTag(t.status)}
+      </div>
+      ${active ? progressBlock(t) : ''}
+      ${t.status === 'completed' ? resultSummary(t) : ''}
+      ${t.status === 'error' ? `<div class="task-meta" style="color:var(--danger)">${esc(t.error || 'Ошибка')}</div>` : ''}
+      <div class="task-actions">
+        ${active ? `<button class="btn small ghost" data-cancel="${t.id}">${ic('cancel')} Отменить</button>` : ''}
+        ${t.canRetry ? `<button class="btn small ghost" data-retry="${t.id}">${ic('retry')} Повторить</button>` : ''}
+        <button class="btn small ghost" data-detail="${t.id}">${ic('info')} Подробнее</button>
+      </div>
+    </div>`;
+}
+
+export function bindTaskActions(root) {
+  root.querySelectorAll('[data-task-id]').forEach((card) => {
+    const id = card.dataset.taskId;
+    card.querySelector('[data-detail]')?.addEventListener('click', (e) => { e.stopPropagation(); openTaskDetail(id); });
+    card.querySelector('[data-cancel]')?.addEventListener('click', (e) => { e.stopPropagation(); cancelTask(id); });
+    card.querySelector('[data-retry]')?.addEventListener('click', (e) => { e.stopPropagation(); retryTask(id); });
+    card.querySelector('[data-download]')?.addEventListener('click', (e) => { e.stopPropagation(); quickDownload(id); });
+  });
+}
+
+export function renderAllTasks(content) {
+  const list = allTasks();
+  content.innerHTML = list.length ? `<div class="list">${list.map(taskCard).join('')}</div>` : '<div class="empty">Пока нет задач.</div>';
+  bindTaskActions(content);
+}
+
+export function openAllTasks() {
+  pushScreen('Все задачи', renderAllTasks, 'all-tasks');
+}
+
+/* ------------------------------------------------------------------ экран деталей */
+
+function paramsRows(t) {
+  const tool = byId(t.toolId);
+  const rows = [];
+  (tool?.params || []).forEach((def) => {
+    if (!(def.key in (t.params || {}))) return;
+    let value = t.params[def.key];
+    if (def.type === 'options') value = def.options.find((o) => o.v === String(value))?.l ?? value;
+    else if (def.type === 'toggle') value = value ? 'Да' : 'Нет';
+    if (def.secret) value = value ? '••••' : '-';
+    rows.push(`<p>${esc(def.label)}: <b>${esc(value)}</b></p>`);
+  });
+  return rows.join('');
+}
+
+function resultBlock(t) {
+  const result = t.result;
+  if (!result) return '';
+  const parts = [];
+
+  (result.files || []).forEach((file, i) => {
+    if (t.filesExpired || !file.url) return;
+    if (file.kind === 'image' && file.previewUrl) parts.push(`<img class="preview" src="${esc(file.previewUrl)}" alt="${esc(file.name)}" loading="lazy">`);
+    if (file.kind === 'audio' && file.previewUrl) parts.push(`<audio class="preview" controls preload="none" src="${esc(file.previewUrl)}"></audio>`);
+    if (file.kind === 'video' && file.previewUrl) parts.push(`<video class="preview" controls preload="metadata" playsinline src="${esc(file.previewUrl)}"></video>`);
+    parts.push(`
+      <div class="task-result">
+        <span class="ic">${ic('file')}</span>
+        <span class="gr"><b>${esc(file.name)}</b><small>${fmtSize(file.size)}</small></span>
+        <button class="btn small" data-dl-file="${i}">${ic('download')} Скачать</button>
+      </div>`);
+  });
+
+  if (!t.filesExpired && result.zipUrl) parts.push(`<button class="btn alt" data-dl-zip>${ic('zip')} Скачать всё (ZIP)</button>`);
+
+  (result.texts || []).forEach((item, i) => {
+    if (item.plain) parts.push(`<p class="note" style="white-space:pre-wrap">${esc(item.text)}</p>`);
+    else {
+      parts.push(`<div class="result-text">${item.markdown ? markdownLite(item.text) : esc(item.text)}</div>
+        <button class="btn small alt" data-copy-text="${i}">${ic('copy')} Скопировать текст</button>`);
+    }
+  });
+
+  if (t.filesExpired) parts.push('<div class="banner">Файлы уже удалены с сервера. Запустите инструмент заново.</div>');
+  return parts.join('');
+}
+
+export function renderTaskDetail(content, t) {
+  const active = isActive(t);
+  const hasFiles = Boolean(t.result?.files?.length) && !t.filesExpired;
+  const expiryLeft = t.expiresAt ? t.expiresAt - Date.now() : 0;
+
+  content.innerHTML = `
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="ic" style="width:44px;height:44px;border-radius:12px;background:var(--surface2);display:grid;place-items:center;color:var(--accent);flex:none">${iconFor(t)}</span>
+        <div style="flex:1;min-width:0">
+          <h3 style="margin:0">${esc(t.toolName)}</h3>
+          <small style="color:var(--hint);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.fileName)}</small>
+        </div>
+        ${statusTag(t.status)}
+      </div>
+      ${active ? progressBlock(t) : ''}
+      ${t.status === 'error' ? `<div class="banner err">${ic('error')}<span>${esc(t.error || 'Ошибка')}</span></div>` : ''}
+      ${t.status === 'completed' ? resultBlock(t) : ''}
+      ${hasFiles && expiryLeft > 0 ? `<p class="note">Файлы хранятся ещё ~${fmtDuration(expiryLeft)}.</p>` : ''}
+    </div>
+
+    ${hasFiles ? `<button class="btn alt" id="detail-send">${ic('send')} Отправить в чат с ботом</button>` : ''}
+
+    <div class="card">
+      <h3>Параметры</h3>
+      <p>Вход: <b>${esc(t.fileName)}</b>${t.fileSize ? ` · ${fmtSize(t.fileSize)}` : ''}</p>
+      ${paramsRows(t)}
+      ${t.url ? `<p>Адрес: <b>${esc(t.url)}</b></p>` : ''}
+      <p>Создана: ${fmtDate(t.createdAt)}</p>
+    </div>
+
+    <div class="row">
+      ${active ? `<button class="btn danger" id="detail-cancel">${ic('cancel')} Отменить</button>` : ''}
+      ${t.canRetry ? `<button class="btn" id="detail-retry">${ic('retry')} Повторить</button>` : ''}
+      ${!active && !String(t.id).startsWith('local_') ? `<button class="btn ghost" id="detail-delete">${ic('trash')} Удалить</button>` : ''}
+    </div>`;
+
+  content.querySelector('#detail-cancel')?.addEventListener('click', () => cancelTask(t.id));
+  content.querySelector('#detail-retry')?.addEventListener('click', () => { popScreen(); retryTask(t.id); });
+  content.querySelector('#detail-delete')?.addEventListener('click', () => removeTask(t.id));
+  content.querySelector('#detail-send')?.addEventListener('click', async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    try { await api.sendTask(t.id); toast('Отправлено в чат с ботом'); haptic('success'); } catch (err) { toast(err.message); haptic('error'); }
+    button.disabled = false;
+  });
+  content.querySelectorAll('[data-dl-file]').forEach((b) => {
+    b.onclick = () => { const f = t.result.files[Number(b.dataset.dlFile)]; downloadFile(f.url, f.name); };
+  });
+  content.querySelector('[data-dl-zip]')?.addEventListener('click', () => downloadFile(t.result.zipUrl, 'result.zip'));
+  content.querySelectorAll('[data-copy-text]').forEach((b) => {
+    b.onclick = async () => {
+      const item = t.result.texts.filter((x) => !x.plain)[Number(b.dataset.copyText)] || t.result.texts[Number(b.dataset.copyText)];
+      toast((await copyText(item.text.replace(/[*_`]/g, ''))) ? 'Скопировано' : 'Не удалось скопировать');
+    };
+  });
+}
+
+export function openTaskDetail(requestedId) {
+  const id = redirects.get(requestedId) || requestedId;
+  const t = findTask(id);
+  if (!t) return;
+  activeDetailId = id;
+  pushScreen('Задача', (content) => {
+    const current = findTask(activeDetailId);
+    if (current) renderTaskDetail(content, current);
+    else content.innerHTML = '<div class="empty">Задача удалена.</div>';
+  }, 'task-detail');
+}
+
+/* ------------------------------------------------------------------ действия */
+
+function quickDownload(id) {
+  const t = findTask(id);
+  const files = t?.result?.files || [];
+  if (!files.length || t.filesExpired) return toast('Файл недоступен');
+  if (files.length > 1 && t.result.zipUrl) downloadFile(t.result.zipUrl, 'result.zip');
+  else downloadFile(files[0].url, files[0].name);
+}
+
+export async function cancelTask(id) {
+  const t = findTask(id);
+  if (!t) return;
+  if (String(id).startsWith('local_')) {
+    t._abort?.abort();
+    t.status = 'cancelled';
+    t.canRetry = true;
+    changed();
+    return;
+  }
+  try {
+    const updated = await api.cancelTask(id);
+    replaceTask(updated);
+    toast('Задача отменена');
+  } catch (err) { toast(err.message); }
+}
+
+export async function retryTask(id) {
+  const t = findTask(id);
+  if (!t) return;
+  if (String(id).startsWith('local_')) {
+    const form = t._form;
+    removeLocal(id);
+    if (form) submitTask(byId(t.toolId), form, { silent: true });
+    return;
+  }
+  try {
+    const task = await api.retryTask(id);
+    state.tasks.unshift(task);
+    startPolling();
+    changed();
+    toast('Запущено повторно');
+  } catch (err) { toast(err.message); }
+}
+
+async function removeTask(id) {
+  if (!(await confirmSheet({ title: 'Удалить задачу?', text: 'Файлы результата тоже будут удалены.', confirmLabel: 'Удалить', danger: true }))) return;
+  try {
+    await api.deleteTask(id);
+    state.tasks = state.tasks.filter((t) => t.id !== id);
+    popScreen();
+    changed();
+  } catch (err) { toast(err.message); }
+}
+
+/* ------------------------------------------------------------------ обновление интерфейса */
+
+function removeLocal(id) {
+  const i = localTasks.findIndex((t) => t.id === id);
+  if (i >= 0) localTasks.splice(i, 1);
+}
+
+function replaceTask(task) {
+  const i = state.tasks.findIndex((t) => t.id === task.id);
+  if (i >= 0) state.tasks[i] = task;
+  else state.tasks.unshift(task);
+  changed();
+}
+
+/** Перерисовывает то, что сейчас на экране и зависит от задач. */
+function changed() {
+  const top = state.stack[state.stack.length - 1];
+  if (top && (top.kind === 'task-detail' || top.kind === 'all-tasks')) refreshTop();
+  else if (!top && state.tab === 'home') refreshMain();
+}
+
+function updateProgressDom(t) {
+  const pct = Math.round(t.progress || 0);
+  document.querySelectorAll(`[data-prog="${t.id}"]`).forEach((el) => { el.style.width = `${pct}%`; });
+  document.querySelectorAll(`[data-prog-text="${t.id}"]`).forEach((el) => { el.textContent = `${pct}%`; });
+  document.querySelectorAll(`[data-prog-speed="${t.id}"]`).forEach((el) => { el.textContent = t.speed ? `${(t.speed / 1048576).toFixed(1)} МБ/с` : ''; });
+}
+
+/* ------------------------------------------------------------------ опрос сервера */
+
+export async function loadTasks() {
+  try {
+    state.tasks = await api.tasks();
+    if (state.tasks.some(isActive)) startPolling();
+  } catch (err) { /* список подтянется при следующем открытии */ }
+}
+
+export function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    const active = state.tasks.filter(isActive);
+    if (!active.length) { clearInterval(pollTimer); pollTimer = null; return; }
+
+    let dirty = false;
+    await Promise.all(active.map(async (t) => {
+      try {
+        const fresh = await api.task(t.id);
+        if (signature(fresh) !== signature(t)) {
+          const i = state.tasks.findIndex((x) => x.id === t.id);
+          if (i >= 0) state.tasks[i] = fresh;
+          dirty = true;
+          if (fresh.status === 'completed') { toast(`Готово: ${fresh.toolName}`); haptic('success'); }
+          if (fresh.status === 'error') haptic('error');
+        }
+      } catch (err) {
+        if (err.status === 404) { state.tasks = state.tasks.filter((x) => x.id !== t.id); dirty = true; }
+      }
+    }));
+    if (dirty) changed();
+  }, 1500);
+}
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadTasks().then(changed); });
+
+/* ------------------------------------------------------------------ создание */
+
+/**
+ * @param {object} tool - инструмент каталога
+ * @param {{ files: File[], chatFileIds: number[], order: string[], params: object, text: string, url: string }} form
+ */
+export function submitTask(tool, form, { silent = false } = {}) {
+  const abort = new AbortController();
+  const names = form.files.map((f) => f.name);
+  const local = {
+    id: `local_${localSeq++}`, toolId: tool.id, toolName: tool.name, status: 'uploading', progress: 0, speed: 0,
+    fileName: names[0] || form.chatNames?.[0] || (form.text || form.url || 'Запрос').slice(0, 80),
+    fileSize: form.files.reduce((s, f) => s + f.size, 0), params: form.params, text: form.text, url: form.url,
+    error: null, createdAt: Date.now(), result: null, canRetry: false, _abort: abort, _form: form,
+  };
+  localTasks.unshift(local);
+
+  if (!silent) {
+    popScreen();
+    setTimeout(() => openTaskDetail(local.id), 280);
+  } else changed();
+
+  api.createTask({
+    toolId: tool.id, params: form.params, text: form.text, url: form.url, files: form.files,
+    chatFileIds: form.chatFileIds, order: form.order, signal: abort.signal,
+    onProgress: ({ percent, speed }) => { local.progress = percent; local.speed = speed; updateProgressDom(local); },
+  }).then((task) => {
+    removeLocal(local.id);
+    redirects.set(local.id, task.id);
+    state.tasks.unshift(task);
+    if (activeDetailId === local.id) activeDetailId = task.id;
+    startPolling();
+    changed();
+  }).catch((err) => {
+    if (err.code === 'aborted') return;
+    local.status = 'error';
+    local.error = err.message || 'Не удалось запустить задачу';
+    local.canRetry = true;
+    haptic('error');
+    changed();
+  });
+}
+

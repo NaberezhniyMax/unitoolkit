@@ -4,6 +4,7 @@ const {
   getAutoDeleteKeyboard,
   getDisplaySettingsKeyboard,
 } = require('../keyboards/settingsKeyboard');
+const { isAdminCtx } = require('../../utils/admins');
 const { SETTINGS_MENU_MESSAGE, IN_DEVELOPMENT_MESSAGE } = require('../../utils/messages');
 const { clearAwaitingInput, ensureToolkitSession, getUserSettings } = require('../../utils/session');
 const { renderMenu } = require('../../utils/navigation');
@@ -11,10 +12,11 @@ const { SETTINGS_CONTENT } = require('../../content/settingsContent');
 const settingsTools = require('../tools/settings');
 const { showAdminMenu } = require('./adminHandler');
 const { getHelpKeyboard } = require('../commands/help');
+const { getBalance } = require('../../utils/economyStore');
+const { formatNumber } = require('../../utils/textFormat');
 
 function isAdmin(ctx) {
-  const adminId = process.env.ADMIN_ID;
-  return Boolean(adminId && ctx.from?.id && String(ctx.from.id) === String(adminId));
+  return isAdminCtx(ctx);
 }
 
 function escapeMarkdown(value) {
@@ -37,6 +39,7 @@ function getProfileText(ctx) {
     `Username: ${username}`,
     `ID: \`${user.id || 'неизвестно'}\``,
     `Язык Telegram: *${language}*`,
+    `💰 Баланс: *${formatNumber(user.id ? getBalance(user.id) : 0)}*`,
     '',
   ].join('\n');
 }

@@ -6,8 +6,6 @@ const IN_DEVELOPMENT_MESSAGE = '🚧 Раздел находится в разр
 const DOCUMENTS_MENU_MESSAGE = '📄 *Documents*\n\nВыберите категорию инструментов:';
 const DOCUMENTS_PDF_MENU_MESSAGE = '📕 *PDF*\n\nВыберите операцию:';
 const DOCUMENTS_CONVERT_MENU_MESSAGE = '🔄 *Convert*\n\nВыберите направление конвертации:';
-const DOCUMENTS_EXCEL_MENU_MESSAGE = '📊 *Excel*\n\nВыберите операцию:';
-const DOCUMENTS_SECURITY_MENU_MESSAGE = '🔒 *Security*\n\nВыберите операцию:';
 const NETWORK_MENU_MESSAGE = '🌐 *Network*\n\nВыберите инструмент:';
 const MEDIA_VIDEO_MENU_MESSAGE = '🎥 *Video*\n\nВыберите операцию:';
 const MEDIA_AUDIO_MENU_MESSAGE = '🎵 *Audio*\n\nВыберите операцию:';
@@ -26,8 +24,6 @@ module.exports = {
   DOCUMENTS_MENU_MESSAGE,
   DOCUMENTS_PDF_MENU_MESSAGE,
   DOCUMENTS_CONVERT_MENU_MESSAGE,
-  DOCUMENTS_EXCEL_MENU_MESSAGE,
-  DOCUMENTS_SECURITY_MENU_MESSAGE,
   NETWORK_MENU_MESSAGE,
   MEDIA_VIDEO_MENU_MESSAGE,
   MEDIA_AUDIO_MENU_MESSAGE,

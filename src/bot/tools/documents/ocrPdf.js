@@ -7,7 +7,7 @@ const { sendProcessingMessage, deleteProcessingMessage } = require('../../../uti
 const { createWorker } = require('tesseract.js');
 
 const TOOL_NAME = 'ocrPdf';
-const TITLE = '📄 *PDF → Text*';
+const TITLE = '📄 *Содержимое PDF*';
 const OCR_LANGUAGE = 'rus+eng'; // язык распознавания фиксирован — выбор языка убран
 const MAX_PAGES_FOR_OCR = 15; // OCR постранично — операция тяжёлая, ограничиваем нагрузку
 const MAX_TEXT_LENGTH = 3500;
@@ -20,7 +20,7 @@ async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitFile', {});
   await ctx.editMessageText(
     `${TITLE}\n\nОтправьте PDF (в том числе скан).\n\nМаксимум ${MAX_PAGES_FOR_OCR} страниц. Ограничение размера: 20 МБ.`,
-    { parse_mode: 'Markdown', ...backOnly('documents:pdf') },
+    { parse_mode: 'Markdown', ...backOnly('documents:home') },
   );
 }
 
@@ -48,7 +48,7 @@ async function handleFileInput(ctx, file) {
       await deleteProcessingMessage(ctx, processingMessage);
       await ctx.reply(
         `⚠️ В документе ${pagePaths.length} страниц, это больше лимита в ${MAX_PAGES_FOR_OCR}. Используйте Extract Pages, чтобы уменьшить документ.`,
-        backOnly('documents:pdf'),
+        backOnly('documents:home'),
       );
       return;
     }
@@ -61,22 +61,22 @@ async function handleFileInput(ctx, file) {
     await deleteProcessingMessage(ctx, processingMessage);
 
     if (!fullText.trim()) {
-      await ctx.reply('⚠️ Текст в документе не найден.', backOnly('documents:pdf'));
+      await ctx.reply('⚠️ Текст в документе не найден.', backOnly('documents:home'));
       return;
     }
 
     const trimmed = fullText.length > MAX_TEXT_LENGTH ? `${fullText.slice(0, MAX_TEXT_LENGTH)}\n...(обрезано)` : fullText;
     await ctx.reply(`${TITLE}\n\n✅ Распознанный текст:\n\n${escapeMarkdown(trimmed)}`, {
       parse_mode: 'Markdown',
-      ...backOnly('documents:pdf'),
+      ...backOnly('documents:home'),
     });
   } catch (err) {
     await deleteProcessingMessage(ctx, processingMessage);
     console.error('ocrPdf error:', err);
     if (err instanceof ToolUnavailableError) {
-      await ctx.reply('⚠️ Распознавание PDF временно недоступно: на сервере не установлен Ghostscript.', backOnly('documents:pdf'));
+      await ctx.reply('⚠️ Распознавание PDF временно недоступно: на сервере не установлен Ghostscript.', backOnly('documents:home'));
     } else {
-      await ctx.reply('⚠️ Не удалось распознать текст в документе.', backOnly('documents:pdf'));
+      await ctx.reply('⚠️ Не удалось распознать текст в документе.', backOnly('documents:home'));
     }
   } finally {
     clearAwaitingInput(ctx);

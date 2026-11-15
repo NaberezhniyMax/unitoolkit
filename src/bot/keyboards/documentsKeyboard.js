@@ -1,14 +1,14 @@
 const { Markup } = require('telegraf');
 
+// Верхний уровень раздела: «Содержимое PDF», «Защита PDF» и «Работа с текстом» - сразу
+// инструменты, «PDF» и «Конвертация» - подменю с несколькими операциями.
 function getDocumentsMenuKeyboard() {
   return Markup.inlineKeyboard([
     [Markup.button.callback('📕 PDF', 'documents:pdf')],
+    [Markup.button.callback('📄 Содержимое PDF', 'doc:tool:ocrPdf')],
     [Markup.button.callback('🔄 Конвертация', 'documents:convert')],
-    [Markup.button.callback('📊 Excel', 'documents:excel')],
-    [Markup.button.callback('🔒 Защита PDF', 'documents:security')],
+    [Markup.button.callback('🔒 Защита PDF', 'doc:tool:pdfSecurity')],
     [Markup.button.callback('📝 Работа с текстом', 'doc:tool:text')],
-    [Markup.button.callback('🔀 Сортировка строк', 'doc:tool:sortTools')],
-    [Markup.button.callback('ℹ️ Информация о файле', 'doc:tool:documentInfo')],
     [Markup.button.callback('⬅ Назад', 'main:home')],
   ]);
 }

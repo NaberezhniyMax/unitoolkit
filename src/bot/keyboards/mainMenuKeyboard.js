@@ -1,4 +1,5 @@
 const { Markup } = require('telegraf');
+const { webAppButtonRow } = require('../../web/botIntegration');
 
 const MAIN_MENU_ITEMS = [
   { id: 'developer', label: '💻 Разработчикам', callback: 'main:developer', configurable: true },
@@ -17,6 +18,10 @@ function getMainMenuKeyboard(hiddenItemIds = []) {
   const rows = MAIN_MENU_ITEMS
     .filter((item) => !item.configurable || !hidden.has(item.id))
     .map((item) => [Markup.button.callback(item.label, item.callback)]);
+
+  // Кнопка Mini App - первой строкой (появляется, только если задан WEBAPP_URL с HTTPS).
+  const appRow = webAppButtonRow();
+  if (appRow) rows.unshift(appRow);
 
   return Markup.inlineKeyboard(rows);
 }

@@ -7,23 +7,47 @@ const TOOL_NAME = 'textTools';
 const TITLE = '📝 *Text Tools*';
 const MAX_ASCII_ART_LENGTH = 15; // длинный текст даёт нечитаемо широкий ASCII-арт
 
+function countWordsAndChars(t) {
+  const words = t.trim().split(/\s+/).filter(Boolean).length;
+  const chars = [...t].length;
+  const charsNoSpaces = [...t.replace(/\s+/g, '')].length;
+  return { words, chars, charsNoSpaces };
+}
+
+// plain: true - результат показывается обычным текстом (несколько строк), без code-блока.
 const OPERATIONS = {
   upper: { label: 'ВЕРХНИЙ регистр', fn: (t) => t.toUpperCase() },
   lower: { label: 'нижний регистр', fn: (t) => t.toLowerCase() },
-  capitalize: { label: 'Капитализация', fn: (t) => t.replace(/\b\w/g, (c) => c.toUpperCase()) },
-  reverse: { label: 'Реверс', fn: (t) => t.split('').reverse().join('') },
-  wordCount: { label: 'Кол-во слов', fn: (t) => String(t.trim().split(/\s+/).filter(Boolean).length) },
-  charCount: { label: 'Кол-во символов', fn: (t) => String(t.length) },
-  removeSpaces: { label: 'Удалить пробелы', fn: (t) => t.replace(/\s+/g, '') },
+  wordsAndChars: {
+    label: 'Кол-во слов и символов',
+    plain: true,
+    fn: (t) => {
+      const { words, chars, charsNoSpaces } = countWordsAndChars(t);
+      return `📖 Слов: *${words}*\n🔤 Символов: *${chars}*\n🔡 Без пробелов: *${charsNoSpaces}*`;
+    },
+  },
   asciiArt: {
     label: 'ASCII Art',
     fn: (t) => figlet.textSync(t.trim().slice(0, MAX_ASCII_ART_LENGTH) || ' ', { font: 'Standard' }),
   },
 };
 
+/**
+ * Готовый текст ответа для операции. Общий для кнопок меню и слэш-команд
+ * (/toupper, /tolower, /howmanywords), чтобы результат выглядел одинаково.
+ */
+function formatResult(opKey, text) {
+  const op = OPERATIONS[opKey];
+  const result = op.fn(text);
+  const formatted = op.plain
+    ? result
+    : (result.includes('\n') ? `\`\`\`\n${result.replace(/`/g, '´')}\n\`\`\`` : `\`${result.replace(/`/g, '´')}\``);
+  return `${TITLE}\n\n✅ Результат (${op.label}):\n${formatted}`;
+}
+
 function operationMenuKeyboard() {
   const rows = Object.entries(OPERATIONS).map(([key, op]) => [Markup.button.callback(op.label, `text:op:${key}`)]);
-  rows.push([Markup.button.callback('⬅ Назад', 'main:documents')]);
+  rows.push([Markup.button.callback('⬅ Назад', 'documents:home')]);
   return Markup.inlineKeyboard(rows);
 }
 
@@ -47,21 +71,16 @@ async function askForText(ctx, opKey) {
 }
 
 async function showResult(ctx, opKey, text) {
-  const op = OPERATIONS[opKey];
-  let result;
+  let reply;
   try {
-    result = op.fn(text);
+    reply = formatResult(opKey, text);
   } catch (err) {
     clearAwaitingInput(ctx);
     await ctx.reply('⚠️ Не удалось обработать текст.', backOnly('documents:home'));
     return;
   }
   clearAwaitingInput(ctx);
-  const formattedResult = result.includes('\n') ? `\`\`\`\n${result}\n\`\`\`` : `\`${result}\``;
-  await ctx.reply(`${TITLE}\n\n✅ Результат (${op.label}):\n${formattedResult}`, {
-    parse_mode: 'Markdown',
-    ...backOnly('documents:home'),
-  });
+  await ctx.reply(reply, { parse_mode: 'Markdown', ...backOnly('documents:home') });
 }
 
 function registerActions(bot) {
@@ -83,4 +102,4 @@ async function handleTextInput(ctx, text) {
   await showResult(ctx, params.opKey, text);
 }
 
-module.exports = { TOOL_NAME, registerActions, handleTextInput };
+module.exports = { TOOL_NAME, OPERATIONS, registerActions, handleTextInput, formatResult };

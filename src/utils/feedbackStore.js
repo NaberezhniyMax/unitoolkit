@@ -1,40 +1,36 @@
-const { readJson, writeJson } = require('./dataStore');
+const { getDb } = require('./db');
 
-const FILE_NAME = 'feedback.json';
 const MAX_ENTRIES = 500;
 const MAX_MESSAGES_PER_THREAD = 50;
 
 const STATUS_NEW = 'new'; // последнее слово за пользователем - админ ещё не ответил
 const STATUS_ANSWERED = 'answered'; // последнее слово за админом
 
-/**
- * Файл хранится как { nextId, entries }. Старый формат (массив отзывов без id) мигрируется
- * при чтении: отзыву присваивается номер и одно сообщение в переписке; такие отзывы считаются
- * ещё не отвеченными.
- */
-function loadDb() {
-  const raw = readJson(FILE_NAME, { nextId: 1, entries: [] });
+/** Собирает отзыв в прежний формат { id, userId, ..., messages: [{ from, text, at }] }. */
+function hydrate(row) {
+  if (!row) return null;
+  const messages = getDb()
+    .prepare('SELECT author, text, at FROM feedback_messages WHERE feedback_id = ? ORDER BY id')
+    .all(row.id)
+    .map((m) => ({ from: m.author, text: m.text, at: m.at }));
 
-  if (Array.isArray(raw)) {
-    let nextId = 1;
-    const entries = raw.map((old) => ({
-      id: nextId++,
-      userId: old.userId,
-      username: old.username || null,
-      firstName: old.firstName || null,
-      status: STATUS_NEW,
-      createdAt: old.createdAt,
-      updatedAt: old.createdAt,
-      messages: [{ from: 'user', text: old.text, at: old.createdAt }],
-    }));
-    return { nextId, entries };
-  }
-
-  return { nextId: raw.nextId || 1, entries: Array.isArray(raw.entries) ? raw.entries : [] };
+  return {
+    id: row.id,
+    userId: row.user_id,
+    username: row.username,
+    firstName: row.first_name,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    messages,
+  };
 }
 
-function saveDb(db) {
-  writeJson(FILE_NAME, { nextId: db.nextId, entries: db.entries.slice(-MAX_ENTRIES) });
+function trimThread(feedbackId) {
+  getDb().prepare(`
+    DELETE FROM feedback_messages WHERE feedback_id = ? AND id NOT IN
+      (SELECT id FROM feedback_messages WHERE feedback_id = ? ORDER BY id DESC LIMIT ?)
+  `).run(feedbackId, feedbackId, MAX_MESSAGES_PER_THREAD);
 }
 
 /**
@@ -44,64 +40,66 @@ function saveDb(db) {
  * @returns {object} отзыв (новый или дополненный)
  */
 function addFeedback({ userId, username, firstName, text, parentId }) {
-  const db = loadDb();
+  const db = getDb();
   const now = new Date().toISOString();
-  const parent = parentId ? db.entries.find((e) => e.id === Number(parentId) && String(e.userId) === String(userId)) : null;
 
-  if (parent) {
-    parent.messages.push({ from: 'user', text, at: now });
-    parent.messages = parent.messages.slice(-MAX_MESSAGES_PER_THREAD);
-    parent.status = STATUS_NEW;
-    parent.updatedAt = now;
-    parent.username = username || parent.username;
-    saveDb(db);
-    return parent;
-  }
+  return db.transaction(() => {
+    const parent = parentId
+      ? db.prepare('SELECT * FROM feedback WHERE id = ? AND user_id = ?').get(Number(parentId), String(userId))
+      : null;
 
-  const entry = {
-    id: db.nextId,
-    userId,
-    username: username || null,
-    firstName: firstName || null,
-    status: STATUS_NEW,
-    createdAt: now,
-    updatedAt: now,
-    messages: [{ from: 'user', text, at: now }],
-  };
-  db.entries.push(entry);
-  db.nextId += 1;
-  saveDb(db);
-  return entry;
+    if (parent) {
+      db.prepare('INSERT INTO feedback_messages (feedback_id, author, text, at) VALUES (?, ?, ?, ?)').run(parent.id, 'user', text, now);
+      trimThread(parent.id);
+      db.prepare('UPDATE feedback SET status = ?, updated_at = ?, username = COALESCE(?, username) WHERE id = ?')
+        .run(STATUS_NEW, now, username || null, parent.id);
+      return hydrate(db.prepare('SELECT * FROM feedback WHERE id = ?').get(parent.id));
+    }
+
+    const info = db.prepare('INSERT INTO feedback (user_id, username, first_name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(String(userId), username || null, firstName || null, STATUS_NEW, now, now);
+    db.prepare('INSERT INTO feedback_messages (feedback_id, author, text, at) VALUES (?, ?, ?, ?)').run(info.lastInsertRowid, 'user', text, now);
+
+    // Страховка от разрастания таблицы: храним последние MAX_ENTRIES отзывов.
+    db.prepare('DELETE FROM feedback WHERE id <= ?').run(Number(info.lastInsertRowid) - MAX_ENTRIES);
+
+    return hydrate(db.prepare('SELECT * FROM feedback WHERE id = ?').get(info.lastInsertRowid));
+  })();
 }
 
 /** Добавляет ответ админа в переписку и помечает отзыв как отвеченный. Возвращает отзыв или null. */
 function addAdminReply(id, text) {
-  const db = loadDb();
-  const entry = db.entries.find((e) => e.id === Number(id));
+  const db = getDb();
+  const entry = db.prepare('SELECT * FROM feedback WHERE id = ?').get(Number(id));
   if (!entry) return null;
 
   const now = new Date().toISOString();
-  entry.messages.push({ from: 'admin', text, at: now });
-  entry.messages = entry.messages.slice(-MAX_MESSAGES_PER_THREAD);
-  entry.status = STATUS_ANSWERED;
-  entry.updatedAt = now;
-  saveDb(db);
-  return entry;
+  db.transaction(() => {
+    db.prepare('INSERT INTO feedback_messages (feedback_id, author, text, at) VALUES (?, ?, ?, ?)').run(entry.id, 'admin', text, now);
+    trimThread(entry.id);
+    db.prepare('UPDATE feedback SET status = ?, updated_at = ? WHERE id = ?').run(STATUS_ANSWERED, now, entry.id);
+  })();
+
+  return hydrate(db.prepare('SELECT * FROM feedback WHERE id = ?').get(entry.id));
 }
 
 function getFeedbackById(id) {
-  return loadDb().entries.find((e) => e.id === Number(id)) || null;
+  return hydrate(getDb().prepare('SELECT * FROM feedback WHERE id = ?').get(Number(id)));
 }
 
 /** Отзывы (новые по активности сверху). status: 'new' | 'answered' | null (все). */
 function listFeedback(status = null) {
-  return loadDb().entries
-    .filter((e) => !status || e.status === status)
-    .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
+  const rows = status
+    ? getDb().prepare('SELECT * FROM feedback WHERE status = ? ORDER BY updated_at DESC, id DESC').all(status)
+    : getDb().prepare('SELECT * FROM feedback ORDER BY updated_at DESC, id DESC').all();
+  return rows.map(hydrate);
 }
 
 function getFeedbackCount(status = null) {
-  return listFeedback(status).length;
+  const row = status
+    ? getDb().prepare('SELECT COUNT(*) AS n FROM feedback WHERE status = ?').get(status)
+    : getDb().prepare('SELECT COUNT(*) AS n FROM feedback').get();
+  return row.n;
 }
 
 module.exports = {

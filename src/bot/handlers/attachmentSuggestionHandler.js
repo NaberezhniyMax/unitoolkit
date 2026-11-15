@@ -3,8 +3,19 @@ const { getAudioMenuKeyboard } = require('../keyboards/audioKeyboard');
 const { getImagesMenuKeyboard } = require('../keyboards/imagesKeyboard');
 const { getPdfMenuKeyboard } = require('../keyboards/pdfKeyboard');
 const { getConvertMenuKeyboard } = require('../keyboards/convertKeyboard');
-const { getExcelMenuKeyboard } = require('../keyboards/excelKeyboard');
+const { Markup } = require('telegraf');
 const { getDocumentsMenuKeyboard } = require('../keyboards/documentsKeyboard');
+
+/** Для присланного PDF показываем и операции из подменю PDF, и «Содержимое PDF» / «Защита PDF». */
+function getPdfSuggestionKeyboard() {
+  const pdfRows = getPdfMenuKeyboard().reply_markup.inline_keyboard.slice(0, -1); // без кнопки «Назад»
+  return Markup.inlineKeyboard([
+    ...pdfRows,
+    [Markup.button.callback('📄 Содержимое PDF', 'doc:tool:ocrPdf')],
+    [Markup.button.callback('🔒 Защита PDF', 'doc:tool:pdfSecurity')],
+    [Markup.button.callback('⬅ Назад', 'documents:home')],
+  ]);
+}
 
 const SECTION_SUGGESTIONS = {
   video: {
@@ -21,15 +32,11 @@ const SECTION_SUGGESTIONS = {
   },
   documentsPdf: {
     intro: '📕 Похоже, это PDF! Вот что с ним можно сделать - выберите инструмент:',
-    keyboard: getPdfMenuKeyboard,
+    keyboard: getPdfSuggestionKeyboard,
   },
   documentsConvert: {
     intro: '📝 Похоже, это документ Word! Вот что с ним можно сделать - выберите инструмент:',
     keyboard: getConvertMenuKeyboard,
-  },
-  documentsExcel: {
-    intro: '📊 Похоже, это таблица! Вот что с ней можно сделать - выберите инструмент:',
-    keyboard: getExcelMenuKeyboard,
   },
   documents: {
     intro: '📄 Не уверен, что это за файл - вот раздел Documents, там может найтись подходящий инструмент:',

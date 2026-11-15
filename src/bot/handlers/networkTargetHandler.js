@@ -1,4 +1,5 @@
 const { Markup } = require('telegraf');
+const { isAdminCtx } = require('../../utils/admins');
 const networkTools = require('../tools/network');
 const { NETWORK_ITEMS } = require('../keyboards/networkKeyboard');
 const { sanitizeForCodeSpan } = require('../tools/network/common/textSafety');
@@ -30,8 +31,7 @@ function shortValue(value) {
 }
 
 function isAdmin(ctx) {
-  const adminId = process.env.ADMIN_ID;
-  return Boolean(adminId && ctx.from?.id && String(ctx.from.id) === String(adminId));
+  return isAdminCtx(ctx);
 }
 
 /** Админ мог отключить раздел Network - тогда подсказки с его инструментами не показываем. */

@@ -1,6 +1,8 @@
 const { Markup } = require('telegraf');
+const { isAdminId } = require('../../utils/admins');
 const { getAllUsers } = require('../../utils/userStore');
-const { escapeHtml, formatDateTime, truncate } = require('../../utils/textFormat');
+const { peekBalance } = require('../../utils/economyStore');
+const { escapeHtml, formatDateTime, formatNumber, truncate } = require('../../utils/textFormat');
 const { getViewState, render, pageCount, clampPage, pagerRow } = require('./adminUi');
 
 const USERS_PER_PAGE = 8;
@@ -22,8 +24,7 @@ const ROLES = {
 };
 
 function roleOf(user) {
-  const adminId = process.env.ADMIN_ID;
-  if (adminId && String(user.id) === String(adminId)) return ROLES.admin;
+  if (isAdminId(user.id)) return ROLES.admin;
   if (user.isPremium) return ROLES.premium;
   return ROLES.default;
 }
@@ -39,6 +40,8 @@ function formatUser(user, index) {
     `📅 Регистрация: ${formatDateTime(user.firstSeenAt)}`,
     `🕒 Активность: ${formatDateTime(user.lastSeenAt)}`,
     `⚡ Действий: <b>${user.actionsCount || 0}</b> · 🛠 Операций: <b>${user.operationsCount || 0}</b>`,
+    `💰 Баланс: <b>${formatNumber(peekBalance(user.id))}</b>`,
+    ...(user.blockedBot ? [`🚫 <b>Заблокировал бота</b> (с ${formatDateTime(user.blockedAt)})`] : []),
   ].join('\n');
 }
 
@@ -55,6 +58,7 @@ async function showUsers(ctx, requestedPage) {
   }, { admin: 0, premium: 0, default: 0 });
   const totalActions = users.reduce((sum, u) => sum + (u.actionsCount || 0), 0);
   const totalOperations = users.reduce((sum, u) => sum + (u.operationsCount || 0), 0);
+  const blockedCount = users.filter((u) => u.blockedBot).length;
 
   const start = state.page * USERS_PER_PAGE;
   const pageUsers = users.slice(start, start + USERS_PER_PAGE);
@@ -64,13 +68,14 @@ async function showUsers(ctx, requestedPage) {
     '',
     `Всего: <b>${users.length}</b> · ${ROLES.admin.marker} ${counts.admin} · ${ROLES.premium.marker} ${counts.premium} · ${ROLES.default.marker} ${counts.default}`,
     `⚡ Действий: ${totalActions} · 🛠 Операций: ${totalOperations}`,
+    ...(blockedCount ? [`🚫 Заблокировали бота: ${blockedCount}`] : []),
     `Сортировка: ${sort.label} · стр. ${state.page + 1}/${pageCount(users.length, USERS_PER_PAGE)}`,
     '',
     pageUsers.length
       ? pageUsers.map((u, i) => formatUser(u, start + i + 1)).join('\n\n')
       : '<i>Пока нет данных - статистика собирается по мере использования бота.</i>',
     '',
-    '<i>🔴 админ · 🩷 Telegram Premium · ⚪ обычный</i>',
+    '<i>🔴 админ · 🩷 Telegram Premium · ⚪ обычный · 🚫 заблокировал бота</i>',
   ].join('\n');
 
   const rows = [];

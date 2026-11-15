@@ -93,11 +93,6 @@ function playingKeyboard(state) {
   const row1 = [Markup.button.callback('🃏 Взять карту', 'fun:blackjack:hit'), Markup.button.callback('✋ Хватит', 'fun:blackjack:stand')];
   const rows = [row1];
 
-  const canDouble = state.playerHand.length === 2 && !state.doubled && getBalance(state.userId) >= state.bet;
-  if (canDouble) {
-    rows.push([Markup.button.callback(`⏫ Удвоить (до ${state.bet * 2})`, 'fun:blackjack:double')]);
-  }
-
   rows.push([Markup.button.callback('⬅ Назад', 'fun:home')]);
   return Markup.inlineKeyboard(rows);
 }
@@ -112,9 +107,9 @@ function resultKeyboard(bet, balance) {
   return Markup.inlineKeyboard(rows);
 }
 
-function renderPlaying({ playerHand, dealerHand, bet, doubled }) {
+function renderPlaying({ playerHand, dealerHand, bet }) {
   const playerScore = computeScore(playerHand);
-  const betLine = doubled ? `💵 Ставка: *${formatNumber(bet)}* (удвоена)` : `💵 Ставка: *${formatNumber(bet)}*`;
+  const betLine = `💵 Ставка: *${formatNumber(bet)}*`;
   return [ `${TITLE}
              ┌──────────────────────────────────┐                      
                          🤵 Дилер:
@@ -228,7 +223,7 @@ async function startGame(ctx, bet, { viaReply }) {
   const deck = buildShuffledDeck();
   const playerHand = [deck.pop(), deck.pop()];
   const dealerHand = [deck.pop(), deck.pop()];
-  const state = { deck, playerHand, dealerHand, bet, doubled: false, userId };
+  const state = { deck, playerHand, dealerHand, bet, userId };
 
   const send = viaReply ? ctx.reply.bind(ctx) : ctx.editMessageText.bind(ctx);
 
@@ -331,33 +326,6 @@ function registerActions(bot) {
     if (!awaiting || awaiting.tool !== TOOL_NAME) return;
 
     await finishGame(ctx, awaiting.params, { revealAndDrawDealer: true });
-  });
-
-  // Удвоение: списывается ещё одна ставка, игрок берёт ровно одну карту и раунд
-  // завершается автоматически (стандартное правило Double Down в блэкджеке).
-  bot.action('fun:blackjack:double', async (ctx) => {
-    await ctx.answerCbQuery();
-    const awaiting = getAwaitingInput(ctx);
-    if (!awaiting || awaiting.tool !== TOOL_NAME) return;
-
-    const state = awaiting.params;
-    const eligible = state.playerHand.length === 2 && !state.doubled && getBalance(state.userId) >= state.bet;
-    if (!eligible) {
-      await ctx.editMessageText(renderPlaying(state), { parse_mode: 'Markdown', ...playingKeyboard(state) });
-      return;
-    }
-
-    addBalance(state.userId, -state.bet);
-    state.bet *= 2;
-    state.doubled = true;
-    state.playerHand.push(state.deck.pop());
-
-    if (computeScore(state.playerHand) > 21) {
-      await finishGame(ctx, state, { revealAndDrawDealer: false });
-      return;
-    }
-
-    await finishGame(ctx, state, { revealAndDrawDealer: true });
   });
 }
 

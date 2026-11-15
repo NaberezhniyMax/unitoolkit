@@ -1,0 +1,121 @@
+import { initData } from './tg.js';
+
+/* Клиент API бота. Все запросы подписываются initData Telegram (заголовок X-Init-Data). */
+
+export class ApiError extends Error {
+  constructor(message, status = 0, code = 'error') {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const headers = () => (initData ? { 'X-Init-Data': initData } : {});
+
+async function request(method, path, body) {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: { ...headers(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (err) {
+    throw new ApiError('Нет связи с сервером. Проверьте интернет.', 0, 'network');
+  }
+  let data = null;
+  try { data = await response.json(); } catch (err) { /* пустой ответ */ }
+  if (!response.ok) throw new ApiError(data?.message || `Ошибка сервера (${response.status})`, response.status, data?.error || 'error');
+  return data;
+}
+
+/** Создание задачи: multipart с прогрессом загрузки. */
+function createTask({ toolId, params, text, url, files = [], chatFileIds = [], order = [], onProgress, signal }) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/tasks');
+    Object.entries(headers()).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+
+    const form = new FormData();
+    form.append('toolId', toolId);
+    form.append('params', JSON.stringify(params || {}));
+    if (text) form.append('text', text);
+    if (url) form.append('url', url);
+    form.append('fileNames', JSON.stringify(files.map((f) => f.name)));
+    if (chatFileIds.length) form.append('chatFileIds', JSON.stringify(chatFileIds));
+    if (order.length) form.append('order', JSON.stringify(order));
+    files.forEach((file) => form.append('files', file, file.name));
+
+    let lastLoaded = 0;
+    let lastTime = Date.now();
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable || !onProgress) return;
+      const now = Date.now();
+      const speed = now > lastTime ? ((e.loaded - lastLoaded) / (now - lastTime)) * 1000 : 0;
+      lastLoaded = e.loaded;
+      lastTime = now;
+      onProgress({ percent: (e.loaded / e.total) * 100, speed });
+    };
+    xhr.onload = () => {
+      let data = null;
+      try { data = JSON.parse(xhr.responseText); } catch (err) { /* не JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new ApiError(data?.message || `Ошибка сервера (${xhr.status})`, xhr.status, data?.error || 'error'));
+    };
+    xhr.onerror = () => reject(new ApiError('Нет связи с сервером. Проверьте интернет.', 0, 'network'));
+    xhr.onabort = () => reject(new ApiError('Загрузка отменена', 0, 'aborted'));
+    if (signal) signal.addEventListener('abort', () => xhr.abort());
+    xhr.send(form);
+  });
+}
+
+const query = (params) => {
+  const q = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') q.set(k, v); });
+  const s = q.toString();
+  return s ? `?${s}` : '';
+};
+
+export const realApi = {
+  me: () => request('GET', '/me'),
+  config: () => request('GET', '/config'),
+  chatFiles: () => request('GET', '/chat-files'),
+  tasks: () => request('GET', '/tasks'),
+  task: (id) => request('GET', `/tasks/${id}`),
+  createTask,
+  cancelTask: (id) => request('POST', `/tasks/${id}/cancel`),
+  retryTask: (id) => request('POST', `/tasks/${id}/retry`),
+  deleteTask: (id) => request('DELETE', `/tasks/${id}`),
+  sendTask: (id) => request('POST', `/tasks/${id}/send`),
+  admin: {
+    overview: () => request('GET', '/admin/overview'),
+    users: (p) => request('GET', `/admin/users${query(p)}`),
+    patchUser: (id, body) => request('PATCH', `/admin/users/${id}`, body),
+    errorMeta: () => request('GET', '/admin/errors/meta'),
+    errors: (p) => request('GET', `/admin/errors${query(p)}`),
+    errorItem: (id) => request('GET', `/admin/errors/${id}`),
+    errorGroup: (fp) => request('GET', `/admin/errors/group/${fp}`),
+    setGroupStatus: (fp, status) => request('POST', `/admin/errors/group/${fp}/status`, { status }),
+    deleteGroup: (fp) => request('DELETE', `/admin/errors/group/${fp}`),
+    setErrorStatus: (id, status) => request('POST', `/admin/errors/${id}/status`, { status }),
+    deleteError: (id) => request('DELETE', `/admin/errors/${id}`),
+    clearErrors: () => request('DELETE', '/admin/errors', { confirm: true }),
+    availability: () => request('GET', '/admin/availability'),
+    setAvailability: (id, enabled) => request('PUT', `/admin/availability/${id}`, { enabled }),
+    feedback: (p) => request('GET', `/admin/feedback${query(p)}`),
+    feedbackItem: (id) => request('GET', `/admin/feedback/${id}`),
+    reply: (id, text) => request('POST', `/admin/feedback/${id}/reply`, { text }),
+    broadcast: () => request('GET', '/admin/broadcast'),
+    startBroadcast: (text, audience) => request('POST', '/admin/broadcast', { text, audience, confirm: true }),
+    content: () => request('GET', '/admin/content'),
+    contentItem: (key) => request('GET', `/admin/content/${key}`),
+    saveContent: (key, items) => request('PUT', `/admin/content/${key}`, { items }),
+    audit: (p) => request('GET', `/admin/audit${query(p)}`),
+  },
+};
+
+/** Текущий API: реальный либо демо (подставляется в main.js). */
+let active = realApi;
+export const setApi = (impl) => { active = impl; };
+export const api = new Proxy({}, { get: (_, key) => active[key] });
+

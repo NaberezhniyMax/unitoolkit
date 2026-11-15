@@ -84,7 +84,7 @@ function getUserSettings(ctx) {
  * Помечает, что определённый инструмент ждёт от пользователя текстовое сообщение.
  * @param {import('telegraf').Context} ctx
  * @param {string} tool - имя инструмента (совпадает с ключом в реестре tools/developer/index.js)
- * @param {string} step - шаг внутри инструмента (для многошаговых сценариев, например Regex Tester)
+ * @param {string} step - шаг внутри инструмента (для многошаговых сценариев, например Шифр Цезаря)
  * @param {object} params - произвольные параметры, нужные для обработки ввода
  */
 function setAwaitingInput(ctx, tool, step, params = {}) {

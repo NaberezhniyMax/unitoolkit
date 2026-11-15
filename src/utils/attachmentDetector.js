@@ -3,7 +3,6 @@ const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'flac', 'aac', 'opu
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'];
 const PDF_EXTENSIONS = ['pdf'];
 const WORD_EXTENSIONS = ['doc', 'docx'];
-const EXCEL_EXTENSIONS = ['xlsx', 'xls', 'csv'];
 
 function getExtension(fileName = '') {
   const parts = fileName.toLowerCase().split('.');
@@ -16,7 +15,7 @@ function getExtension(fileName = '') {
  * эта функция нужна только для сообщений типа `document`, где формат неочевиден.
  * @param {string} fileName
  * @param {string} mimeType
- * @returns {'video'|'audio'|'images'|'documentsPdf'|'documentsConvert'|'documentsExcel'|'documents'}
+ * @returns {'video'|'audio'|'images'|'documentsPdf'|'documentsConvert'|'documents'}
  */
 function guessSectionFromDocument(fileName = '', mimeType = '') {
   const ext = getExtension(fileName);
@@ -27,7 +26,6 @@ function guessSectionFromDocument(fileName = '', mimeType = '') {
   if (mime.startsWith('image/') || IMAGE_EXTENSIONS.includes(ext)) return 'images';
   if (mime === 'application/pdf' || PDF_EXTENSIONS.includes(ext)) return 'documentsPdf';
   if (WORD_EXTENSIONS.includes(ext)) return 'documentsConvert';
-  if (EXCEL_EXTENSIONS.includes(ext)) return 'documentsExcel';
   return 'documents';
 }
 

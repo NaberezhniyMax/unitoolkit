@@ -1,0 +1,312 @@
+const fs = require('fs/promises');
+const path = require('path');
+const crypto = require('crypto');
+const { getDb } = require('../utils/db');
+const { incrementOperations } = require('../utils/userStore');
+const { getConfig } = require('./config');
+const { signDownload } = require('./auth');
+const { runTool } = require('./toolRunners');
+
+const ACTIVE = ['queued', 'processing'];
+const MAX_TEXT = 4000;
+const PREVIEW_EXT = {
+  image: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+  audio: ['mp3', 'ogg', 'oga', 'm4a', 'wav', 'opus', 'aac'],
+  video: ['mp4', 'webm', 'mov'],
+};
+
+let botRef = null;
+const queue = [];
+let running = 0;
+let cleanupTimer = null;
+
+function setBot(bot) { botRef = bot; }
+const now = () => Date.now();
+
+function previewKind(name) {
+  const ext = path.extname(name).slice(1).toLowerCase();
+  return Object.keys(PREVIEW_EXT).find((kind) => PREVIEW_EXT[kind].includes(ext)) || null;
+}
+
+function parse(json, fallback) {
+  try { return json ? JSON.parse(json) : fallback; } catch (err) { return fallback; }
+}
+
+/* ------------------------------------------------------------------ DB */
+
+function createTask({ user, tool, uploads, params, text, url }) {
+  const cfg = getConfig();
+  const id = `t_${crypto.randomBytes(9).toString('base64url')}`;
+  const workDir = path.join(cfg.tasksDir, id);
+  const first = uploads[0];
+  const fileName = first ? (first.name || first.chatFile?.name) : (text || url || 'Запрос').slice(0, 120);
+  const fileSize = uploads.reduce((sum, u) => sum + (u.size || u.chatFile?.size || 0), 0);
+  const ts = now();
+
+  getDb().prepare(`INSERT INTO web_tasks
+    (id, user_id, tool_id, tool_name, status, file_name, file_size, params, text_input, url_input, uploads, work_dir, created_at, updated_at, expires_at)
+    VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, user.id, tool.id, tool.name, fileName, fileSize, JSON.stringify(params || {}), (text || '').slice(0, MAX_TEXT), (url || '').slice(0, 2000),
+      JSON.stringify(uploads), workDir, ts, ts, ts + cfg.storageMinutes * 60 * 1000);
+  return id;
+}
+
+function getTaskRow(id) {
+  return getDb().prepare('SELECT * FROM web_tasks WHERE id = ?').get(String(id)) || null;
+}
+
+function listTaskRows(userId, limit = 50) {
+  return getDb().prepare('SELECT * FROM web_tasks WHERE user_id = ? ORDER BY created_at DESC LIMIT ?').all(userId, limit);
+}
+
+function countActive(userId) {
+  return getDb().prepare(`SELECT COUNT(*) AS n FROM web_tasks WHERE user_id = ? AND status IN ('queued','processing')`).get(userId).n;
+}
+
+function patchTask(id, patch) {
+  const cols = [];
+  const values = [];
+  Object.entries(patch).forEach(([key, value]) => { cols.push(`${key} = ?`); values.push(value); });
+  cols.push('updated_at = ?');
+  values.push(now());
+  getDb().prepare(`UPDATE web_tasks SET ${cols.join(', ')} WHERE id = ?`).run(...values, id);
+}
+
+/** Публичное представление задачи (без серверных путей, со ссылками на скачивание). */
+function serialize(row) {
+  const params = parse(row.params, {});
+  // Пароль не возвращаем в клиент никогда.
+  if ('password' in params) params.password = params.password ? '••••' : '';
+  const result = parse(row.result, null);
+  const expired = Boolean(row.files_deleted) || (row.expires_at && row.expires_at < now());
+  const task = {
+    id: row.id,
+    toolId: row.tool_id,
+    toolName: row.tool_name,
+    status: row.status,
+    fileName: row.file_name,
+    fileSize: row.file_size,
+    params,
+    text: row.text_input || '',
+    url: row.url_input || '',
+    error: row.error || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    finishedAt: row.finished_at,
+    expiresAt: row.expires_at,
+    filesExpired: Boolean(result?.files?.length) && Boolean(expired),
+    canRetry: ['error', 'cancelled'].includes(row.status) && !expired,
+    result: null,
+  };
+
+  if (result) {
+    const exp = row.expires_at;
+    const link = (part, extra = '') => `/api/dl/${row.id}/${part}?e=${exp}&u=${row.user_id}&s=${signDownload(row.id, part, row.user_id, exp)}${extra}`;
+    task.result = {
+      files: (result.files || []).map((file, index) => ({
+        name: file.name,
+        size: file.size,
+        kind: previewKind(file.name),
+        url: expired ? null : link(index),
+        previewUrl: expired || !previewKind(file.name) ? null : link(index, '&inline=1'),
+      })),
+      zipUrl: !expired && (result.files || []).length > 1 ? link('all') : null,
+      texts: result.texts || [],
+    };
+  }
+  return task;
+}
+
+/* --------------------------------------------------------------- queue */
+
+function enqueue(id) {
+  queue.push(id);
+  pump();
+}
+
+function pump() {
+  const { concurrency } = getConfig();
+  while (running < concurrency && queue.length) {
+    const id = queue.shift();
+    running += 1;
+    process_(id).catch((err) => console.error('task error:', err)).finally(() => { running -= 1; pump(); });
+  }
+}
+
+async function downloadChatFile(upload, inDir) {
+  if (!botRef) throw new Error('Бот недоступен для загрузки файла из чата.');
+  const { fileId, name, size } = upload.chatFile;
+  if (size && size > 20 * 1024 * 1024) throw new Error('Файлы из чата больше 20 МБ скачать нельзя - загрузите файл с устройства.');
+  const link = await botRef.telegram.getFileLink(fileId);
+  const response = await fetch(link.href ?? link);
+  if (!response.ok) throw new Error(`Не удалось скачать файл из чата (HTTP ${response.status})`);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  const dest = path.join(inDir, `chat-${crypto.randomBytes(4).toString('hex')}-${path.basename(name).replace(/[^\p{L}\p{N}._ ()-]/gu, '_')}`);
+  await fs.writeFile(dest, buffer);
+  return { path: dest, name, size: buffer.length };
+}
+
+async function process_(id) {
+  const row = getTaskRow(id);
+  if (!row || row.status !== 'queued') return;
+  patchTask(id, { status: 'processing' });
+
+  const inDir = path.join(row.work_dir, 'in');
+  const outDir = path.join(row.work_dir, 'out');
+  await fs.mkdir(inDir, { recursive: true });
+  await fs.mkdir(outDir, { recursive: true });
+
+  const finish = (patch) => {
+    // Пока задача выполнялась, её могли отменить - результат тогда не сохраняем.
+    const current = getTaskRow(id);
+    if (!current || current.status === 'cancelled') return false;
+    patchTask(id, { ...patch, finished_at: now() });
+    return true;
+  };
+
+  try {
+    const stored = parse(row.uploads, []);
+    const uploads = [];
+    for (const upload of stored) {
+      // eslint-disable-next-line no-await-in-loop
+      uploads.push(upload.chatFile ? await downloadChatFile(upload, inDir) : { ...upload, path: path.join(inDir, upload.stored) });
+    }
+
+    const params = parse(row.params, {});
+    // Пароль нужен только на время обработки - сразу стираем его из базы.
+    if (params.password) patchTask(id, { params: JSON.stringify({ ...params, password: '' }) });
+    const result = await runTool({
+      toolId: row.tool_id,
+      user: { id: row.user_id },
+      uploads,
+      params,
+      text: row.text_input,
+      url: row.url_input,
+      outDir,
+    });
+
+    if (result.error) {
+      finish({ status: 'error', error: result.error.slice(0, 600) });
+      return;
+    }
+
+    const saved = finish({
+      status: 'completed',
+      result: JSON.stringify({
+        files: result.files.map((f) => ({ name: f.name, size: f.size, path: f.path })),
+        texts: result.texts.map((t) => ({ text: String(t.text).slice(0, 8000), plain: Boolean(t.plain), markdown: !t.plain && t.parseMode === 'Markdown' })),
+      }),
+    });
+    if (saved) {
+      incrementOperations(row.user_id);
+      await fs.rm(inDir, { recursive: true, force: true }); // вход больше не нужен
+    }
+  } catch (err) {
+    console.error(`task ${id} failed:`, err);
+    finish({ status: 'error', error: String(err.message || 'Ошибка обработки').slice(0, 600) });
+  }
+}
+
+function cancelTask(id) {
+  const row = getTaskRow(id);
+  if (!row || !ACTIVE.includes(row.status)) return false;
+  const index = queue.indexOf(id);
+  if (index >= 0) queue.splice(index, 1);
+  patchTask(id, { status: 'cancelled', finished_at: now() });
+  return true;
+}
+
+/** Повтор: копирует сохранённые входные файлы в новую задачу. */
+async function retryTask(oldRow, user) {
+  const cfg = getConfig();
+  if (oldRow.tool_id === 'pdfsec') return { error: 'Пароль не сохраняется. Запустите операцию заново и введите пароль.' };
+  const inDir = path.join(oldRow.work_dir, 'in');
+  const stored = parse(oldRow.uploads, []);
+  const needsFiles = stored.some((u) => !u.chatFile);
+  if (needsFiles) {
+    try {
+      await fs.access(inDir);
+    } catch (err) {
+      return { error: 'Исходные файлы уже удалены. Загрузите файл заново.' };
+    }
+  }
+  const tool = { id: oldRow.tool_id, name: oldRow.tool_name };
+  const newId = createTask({ user, tool, uploads: stored, params: parse(oldRow.params, {}), text: oldRow.text_input, url: oldRow.url_input });
+  const newRow = getTaskRow(newId);
+  if (needsFiles) {
+    await fs.mkdir(path.join(newRow.work_dir, 'in'), { recursive: true });
+    for (const upload of stored.filter((u) => !u.chatFile)) {
+      // eslint-disable-next-line no-await-in-loop
+      await fs.copyFile(path.join(inDir, upload.stored), path.join(newRow.work_dir, 'in', upload.stored));
+    }
+  }
+  enqueue(newId);
+  return { id: newId, expiresIn: cfg.storageMinutes };
+}
+
+/* -------------------------------------------------------------- cleanup */
+
+async function cleanupExpired() {
+  const db = getDb();
+  const rows = db.prepare('SELECT id, work_dir FROM web_tasks WHERE files_deleted = 0 AND expires_at < ? AND status NOT IN (\'queued\',\'processing\')').all(now());
+  for (const row of rows) {
+    // eslint-disable-next-line no-await-in-loop
+    await fs.rm(row.work_dir, { recursive: true, force: true }).catch(() => {});
+    db.prepare('UPDATE web_tasks SET files_deleted = 1 WHERE id = ?').run(row.id);
+  }
+  db.prepare('DELETE FROM web_tasks WHERE created_at < ?').run(now() - 7 * 24 * 60 * 60 * 1000);
+
+  // Недозагруженные файлы (обрыв связи посреди загрузки) остаются во временной папке multer.
+  const incoming = path.join(getConfig().tasksDir, '_incoming');
+  for (const entry of await fs.readdir(incoming).catch(() => [])) {
+    const full = path.join(incoming, entry);
+    const stat = await fs.stat(full).catch(() => null);
+    if (stat && now() - stat.mtimeMs > 60 * 60 * 1000) await fs.rm(full, { force: true }).catch(() => {});
+  }
+  db.prepare('DELETE FROM chat_files WHERE saved_at < ?').run(now() - 60 * 60 * 1000);
+}
+
+async function startTaskSystem(bot) {
+  setBot(bot);
+  const cfg = getConfig();
+  await fs.mkdir(cfg.tasksDir, { recursive: true });
+
+  // Задачи, прерванные перезапуском, нельзя продолжить - помечаем ошибкой.
+  const interrupted = getDb().prepare(`UPDATE web_tasks SET status = 'error', error = ?, finished_at = ?, updated_at = ? WHERE status IN ('queued','processing')`)
+    .run('Сервер перезапускался во время обработки. Повторите запуск.', now(), now()).changes;
+  if (interrupted) console.warn(`⚠️ Mini App: прервано перезапуском задач: ${interrupted}`);
+
+  // Осиротевшие папки (нет записи в базе) - удаляем.
+  const known = new Set(getDb().prepare('SELECT id FROM web_tasks WHERE files_deleted = 0').all().map((r) => r.id));
+  for (const entry of await fs.readdir(cfg.tasksDir).catch(() => [])) {
+    if (entry !== '_incoming' && !known.has(entry)) await fs.rm(path.join(cfg.tasksDir, entry), { recursive: true, force: true }).catch(() => {});
+  }
+
+  await cleanupExpired();
+  cleanupTimer = setInterval(() => cleanupExpired().catch((e) => console.error('cleanup error:', e)), 60 * 1000);
+  cleanupTimer.unref();
+}
+
+function stopTaskSystem() {
+  if (cleanupTimer) clearInterval(cleanupTimer);
+}
+
+/** Отправляет результаты задачи в чат с ботом. */
+async function sendResultToChat(row) {
+  if (!botRef) throw new Error('Бот недоступен');
+  const result = parse(row.result, null);
+  if (!result) throw new Error('Нет результата');
+  for (const file of result.files || []) {
+    // eslint-disable-next-line no-await-in-loop
+    await botRef.telegram.sendDocument(row.user_id, { source: file.path, filename: file.name });
+  }
+  for (const t of result.texts || []) {
+    // eslint-disable-next-line no-await-in-loop
+    await botRef.telegram.sendMessage(row.user_id, String(t.text).slice(0, 4000));
+  }
+}
+
+module.exports = {
+  ACTIVE, createTask, getTaskRow, listTaskRows, countActive, patchTask, serialize, enqueue, cancelTask, retryTask,
+  startTaskSystem, stopTaskSystem, sendResultToChat, cleanupExpired, previewKind, setBot,
+};

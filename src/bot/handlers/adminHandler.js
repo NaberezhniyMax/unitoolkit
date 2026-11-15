@@ -1,4 +1,5 @@
 const { Markup } = require('telegraf');
+const { isAdminCtx } = require('../../utils/admins');
 const {
   getAdminMenuKeyboard,
   getAdminBackKeyboard,
@@ -7,7 +8,7 @@ const {
   getContentTypeKeyboard,
   getContentBackKeyboard,
 } = require('../keyboards/adminKeyboard');
-const { getAllUsers } = require('../../utils/userStore');
+const { getAllUsers, setBotBlocked } = require('../../utils/userStore');
 const adminUsers = require('./adminUsers');
 const adminErrors = require('./adminErrors');
 const adminFeedback = require('./adminFeedback');
@@ -21,8 +22,7 @@ const CONTENT_LIST_SHOWN = 50;
 const BROADCAST_DELAY_MS = 40; // пауза между отправками, чтобы не упереться в лимиты Telegram
 
 function isAdmin(ctx) {
-  const adminId = process.env.ADMIN_ID;
-  return Boolean(adminId && ctx.from?.id && String(ctx.from.id) === String(adminId));
+  return isAdminCtx(ctx);
 }
 
 function escapeMarkdown(value) {
@@ -77,23 +77,53 @@ async function confirmBroadcast(ctx) {
   const users = getAllUsers();
   let sent = 0;
   let failed = 0;
+  let newlyBlocked = 0;
 
   await ctx.editMessageText(`⏳ Рассылаю сообщение ${users.length} пользователям...`, { parse_mode: 'Markdown' });
 
   for (const user of users) {
     try {
-      await ctx.telegram.sendMessage(user.id, text);
+      // eslint-disable-next-line no-await-in-loop
+      await sendWithRetry(ctx, user.id, text);
       sent += 1;
+      if (user.blockedBot) setBotBlocked(user.id, false); // снова доступен - снимаем отметку
     } catch (err) {
-      failed += 1; // пользователь заблокировал бота или другая недоставка — пропускаем
+      failed += 1;
+      // 403 = пользователь заблокировал бота (или удалил аккаунт): фиксируем, чтобы
+      // отметить его в списке пользователей админ-панели.
+      if (err?.response?.error_code === 403) {
+        if (!user.blockedBot) newlyBlocked += 1;
+        setBotBlocked(user.id, true);
+      }
     }
     // eslint-disable-next-line no-await-in-loop
     await new Promise((resolve) => setTimeout(resolve, BROADCAST_DELAY_MS));
   }
 
-  await ctx.reply(`📢 Рассылка завершена.\n\n✅ Доставлено: ${sent}\n❌ Не доставлено:(блок бота или др.) ${failed}`, {
+  const blockedTotal = getAllUsers().filter((u) => u.blockedBot).length;
+  await ctx.reply([
+    '📢 Рассылка завершена.',
+    '',
+    `✅ Доставлено: ${sent}`,
+    `❌ Не доставлено: ${failed}`,
+    `🚫 Заблокировали бота: ${blockedTotal}${newlyBlocked ? ` (новых: ${newlyBlocked})` : ''}`,
+  ].join('\n'), {
     ...getAdminBackKeyboard(),
   });
+}
+
+/** Отправка с одним повтором при лимите Telegram (429 retry_after). */
+async function sendWithRetry(ctx, chatId, text) {
+  try {
+    return await ctx.telegram.sendMessage(chatId, text);
+  } catch (err) {
+    const retryAfter = err?.response?.parameters?.retry_after;
+    if (err?.response?.error_code === 429 && retryAfter) {
+      await new Promise((resolve) => setTimeout(resolve, (retryAfter + 1) * 1000));
+      return ctx.telegram.sendMessage(chatId, text);
+    }
+    throw err;
+  }
 }
 
 async function showContentMenu(ctx) {

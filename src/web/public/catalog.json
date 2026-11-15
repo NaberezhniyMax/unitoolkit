@@ -1,0 +1,2323 @@
+{
+ "version": 1,
+ "categories": {
+  "video": {
+   "n": "Видео",
+   "i": "video"
+  },
+  "aud": {
+   "n": "Аудио",
+   "i": "aud"
+  },
+  "img": {
+   "n": "Изображения",
+   "i": "img"
+  },
+  "doc": {
+   "n": "Документы",
+   "i": "doc"
+  },
+  "dev": {
+   "n": "Разработка",
+   "i": "dev"
+  },
+  "net": {
+   "n": "Сеть",
+   "i": "net"
+  },
+  "uti": {
+   "n": "Утилиты",
+   "i": "uti"
+  }
+ },
+ "tools": [
+  {
+   "id": "hash",
+   "name": "Генератор хешей",
+   "cat": "dev",
+   "desc": "Считает MD5, SHA-1, SHA-256 и SHA-512 для текста.",
+   "input": "text",
+   "runner": "client",
+   "synonyms": [
+    "hash",
+    "md5",
+    "sha",
+    "хеш"
+   ]
+  },
+  {
+   "id": "uuid",
+   "name": "Генератор UUID",
+   "cat": "dev",
+   "desc": "Создаёт случайные UUID v4.",
+   "input": "none",
+   "runner": "client",
+   "synonyms": [
+    "uuid",
+    "guid"
+   ]
+  },
+  {
+   "id": "b64",
+   "name": "Кодирование текста (Base64)",
+   "cat": "dev",
+   "desc": "Кодирует и декодирует текст в Base64.",
+   "input": "text",
+   "runner": "client",
+   "params": [
+    {
+     "key": "mode",
+     "label": "Операция",
+     "type": "options",
+     "options": [
+      {
+       "v": "encode",
+       "l": "Закодировать"
+      },
+      {
+       "v": "decode",
+       "l": "Раскодировать"
+      }
+     ],
+     "def": "encode"
+    }
+   ],
+   "synonyms": [
+    "base64",
+    "кодирование",
+    "шифр"
+   ]
+  },
+  {
+   "id": "pwgen",
+   "name": "Генератор паролей",
+   "cat": "dev",
+   "desc": "Создаёт надёжный случайный пароль.",
+   "input": "none",
+   "runner": "client",
+   "params": [
+    {
+     "key": "length",
+     "label": "Длина",
+     "type": "range",
+     "min": 8,
+     "max": 64,
+     "def": 16
+    },
+    {
+     "key": "upper",
+     "label": "Заглавные буквы",
+     "type": "toggle",
+     "def": true
+    },
+    {
+     "key": "digits",
+     "label": "Цифры",
+     "type": "toggle",
+     "def": true
+    },
+    {
+     "key": "symbols",
+     "label": "Спецсимволы",
+     "type": "toggle",
+     "def": true
+    }
+   ],
+   "synonyms": [
+    "пароль",
+    "password"
+   ]
+  },
+  {
+   "id": "ts",
+   "name": "Конвертер времени (Unix)",
+   "cat": "dev",
+   "desc": "Переводит Unix-время в дату и обратно.",
+   "input": "text",
+   "runner": "client",
+   "synonyms": [
+    "timestamp",
+    "время",
+    "unix"
+   ],
+   "placeholder": "Unix-время или дата (пусто - сейчас)"
+  },
+  {
+   "id": "caesar",
+   "name": "Шифр Цезаря",
+   "cat": "dev",
+   "desc": "Сдвигает буквы алфавита (латиница, русский, украинский). Команды: /caesar и /uncaesar.",
+   "input": "text",
+   "runner": "client",
+   "cmd": "/caesar",
+   "params": [
+    {
+     "key": "mode",
+     "label": "Операция",
+     "type": "options",
+     "options": [
+      {
+       "v": "encrypt",
+       "l": "Зашифровать"
+      },
+      {
+       "v": "decrypt",
+       "l": "Расшифровать"
+      },
+      {
+       "v": "brute",
+       "l": "Перебор сдвигов"
+      }
+     ],
+     "def": "encrypt"
+    },
+    {
+     "key": "shift",
+     "label": "Сдвиг",
+     "type": "range",
+     "min": 1,
+     "max": 32,
+     "def": 3
+    }
+   ],
+   "synonyms": [
+    "цезарь",
+    "caesar",
+    "шифр"
+   ]
+  },
+  {
+   "id": "jwt",
+   "name": "Расшифровка JWT",
+   "cat": "dev",
+   "desc": "Декодирует заголовок и содержимое JWT-токена (без проверки подписи).",
+   "input": "text",
+   "runner": "client",
+   "synonyms": [
+    "jwt",
+    "токен"
+   ],
+   "multiline": true
+  },
+  {
+   "id": "vcirc",
+   "name": "Видео → Кружок",
+   "cat": "video",
+   "desc": "Превращает видео в круглое видеосообщение Telegram (до 59 секунд).",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "кружок",
+    "circle"
+   ]
+  },
+  {
+   "id": "vgif",
+   "name": "Видео → GIF",
+   "cat": "video",
+   "desc": "Создаёт GIF из первых 10 секунд видео.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/togif",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "gif",
+    "гифка"
+   ]
+  },
+  {
+   "id": "vmp3",
+   "name": "Видео → MP3",
+   "cat": "video",
+   "desc": "Извлекает аудиодорожку из видео в MP3.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/tomp3",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "mp3",
+    "аудио",
+    "звук"
+   ]
+  },
+  {
+   "id": "vtxt",
+   "name": "Видео → Текст",
+   "cat": "video",
+   "desc": "Распознаёт речь в видео.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/voicetotext",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "текст",
+    "субтитры",
+    "распознать"
+   ]
+  },
+  {
+   "id": "vshak",
+   "name": "Шакализатор",
+   "cat": "video",
+   "desc": "Понижает качество видео до «шакального».",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/shakal",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "shakal",
+    "шакал"
+   ]
+  },
+  {
+   "id": "vmute",
+   "name": "Убрать звук",
+   "cat": "video",
+   "desc": "Удаляет аудиодорожку из видео.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/mute",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "mute",
+    "без звука"
+   ]
+  },
+  {
+   "id": "vext",
+   "name": "Извлечь звук",
+   "cat": "video",
+   "desc": "Достаёт звук из видео в M4A.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/extractaudio",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "звук",
+    "extract"
+   ]
+  },
+  {
+   "id": "vtrim",
+   "name": "Обрезать видео",
+   "cat": "video",
+   "desc": "Делит видео на две части по указанной секунде.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "params": [
+    {
+     "key": "second",
+     "label": "Секунда разделения",
+     "type": "combo",
+     "options": [
+      {
+       "v": "5",
+       "l": "5"
+      },
+      {
+       "v": "10",
+       "l": "10"
+      },
+      {
+       "v": "15",
+       "l": "15"
+      },
+      {
+       "v": "30",
+       "l": "30"
+      },
+      {
+       "v": "60",
+       "l": "60"
+      }
+     ],
+     "def": "10",
+     "placeholder": "Секунды"
+    }
+   ],
+   "synonyms": [
+    "обрезка",
+    "trim",
+    "разрезать"
+   ]
+  },
+  {
+   "id": "vcomp",
+   "name": "Сжать видео",
+   "cat": "video",
+   "desc": "Уменьшает размер видеофайла (H.264).",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/compress",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "params": [
+    {
+     "key": "quality",
+     "label": "Степень сжатия",
+     "type": "options",
+     "options": [
+      {
+       "v": "light",
+       "l": "Лёгкая"
+      },
+      {
+       "v": "medium",
+       "l": "Средняя"
+      },
+      {
+       "v": "strong",
+       "l": "Сильная"
+      }
+     ],
+     "def": "medium"
+    },
+    {
+     "key": "height",
+     "label": "Максимальная высота",
+     "type": "options",
+     "options": [
+      {
+       "v": "0",
+       "l": "Оригинал"
+      },
+      {
+       "v": "1080",
+       "l": "1080p"
+      },
+      {
+       "v": "720",
+       "l": "720p"
+      },
+      {
+       "v": "480",
+       "l": "480p"
+      }
+     ],
+     "def": "0"
+    }
+   ],
+   "synonyms": [
+    "сжать",
+    "compress"
+   ]
+  },
+  {
+   "id": "vsp",
+   "name": "Ускорить видео",
+   "cat": "video",
+   "desc": "Ускоряет видео (и звук) в выбранное число раз.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/speedup",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "params": [
+    {
+     "key": "preset",
+     "label": "Во сколько раз",
+     "type": "options",
+     "options": [
+      {
+       "v": "1.25",
+       "l": "1.25×"
+      },
+      {
+       "v": "1.5",
+       "l": "1.5×"
+      },
+      {
+       "v": "2.0",
+       "l": "2×"
+      },
+      {
+       "v": "4.0",
+       "l": "4×"
+      }
+     ],
+     "def": "2.0"
+    }
+   ],
+   "synonyms": [
+    "скорость",
+    "быстрее",
+    "speedup"
+   ]
+  },
+  {
+   "id": "vsl",
+   "name": "Замедлить видео",
+   "cat": "video",
+   "desc": "Замедляет видео (и звук).",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/slowdown",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "params": [
+    {
+     "key": "preset",
+     "label": "Во сколько раз",
+     "type": "options",
+     "options": [
+      {
+       "v": "0.9",
+       "l": "0.9×"
+      },
+      {
+       "v": "0.75",
+       "l": "0.75×"
+      },
+      {
+       "v": "0.5",
+       "l": "0.5×"
+      }
+     ],
+     "def": "0.5"
+    }
+   ],
+   "synonyms": [
+    "медленнее",
+    "slowdown"
+   ]
+  },
+  {
+   "id": "vrev",
+   "name": "Видео задом наперёд",
+   "cat": "video",
+   "desc": "Воспроизводит видео в обратном порядке.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/reverse",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "реверс",
+    "обратно"
+   ]
+  },
+  {
+   "id": "vsize",
+   "name": "Изменить размер видео",
+   "cat": "video",
+   "desc": "Меняет ширину видео с сохранением пропорций.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "params": [
+    {
+     "key": "width",
+     "label": "Ширина, px",
+     "type": "combo",
+     "options": [
+      {
+       "v": "1920",
+       "l": "1920"
+      },
+      {
+       "v": "1280",
+       "l": "1280"
+      },
+      {
+       "v": "854",
+       "l": "854"
+      },
+      {
+       "v": "640",
+       "l": "640"
+      }
+     ],
+     "def": "1280",
+     "placeholder": "Ширина"
+    }
+   ],
+   "synonyms": [
+    "разрешение",
+    "размер",
+    "resize"
+   ]
+  },
+  {
+   "id": "vconv",
+   "name": "Сменить формат",
+   "cat": "video",
+   "desc": "Конвертирует видео в другой формат.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/toformat",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "params": [
+    {
+     "key": "preset",
+     "label": "Формат",
+     "type": "options",
+     "options": [
+      {
+       "v": "mp4",
+       "l": "MP4"
+      },
+      {
+       "v": "mov",
+       "l": "MOV"
+      },
+      {
+       "v": "mkv",
+       "l": "MKV"
+      },
+      {
+       "v": "webm",
+       "l": "WEBM"
+      },
+      {
+       "v": "avi",
+       "l": "AVI"
+      },
+      {
+       "v": "gif",
+       "l": "GIF"
+      }
+     ],
+     "def": "mp4"
+    }
+   ],
+   "synonyms": [
+    "конвертировать",
+    "формат",
+    "mp4",
+    "webm",
+    "mkv"
+   ]
+  },
+  {
+   "id": "vwm",
+   "name": "Добавить водяной знак",
+   "cat": "video",
+   "desc": "Накладывает изображение в правый нижний угол видео.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "slots": [
+    {
+     "label": "Видео",
+     "formats": [
+      "mp4",
+      "mov",
+      "mkv",
+      "webm",
+      "avi",
+      "3gp",
+      "m4v"
+     ]
+    },
+    {
+     "label": "Водяной знак (картинка)",
+     "formats": [
+      "png",
+      "jpg",
+      "jpeg",
+      "webp",
+      "bmp",
+      "tiff",
+      "gif"
+     ]
+    }
+   ],
+   "synonyms": [
+    "watermark",
+    "водяной знак"
+   ]
+  },
+  {
+   "id": "vmerge",
+   "name": "Склеить видео",
+   "cat": "video",
+   "desc": "Объединяет несколько видео в одно. Лучше всего работает с файлами одного формата.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "multi": true,
+   "synonyms": [
+    "склеить",
+    "объединить",
+    "merge"
+   ]
+  },
+  {
+   "id": "vfps",
+   "name": "Изменить FPS",
+   "cat": "video",
+   "desc": "Меняет частоту кадров видео.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "params": [
+    {
+     "key": "fps",
+     "label": "Кадров в секунду",
+     "type": "combo",
+     "options": [
+      {
+       "v": "15",
+       "l": "15"
+      },
+      {
+       "v": "24",
+       "l": "24"
+      },
+      {
+       "v": "30",
+       "l": "30"
+      },
+      {
+       "v": "60",
+       "l": "60"
+      }
+     ],
+     "def": "30",
+     "placeholder": "FPS"
+    }
+   ],
+   "synonyms": [
+    "fps",
+    "кадры"
+   ]
+  },
+  {
+   "id": "vmeta",
+   "name": "Информация о видео",
+   "cat": "video",
+   "desc": "Показывает длительность, разрешение, кодеки и другие метаданные.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/meta",
+   "formats": [
+    "mp4",
+    "mov",
+    "mkv",
+    "webm",
+    "avi",
+    "3gp",
+    "m4v"
+   ],
+   "synonyms": [
+    "метаданные",
+    "meta"
+   ]
+  },
+  {
+   "id": "atxt",
+   "name": "Голосовое → Текст",
+   "cat": "aud",
+   "desc": "Распознаёт речь из аудио или голосового сообщения.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/voicetotext",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "synonyms": [
+    "текст",
+    "распознать",
+    "расшифровка"
+   ]
+  },
+  {
+   "id": "a2v",
+   "name": "MP3 → Голосовое",
+   "cat": "aud",
+   "desc": "Превращает аудиофайл в голосовое сообщение Telegram.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/tovoice",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "synonyms": [
+    "голосовое",
+    "voice"
+   ]
+  },
+  {
+   "id": "v2a",
+   "name": "Голосовое → MP3",
+   "cat": "aud",
+   "desc": "Конвертирует голосовое сообщение в MP3.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/tomp3",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "synonyms": [
+    "mp3",
+    "голосовое"
+   ]
+  },
+  {
+   "id": "atrim",
+   "name": "Обрезать аудио",
+   "cat": "aud",
+   "desc": "Оставляет первые N секунд аудио.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "params": [
+    {
+     "key": "seconds",
+     "label": "Первые N секунд",
+     "type": "combo",
+     "options": [
+      {
+       "v": "5",
+       "l": "5"
+      },
+      {
+       "v": "10",
+       "l": "10"
+      },
+      {
+       "v": "15",
+       "l": "15"
+      },
+      {
+       "v": "30",
+       "l": "30"
+      }
+     ],
+     "def": "15",
+     "placeholder": "Секунды"
+    }
+   ],
+   "synonyms": [
+    "обрезка",
+    "trim"
+   ]
+  },
+  {
+   "id": "avol",
+   "name": "Изменить громкость",
+   "cat": "aud",
+   "desc": "Меняет громкость аудио.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "params": [
+    {
+     "key": "preset",
+     "label": "Множитель громкости",
+     "type": "options",
+     "options": [
+      {
+       "v": "0.5",
+       "l": "0.5×"
+      },
+      {
+       "v": "0.75",
+       "l": "0.75×"
+      },
+      {
+       "v": "1.25",
+       "l": "1.25×"
+      },
+      {
+       "v": "1.5",
+       "l": "1.5×"
+      },
+      {
+       "v": "2.0",
+       "l": "2×"
+      }
+     ],
+     "def": "1.25"
+    }
+   ],
+   "synonyms": [
+    "громкость",
+    "volume"
+   ]
+  },
+  {
+   "id": "anorm",
+   "name": "Выровнять громкость",
+   "cat": "aud",
+   "desc": "Нормализует громкость аудио.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "synonyms": [
+    "нормализация",
+    "normalize"
+   ]
+  },
+  {
+   "id": "asp",
+   "name": "Ускорить аудио",
+   "cat": "aud",
+   "desc": "Ускоряет аудио.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/speedup",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "params": [
+    {
+     "key": "preset",
+     "label": "Во сколько раз",
+     "type": "options",
+     "options": [
+      {
+       "v": "1.25",
+       "l": "1.25×"
+      },
+      {
+       "v": "1.5",
+       "l": "1.5×"
+      },
+      {
+       "v": "2.0",
+       "l": "2×"
+      },
+      {
+       "v": "4.0",
+       "l": "4×"
+      }
+     ],
+     "def": "1.5"
+    }
+   ],
+   "synonyms": [
+    "скорость",
+    "быстрее"
+   ]
+  },
+  {
+   "id": "asl",
+   "name": "Замедлить аудио",
+   "cat": "aud",
+   "desc": "Замедляет аудио.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/slowdown",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "params": [
+    {
+     "key": "preset",
+     "label": "Во сколько раз",
+     "type": "options",
+     "options": [
+      {
+       "v": "0.9",
+       "l": "0.9×"
+      },
+      {
+       "v": "0.75",
+       "l": "0.75×"
+      },
+      {
+       "v": "0.5",
+       "l": "0.5×"
+      }
+     ],
+     "def": "0.75"
+    }
+   ],
+   "synonyms": [
+    "медленнее"
+   ]
+  },
+  {
+   "id": "arev",
+   "name": "Аудио задом наперёд",
+   "cat": "aud",
+   "desc": "Воспроизводит аудио в обратном порядке.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/reverse",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "synonyms": [
+    "реверс"
+   ]
+  },
+  {
+   "id": "amerge",
+   "name": "Склеить аудио",
+   "cat": "aud",
+   "desc": "Объединяет несколько аудиофайлов в один.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "multi": true,
+   "synonyms": [
+    "склеить",
+    "объединить"
+   ]
+  },
+  {
+   "id": "asplit",
+   "name": "Разделить на 2 части",
+   "cat": "aud",
+   "desc": "Делит аудио на две части по указанной секунде.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "params": [
+    {
+     "key": "second",
+     "label": "Секунда разделения",
+     "type": "combo",
+     "options": [
+      {
+       "v": "10",
+       "l": "10"
+      },
+      {
+       "v": "30",
+       "l": "30"
+      },
+      {
+       "v": "60",
+       "l": "60"
+      },
+      {
+       "v": "120",
+       "l": "120"
+      }
+     ],
+     "def": "30",
+     "placeholder": "Секунды"
+    }
+   ],
+   "synonyms": [
+    "разрезать",
+    "split"
+   ]
+  },
+  {
+   "id": "ameta",
+   "name": "Информация об аудио",
+   "cat": "aud",
+   "desc": "Показывает метаданные аудиофайла.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/meta",
+   "formats": [
+    "mp3",
+    "ogg",
+    "oga",
+    "wav",
+    "m4a",
+    "flac",
+    "aac",
+    "opus"
+   ],
+   "synonyms": [
+    "метаданные"
+   ]
+  },
+  {
+   "id": "itxt",
+   "name": "Фото → Текст (OCR)",
+   "cat": "img",
+   "desc": "Распознаёт текст на изображении (русский, украинский, английский).",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/ocr",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "ocr",
+    "текст",
+    "распознать"
+   ]
+  },
+  {
+   "id": "nobg",
+   "name": "Удалить фон",
+   "cat": "img",
+   "desc": "Удаляет фон с изображения.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/nobg",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "фон",
+    "background"
+   ]
+  },
+  {
+   "id": "blur",
+   "name": "Размытие",
+   "cat": "img",
+   "desc": "Размывает изображение.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/blur",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "blur",
+    "размыть"
+   ]
+  },
+  {
+   "id": "ishak",
+   "name": "Шакализатор",
+   "cat": "img",
+   "desc": "Понижает качество изображения до «шакального».",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/shakal",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "shakal",
+    "шакал"
+   ]
+  },
+  {
+   "id": "st2png",
+   "name": "Стикер → PNG",
+   "cat": "img",
+   "desc": "Конвертирует стикер (WEBP/WEBM) в PNG.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "webp",
+    "webm",
+    "png"
+   ],
+   "synonyms": [
+    "стикер",
+    "png"
+   ]
+  },
+  {
+   "id": "i2st",
+   "name": "Фото → Стикер",
+   "cat": "img",
+   "desc": "Создаёт стикер из фото.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/sticker",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "стикер"
+   ]
+  },
+  {
+   "id": "isize",
+   "name": "Изменить размер",
+   "cat": "img",
+   "desc": "Меняет размер изображения. Число - ширина, ШxВ - точный размер.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "params": [
+    {
+     "key": "size",
+     "label": "Размер",
+     "type": "combo",
+     "options": [
+      {
+       "v": "640",
+       "l": "640"
+      },
+      {
+       "v": "1280",
+       "l": "1280"
+      },
+      {
+       "v": "1920",
+       "l": "1920"
+      },
+      {
+       "v": "3840",
+       "l": "3840"
+      },
+      {
+       "v": "1920x1080",
+       "l": "1920x1080"
+      }
+     ],
+     "def": "1280",
+     "placeholder": "800 или 1920x1080"
+    }
+   ],
+   "synonyms": [
+    "размер",
+    "resize"
+   ]
+  },
+  {
+   "id": "icomp",
+   "name": "Сжать",
+   "cat": "img",
+   "desc": "Сжимает изображение в JPEG.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/compress",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "params": [
+    {
+     "key": "quality",
+     "label": "Качество",
+     "type": "options",
+     "options": [
+      {
+       "v": "high",
+       "l": "Высокое"
+      },
+      {
+       "v": "medium",
+       "l": "Среднее"
+      },
+      {
+       "v": "low",
+       "l": "Низкое"
+      }
+     ],
+     "def": "medium"
+    }
+   ],
+   "synonyms": [
+    "сжать",
+    "compress"
+   ]
+  },
+  {
+   "id": "iwm",
+   "name": "Водяной знак",
+   "cat": "img",
+   "desc": "Накладывает изображение-ватермарк в правый нижний угол.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "slots": [
+    {
+     "label": "Изображение",
+     "formats": [
+      "png",
+      "jpg",
+      "jpeg",
+      "webp",
+      "bmp",
+      "tiff",
+      "gif"
+     ]
+    },
+    {
+     "label": "Водяной знак (картинка)",
+     "formats": [
+      "png",
+      "jpg",
+      "jpeg",
+      "webp",
+      "bmp",
+      "tiff",
+      "gif"
+     ]
+    }
+   ],
+   "synonyms": [
+    "watermark",
+    "водяной знак"
+   ]
+  },
+  {
+   "id": "iconv",
+   "name": "Сменить формат",
+   "cat": "img",
+   "desc": "Конвертирует изображение в другой формат.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/toformat",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "params": [
+    {
+     "key": "preset",
+     "label": "Формат",
+     "type": "options",
+     "options": [
+      {
+       "v": "png",
+       "l": "PNG"
+      },
+      {
+       "v": "jpg",
+       "l": "JPG"
+      },
+      {
+       "v": "webp",
+       "l": "WEBP"
+      },
+      {
+       "v": "bmp",
+       "l": "BMP"
+      },
+      {
+       "v": "tiff",
+       "l": "TIFF"
+      },
+      {
+       "v": "gif",
+       "l": "GIF"
+      }
+     ],
+     "def": "png"
+    }
+   ],
+   "synonyms": [
+    "конвертировать",
+    "png",
+    "jpg",
+    "webp"
+   ]
+  },
+  {
+   "id": "imeta",
+   "name": "Метаданные (EXIF)",
+   "cat": "img",
+   "desc": "Показывает метаданные изображения.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/meta",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "метаданные",
+    "exif"
+   ]
+  },
+  {
+   "id": "irm",
+   "name": "Удалить метаданные",
+   "cat": "img",
+   "desc": "Удаляет метаданные из изображения.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/removemeta",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "удалить",
+    "метаданные",
+    "exif"
+   ]
+  },
+  {
+   "id": "ichmeta",
+   "name": "Изменить метаданные",
+   "cat": "img",
+   "desc": "Записывает в изображение базовые метаданные.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "изменить",
+    "метаданные"
+   ]
+  },
+  {
+   "id": "imeme",
+   "name": "Генератор мемов",
+   "cat": "img",
+   "desc": "Создаёт мем из фото. Работает в чате с ботом.",
+   "input": "file",
+   "runner": "bot",
+   "cmd": "/meme",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "мем",
+    "meme"
+   ]
+  },
+  {
+   "id": "idem",
+   "name": "Демотиватор",
+   "cat": "img",
+   "desc": "Создаёт демотиватор из фото. Работает в чате с ботом.",
+   "input": "file",
+   "runner": "bot",
+   "cmd": "/demotivator",
+   "formats": [
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "bmp",
+    "tiff",
+    "gif"
+   ],
+   "synonyms": [
+    "демотиватор"
+   ]
+  },
+  {
+   "id": "pdfm",
+   "name": "Объединить PDF",
+   "cat": "doc",
+   "desc": "Склеивает несколько PDF в один.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "pdf"
+   ],
+   "multi": true,
+   "synonyms": [
+    "склеить",
+    "pdf",
+    "объединить"
+   ]
+  },
+  {
+   "id": "pdfs",
+   "name": "Разделить PDF",
+   "cat": "doc",
+   "desc": "Разбивает PDF на отдельные страницы (до 50 страниц).",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "pdf"
+   ],
+   "synonyms": [
+    "разделить",
+    "pdf"
+   ]
+  },
+  {
+   "id": "pdfx",
+   "name": "Извлечь страницы",
+   "cat": "doc",
+   "desc": "Вырезает выбранные страницы из PDF.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/topages",
+   "formats": [
+    "pdf"
+   ],
+   "params": [
+    {
+     "key": "pages",
+     "label": "Страницы",
+     "type": "text",
+     "def": "1",
+     "placeholder": "Например: 1-3,5,8"
+    }
+   ],
+   "synonyms": [
+    "извлечь",
+    "pdf",
+    "страницы"
+   ]
+  },
+  {
+   "id": "pdfc",
+   "name": "Сжать PDF",
+   "cat": "doc",
+   "desc": "Уменьшает размер PDF.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/compress",
+   "formats": [
+    "pdf"
+   ],
+   "synonyms": [
+    "сжать",
+    "pdf"
+   ]
+  },
+  {
+   "id": "pdft",
+   "name": "Содержимое PDF",
+   "cat": "doc",
+   "desc": "Распознаёт текст в PDF, в том числе в сканах.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/ocr",
+   "formats": [
+    "pdf"
+   ],
+   "synonyms": [
+    "ocr",
+    "текст",
+    "pdf",
+    "содержимое"
+   ]
+  },
+  {
+   "id": "i2pdf",
+   "name": "Фото → PDF",
+   "cat": "doc",
+   "desc": "Собирает PDF из изображений.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/topdf",
+   "formats": [
+    "jpg",
+    "jpeg",
+    "png"
+   ],
+   "multi": true,
+   "synonyms": [
+    "pdf",
+    "фото"
+   ]
+  },
+  {
+   "id": "pdf2i",
+   "name": "PDF → Фото",
+   "cat": "doc",
+   "desc": "Превращает страницы PDF в изображения.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/topages",
+   "formats": [
+    "pdf"
+   ],
+   "synonyms": [
+    "pdf",
+    "изображения",
+    "картинки"
+   ]
+  },
+  {
+   "id": "w2pdf",
+   "name": "Word → PDF",
+   "cat": "doc",
+   "desc": "Конвертирует Word-документ в PDF.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/topdf",
+   "formats": [
+    "doc",
+    "docx"
+   ],
+   "synonyms": [
+    "word",
+    "pdf"
+   ]
+  },
+  {
+   "id": "pdf2w",
+   "name": "PDF → Word",
+   "cat": "doc",
+   "desc": "Конвертирует PDF в Word.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/toword",
+   "formats": [
+    "pdf"
+   ],
+   "synonyms": [
+    "pdf",
+    "word"
+   ]
+  },
+  {
+   "id": "t2pdf",
+   "name": "TXT → PDF",
+   "cat": "doc",
+   "desc": "Конвертирует текстовый файл в PDF.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/topdf",
+   "formats": [
+    "txt"
+   ],
+   "synonyms": [
+    "txt",
+    "pdf"
+   ]
+  },
+  {
+   "id": "pdfsec",
+   "name": "Защита PDF",
+   "cat": "doc",
+   "desc": "Устанавливает или снимает пароль PDF.",
+   "input": "file",
+   "runner": "server",
+   "formats": [
+    "pdf"
+   ],
+   "params": [
+    {
+     "key": "operation",
+     "label": "Операция",
+     "type": "options",
+     "options": [
+      {
+       "v": "set",
+       "l": "Установить пароль"
+      },
+      {
+       "v": "remove",
+       "l": "Снять пароль"
+      }
+     ],
+     "def": "set"
+    },
+    {
+     "key": "password",
+     "label": "Пароль",
+     "type": "text",
+     "secret": true,
+     "def": "",
+     "placeholder": "Пароль документа"
+    }
+   ],
+   "synonyms": [
+    "пароль",
+    "pdf",
+    "защита"
+   ]
+  },
+  {
+   "id": "tupper",
+   "name": "Верхний регистр",
+   "cat": "doc",
+   "desc": "ПРЕВРАЩАЕТ ТЕКСТ В ЗАГЛАВНЫЕ БУКВЫ.",
+   "input": "text",
+   "runner": "client",
+   "cmd": "/toupper",
+   "synonyms": [
+    "upper",
+    "регистр",
+    "заглавные"
+   ]
+  },
+  {
+   "id": "tlower",
+   "name": "Нижний регистр",
+   "cat": "doc",
+   "desc": "превращает текст в строчные буквы.",
+   "input": "text",
+   "runner": "client",
+   "cmd": "/tolower",
+   "synonyms": [
+    "lower",
+    "регистр",
+    "строчные"
+   ]
+  },
+  {
+   "id": "twc",
+   "name": "Слова и символы",
+   "cat": "doc",
+   "desc": "Считает слова и символы в тексте.",
+   "input": "text",
+   "runner": "client",
+   "cmd": "/howmanywords",
+   "synonyms": [
+    "слова",
+    "символы",
+    "count",
+    "длина"
+   ]
+  },
+  {
+   "id": "tascii",
+   "name": "ASCII Art",
+   "cat": "doc",
+   "desc": "Рисует короткий текст символами (до 15 символов, лучше латиницей).",
+   "input": "text",
+   "runner": "server",
+   "synonyms": [
+    "ascii",
+    "art"
+   ]
+  },
+  {
+   "id": "http",
+   "name": "HTTP-запрос",
+   "cat": "net",
+   "desc": "Выполняет HTTP-запрос и показывает ответ.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "http",
+    "запрос"
+   ],
+   "placeholder": "https://example.com",
+   "params": [
+    {
+     "key": "method",
+     "label": "Метод",
+     "type": "options",
+     "options": [
+      {
+       "v": "GET",
+       "l": "GET"
+      },
+      {
+       "v": "HEAD",
+       "l": "HEAD"
+      },
+      {
+       "v": "POST",
+       "l": "POST"
+      }
+     ],
+     "def": "GET"
+    },
+    {
+     "key": "body",
+     "label": "Тело запроса (для POST)",
+     "type": "text",
+     "def": "",
+     "placeholder": "{\"key\": \"value\"}"
+    }
+   ]
+  },
+  {
+   "id": "ping",
+   "name": "Ping (доступность хоста)",
+   "cat": "net",
+   "desc": "Проверяет доступность хоста и время отклика.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "ping"
+   ],
+   "placeholder": "example.com или IP-адрес"
+  },
+  {
+   "id": "dns",
+   "name": "DNS-записи",
+   "cat": "net",
+   "desc": "Показывает DNS-записи домена или PTR для IP.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "dns"
+   ],
+   "placeholder": "example.com или IP-адрес"
+  },
+  {
+   "id": "ssl",
+   "name": "Проверка SSL-сертификата",
+   "cat": "net",
+   "desc": "Проверяет SSL-сертификат сайта.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "ssl",
+    "сертификат",
+    "https"
+   ],
+   "placeholder": "example.com или IP-адрес"
+  },
+  {
+   "id": "hdr",
+   "name": "HTTP-заголовки",
+   "cat": "net",
+   "desc": "Показывает HTTP-заголовки ответа.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "заголовки",
+    "headers"
+   ],
+   "placeholder": "https://example.com"
+  },
+  {
+   "id": "mon",
+   "name": "Мониторинг сайта",
+   "cat": "net",
+   "desc": "Следит за доступностью сайта и присылает уведомления. Работает в чате с ботом.",
+   "input": "url",
+   "runner": "bot",
+   "synonyms": [
+    "мониторинг",
+    "uptime",
+    "сайт"
+   ],
+   "placeholder": "https://example.com"
+  },
+  {
+   "id": "trace",
+   "name": "Трассировка маршрута",
+   "cat": "net",
+   "desc": "Показывает маршрут пакетов до хоста.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "traceroute",
+    "маршрут"
+   ],
+   "placeholder": "example.com или IP-адрес"
+  },
+  {
+   "id": "port",
+   "name": "Сканер портов",
+   "cat": "net",
+   "desc": "Проверяет открытые порты хоста.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "порты",
+    "port",
+    "scan"
+   ],
+   "placeholder": "example.com или IP-адрес",
+   "params": [
+    {
+     "key": "ports",
+     "label": "Порты",
+     "type": "options",
+     "options": [
+      {
+       "v": "common",
+       "l": "Популярные"
+      },
+      {
+       "v": "custom",
+       "l": "Свои"
+      }
+     ],
+     "def": "common"
+    },
+    {
+     "key": "portList",
+     "label": "Свои порты",
+     "type": "text",
+     "def": "",
+     "placeholder": "22,80,443 или 1-100"
+    }
+   ]
+  },
+  {
+   "id": "geo",
+   "name": "Геолокация по IP",
+   "cat": "net",
+   "desc": "Определяет примерное расположение IP-адреса.",
+   "input": "text",
+   "runner": "server",
+   "synonyms": [
+    "geoip",
+    "гео",
+    "ip"
+   ],
+   "placeholder": "8.8.8.8"
+  },
+  {
+   "id": "ip",
+   "name": "Информация об IP",
+   "cat": "net",
+   "desc": "Показывает информацию об IP-адресе.",
+   "input": "text",
+   "runner": "server",
+   "synonyms": [
+    "ip"
+   ],
+   "placeholder": "8.8.8.8"
+  },
+  {
+   "id": "whois",
+   "name": "Whois (владелец домена)",
+   "cat": "net",
+   "desc": "Показывает регистрационные данные домена.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "whois",
+    "домен"
+   ],
+   "placeholder": "example.com или IP-адрес"
+  },
+  {
+   "id": "url",
+   "name": "Анализ ссылки",
+   "cat": "net",
+   "desc": "Разбирает ссылку на составные части.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "url",
+    "ссылка"
+   ],
+   "placeholder": "https://example.com/path?x=1"
+  },
+  {
+   "id": "short",
+   "name": "Сократить ссылку",
+   "cat": "net",
+   "desc": "Создаёт короткую ссылку.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "сократить",
+    "short"
+   ],
+   "placeholder": "https://example.com/long/link"
+  },
+  {
+   "id": "cook",
+   "name": "Разбор cookie",
+   "cat": "net",
+   "desc": "Показывает cookies, которые устанавливает сайт, и их атрибуты безопасности.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "cookie",
+    "куки"
+   ],
+   "placeholder": "https://example.com"
+  },
+  {
+   "id": "qr",
+   "name": "Создать QR-код",
+   "cat": "uti",
+   "desc": "Генерирует QR-код из текста или ссылки.",
+   "input": "text",
+   "runner": "server",
+   "synonyms": [
+    "qr",
+    "qr-код"
+   ],
+   "placeholder": "Текст или ссылка"
+  },
+  {
+   "id": "bar",
+   "name": "Создать штрихкод",
+   "cat": "uti",
+   "desc": "Генерирует штрихкод.",
+   "input": "text",
+   "runner": "server",
+   "synonyms": [
+    "штрихкод",
+    "barcode"
+   ],
+   "placeholder": "Данные штрихкода"
+  },
+  {
+   "id": "cat",
+   "name": "Случайный котик",
+   "cat": "uti",
+   "desc": "Присылает случайного котика.",
+   "input": "none",
+   "runner": "server",
+   "cmd": "/cat",
+   "synonyms": [
+    "котик",
+    "кот",
+    "cat"
+   ]
+  },
+  {
+   "id": "anycrap",
+   "name": "Случайный товар (Anycrap)",
+   "cat": "uti",
+   "desc": "Придумывает случайный нейрослоп-товар.",
+   "input": "none",
+   "runner": "server",
+   "synonyms": [
+    "anycrap",
+    "товар"
+   ]
+  },
+  {
+   "id": "excuse",
+   "name": "Случайная отмазка",
+   "cat": "uti",
+   "desc": "Придумывает отмазку (с переводом на русский).",
+   "input": "none",
+   "runner": "server",
+   "cmd": "/excuse",
+   "synonyms": [
+    "отмазка",
+    "оправдание",
+    "excuse"
+   ]
+  },
+  {
+   "id": "fact",
+   "name": "Бесполезный факт",
+   "cat": "uti",
+   "desc": "Показывает бесполезный факт (с переводом на русский).",
+   "input": "none",
+   "runner": "server",
+   "cmd": "/fact",
+   "synonyms": [
+    "факт",
+    "fact"
+   ]
+  },
+  {
+   "id": "steam",
+   "name": "Скидки в Steam",
+   "cat": "uti",
+   "desc": "Показывает скидки в Steam.",
+   "input": "none",
+   "runner": "server",
+   "synonyms": [
+    "steam",
+    "скидки"
+   ]
+  },
+  {
+   "id": "epic",
+   "name": "Epic Games: раздачи и скидки",
+   "cat": "uti",
+   "desc": "Показывает раздачи и скидки Epic Games.",
+   "input": "none",
+   "runner": "server",
+   "synonyms": [
+    "epic",
+    "раздачи"
+   ]
+  },
+  {
+   "id": "dltt",
+   "name": "Скачать видео TikTok",
+   "cat": "uti",
+   "desc": "Скачивает видео из TikTok без водяного знака. Работает в чате с ботом.",
+   "input": "url",
+   "runner": "bot",
+   "synonyms": [
+    "tiktok",
+    "скачать"
+   ],
+   "placeholder": "Ссылка на TikTok"
+  },
+  {
+   "id": "dlyt",
+   "name": "Скачать Instagram / YouTube",
+   "cat": "uti",
+   "desc": "Скачивает Reels, Shorts и видео YouTube. Работает в чате с ботом.",
+   "input": "url",
+   "runner": "bot",
+   "synonyms": [
+    "instagram",
+    "youtube",
+    "reels",
+    "shorts"
+   ],
+   "placeholder": "Ссылка на видео"
+  }
+ ]
+}

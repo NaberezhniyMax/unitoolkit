@@ -1,0 +1,107 @@
+const express = require('express');
+const path = require('path');
+const { getConfig } = require('./config');
+const { authMiddleware } = require('./auth');
+const { createApiRouter, createDownloadRouter } = require('./routes/api');
+const { createAdminRouter } = require('./routes/admin');
+const { startTaskSystem, stopTaskSystem } = require('./tasks');
+const { rateLimit } = require('./rateLimit');
+
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://telegram.org",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  // Mini App открывается внутри клиентов Telegram (iframe в Telegram Web)
+  'frame-ancestors https://web.telegram.org https://*.telegram.org https://telegram.org',
+].join('; ');
+
+function securityHeaders(req, res, next) {
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+}
+
+function createApp(bot) {
+  const cfg = getConfig();
+  const app = express();
+  app.disable('x-powered-by');
+  if (cfg.trustProxy) app.set('trust proxy', 1); // за Fly.io / nginx / Cloudflare IP берётся из X-Forwarded-For
+
+  app.use(securityHeaders);
+  app.get('/healthz', (req, res) => res.json({ ok: true }));
+
+  // Скачивание результатов: подписанные ссылки, без заголовка авторизации (см. auth.signDownload).
+  app.use('/api', createDownloadRouter());
+
+  // Все остальные эндпоинты API - только с валидной подписью Telegram initData.
+  const ipLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, key: (req) => `ip:${req.ip}`, message: 'Слишком много запросов.' });
+  const userLimiter = rateLimit({ windowMs: 60 * 1000, max: 300, key: (req) => `user:${req.auth.user.id}`, message: 'Слишком много запросов. Подождите минуту.' });
+
+  // JSON разбирается ПОСЛЕ авторизации: аноним не может заставить сервер читать большое тело.
+  // Для списков контента игр (до 5000 элементов) лимит выше, чем для остальных запросов.
+  const jsonParsers = { small: express.json({ limit: '200kb' }), large: express.json({ limit: '2mb' }) };
+  const parseJson = (req, res, next) => (req.path.startsWith('/admin/content/') ? jsonParsers.large : jsonParsers.small)(req, res, next);
+  app.use('/api', ipLimiter, authMiddleware, userLimiter, parseJson);
+  app.use('/api/admin', createAdminRouter(bot));
+  app.use('/api', createApiRouter(bot));
+
+  app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'Метод не найден.' }));
+
+  // Статика Mini App. no-cache + ETag: обновления приложения подхватываются сразу после деплоя.
+  app.use('/app', express.static(cfg.publicDir, {
+    etag: true,
+    maxAge: 0,
+    setHeaders: (res, file) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      if (file.endsWith('.json')) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    },
+  }));
+  app.get('/', (req, res) => res.redirect(302, '/app/'));
+
+  // Единый обработчик ошибок: наружу - только безопасное сообщение.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'too_large', message: 'Слишком большой запрос.' });
+    if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_json', message: 'Некорректный JSON.' });
+    console.error('web error:', err);
+    return res.status(500).json({ error: 'server_error', message: 'Внутренняя ошибка сервера.' });
+  });
+
+  return app;
+}
+
+/** Запускает HTTP-сервер Mini App рядом с ботом. Возвращает http.Server. */
+async function startWebServer(bot) {
+  const cfg = getConfig();
+  if (!cfg.botToken) console.warn('⚠️ Mini App: BOT_TOKEN не задан - проверка подписи initData работать не будет.');
+  if (cfg.devUserId) console.warn(`⚠️ Mini App: включён режим разработки (WEBAPP_DEV_USER_ID=${cfg.devUserId}) - вход без Telegram разрешён!`);
+
+  await startTaskSystem(bot);
+  const app = createApp(bot);
+
+  return new Promise((resolve, reject) => {
+    const server = app.listen(cfg.port, () => {
+      console.log(`📱 Mini App: http://localhost:${cfg.port}/app/${cfg.url ? `  (публичный адрес: ${cfg.url}/app/)` : ''}`);
+      resolve(server);
+    });
+    server.on('error', reject);
+    server.requestTimeout = 0; // загрузка больших файлов не должна обрываться по таймауту запроса
+    server.headersTimeout = 30 * 1000;
+  });
+}
+
+function stopWebServer(server) {
+  stopTaskSystem();
+  if (server) server.close();
+}
+
+module.exports = { createApp, startWebServer, stopWebServer };

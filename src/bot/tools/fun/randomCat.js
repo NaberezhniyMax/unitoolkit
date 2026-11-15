@@ -1,4 +1,5 @@
 const { backOnly } = require('../../keyboards/navigationKeyboard');
+const { createView } = require('./common/messageView');
 
 const TOOL_NAME = 'randomCat';
 const TITLE = '🐱 *Случайный котик*';
@@ -26,8 +27,9 @@ async function fetchRandomCat() {
   }
 }
 
-async function showRandomCat(ctx) {
-  await ctx.editMessageText(`⏳ Ловлю случайного котика на улице...`, { parse_mode: 'Markdown' });
+async function showRandomCat(ctx, { viaCommand = false } = {}) {
+  const view = createView(ctx, viaCommand);
+  await view.show(`⏳ Ловлю случайного котика на улице...`, { parse_mode: 'Markdown' });
 
   try {
     const buffer = await fetchRandomCat();
@@ -35,9 +37,10 @@ async function showRandomCat(ctx) {
       { source: buffer, filename: `cat-${Date.now()}.jpg` },
       { caption: TITLE, parse_mode: 'Markdown', ...backOnly('fun:home') },
     );
+    await view.remove();
   } catch (err) {
     console.error('randomCat error:', err);
-    await ctx.editMessageText(`${TITLE}\n\n❌ Не удалось поймать котика. Возможно api сломался`, {
+    await view.show(`${TITLE}\n\n❌ Не удалось поймать котика. Возможно api сломался`, {
       parse_mode: 'Markdown',
       ...backOnly('fun:home'),
     });
@@ -51,4 +54,4 @@ function registerActions(bot) {
   });
 }
 
-module.exports = { TOOL_NAME, registerActions };
+module.exports = { TOOL_NAME, registerActions, showRandomCat };

@@ -8,24 +8,19 @@
  * Инструмент, которого нет ни здесь, ни в ACCEPTS_SECTIONS, файл автоматически НЕ получает -
  * это безопасное значение по умолчанию.
  */
-const ALL_SECTIONS = ['video', 'audio', 'images', 'documentsPdf', 'documentsConvert', 'documentsExcel', 'documents'];
-
 const FILE_TOOL_SECTIONS = {
   // Documents → PDF
   mergePdf: ['documentsPdf'],
   splitPdf: ['documentsPdf'],
   extractPages: ['documentsPdf'],
   compressPdf: ['documentsPdf'],
-  removeMetadata: ['documentsPdf'],
   pdfToImage: ['documentsPdf'],
   pdfToWord: ['documentsPdf'],
   ocrPdf: ['documentsPdf'],
   pdfSecurity: ['documentsPdf'],
-  // Documents → Convert / Excel / Info
+  // Documents → Convert
   wordToPdf: ['documentsConvert'],
   txtToPdf: ['documents'],
-  xlsxViewer: ['documentsExcel'],
-  documentInfo: ALL_SECTIONS,
   // Работа с картинками из раздела Documents
   imageToPdf: ['images'],
   // Мемы и демотиваторы принимают фото

@@ -1,34 +1,28 @@
-const { readJson, writeJson } = require('./dataStore');
+const { getDb } = require('./db');
 const { DEFAULT_CITIES } = require('../content/cities');
 const { DEFAULT_HANGMAN_WORDS } = require('../content/hangmanWords');
 const { DEFAULT_TRUTH_QUESTIONS, DEFAULT_DARE_QUESTIONS } = require('../content/truthOrDare');
 
-// Реестр редактируемых словарей контента. Каждый словарь — простой список строк,
-// хранится в своём JSON-файле в data/ (readJson/writeJson из dataStore.js уже умеют
-// безопасно читать/писать с fallback на дефолт и атомарной записью через .tmp-файл).
-// Игры (cities.js, hangman.js, truthOrDare.js) читают список каждый раз заново через
-// getList(), поэтому правки из Admin Panel применяются сразу, без перезапуска бота.
+// Реестр редактируемых словарей контента. Каждый словарь - простой список строк, хранится
+// в таблице content_lists (ключ -> JSON-массив). Игры читают список каждый раз заново
+// через getList(), поэтому правки из Admin Panel применяются сразу, без перезапуска бота.
 const CONTENT_DEFS = {
   cities: {
-    file: 'content-cities.json',
     defaults: DEFAULT_CITIES,
     label: '🏙 Города',
     gameLabel: 'Города',
   },
   hangmanWords: {
-    file: 'content-hangmanWords.json',
     defaults: DEFAULT_HANGMAN_WORDS,
     label: '🪢 Слова (Виселица)',
     gameLabel: 'Виселица',
   },
   truth: {
-    file: 'content-truth.json',
     defaults: DEFAULT_TRUTH_QUESTIONS,
     label: '🙈 Правда - вопросы',
     gameLabel: 'Правда или действие',
   },
   dare: {
-    file: 'content-dare.json',
     defaults: DEFAULT_DARE_QUESTIONS,
     label: '🔥 Действие - задания',
     gameLabel: 'Правда или действие',
@@ -45,19 +39,27 @@ function getDef(key) {
 
 function getList(key) {
   const def = getDef(key);
-  const list = readJson(def.file, def.defaults);
-  return Array.isArray(list) && list.length ? list : def.defaults;
+  const row = getDb().prepare('SELECT items FROM content_lists WHERE key = ?').get(key);
+  if (!row) return def.defaults;
+
+  try {
+    const list = JSON.parse(row.items);
+    return Array.isArray(list) && list.length ? list : def.defaults;
+  } catch (err) {
+    return def.defaults;
+  }
 }
 
 function setList(key, items) {
-  const def = getDef(key);
-  writeJson(def.file, items);
+  getDef(key);
+  getDb().prepare('INSERT INTO content_lists (key, items) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET items = excluded.items')
+    .run(key, JSON.stringify(items));
   return items;
 }
 
 /** Добавляет один или несколько элементов (пустые строки и дубликаты отбрасываются). */
 function addItems(key, newItems) {
-  const items = getList(key);
+  const items = [...getList(key)];
   const existingNormalized = new Set(items.map((item) => item.trim().toLowerCase()));
   const added = [];
 
@@ -75,9 +77,9 @@ function addItems(key, newItems) {
   return { items, added };
 }
 
-/** index — 0-based позиция в списке getList(key). */
+/** index - 0-based позиция в списке getList(key). */
 function removeItemAt(key, index) {
-  const items = getList(key);
+  const items = [...getList(key)];
   if (index < 0 || index >= items.length) return { items, removed: null };
   const [removed] = items.splice(index, 1);
   setList(key, items);
