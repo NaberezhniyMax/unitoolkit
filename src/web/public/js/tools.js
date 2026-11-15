@@ -1,8 +1,9 @@
 import { state, byId } from './state.js';
-import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce } from './util.js';
-import { toast, openSheet, closeSheet, pushScreen, setMain, navigate } from './ui.js';
+import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce, avatarHtml, bindAvatars } from './util.js';
+import { toast, openSheet, closeSheet, pushScreen, setMain, navigate, goTab } from './ui.js';
 import { haptic } from './tg.js';
-import { deepLink } from './links.js';
+import { deepLink, openExternal } from './links.js';
+import { api } from './api.js';
 import { renderHelp } from './help.js';
 import { allTasks, isActive, taskCard, bindTaskActions, openTaskDetail, openAllTasks, statusLabel, submitTask } from './tasks.js';
 import { CLIENT_TOOLS } from './clientTools.js';
@@ -16,9 +17,10 @@ let fileTarget = null; // куда добавлять файлы из систе
 
 export const categories = () => state.catalog.categories;
 
-/** Как инструмент реально запускается сейчас: client (в браузере) | server (задача на сервере) | bot (в чате). */
+/** Как инструмент реально запускается сейчас: client (в браузере) | server (задача на сервере) | view (витрина с вкладками) | bot (в чате). */
 export function runnerOf(tool) {
   if (tool.runner === 'client') return 'client';
+  if (tool.runner === 'view') return 'view';
   if (tool.runner === 'server') {
     const available = state.config?.serverTools;
     return available === null || available === undefined || available.includes(tool.id) ? 'server' : 'bot';
@@ -87,7 +89,7 @@ export function renderHome() {
   $('#main').innerHTML = `
     <div class="top">
       <div class="logo">Unitoolkit<span>.</span></div>
-      <div class="user">${ic('user')}<b>${esc(state.me?.name || 'Гость')}</b></div>
+      <button class="user" id="home-user" aria-label="Открыть профиль">${avatarHtml(state.me, 34)}<b>${esc(state.me?.name || 'Гость')}</b></button>
       <button class="icon-btn" id="home-help" aria-label="Помощь">${ic('help')}</button>
     </div>
 
@@ -140,6 +142,8 @@ export function renderHome() {
   });
 
   $('#home-help').onclick = () => pushScreen('Помощь', renderHelp);
+  $('#home-user').onclick = () => goTab('profile');
+  bindAvatars($('#main'));
   $$('[data-chat-file]', $('#main')).forEach((b) => { b.onclick = () => offerTools(files[Number(b.dataset.chatFile)], 'chat'); });
   $$('[data-cat]', $('#main')).forEach((b) => { b.onclick = () => openCategory(b.dataset.cat, b); });
   $$('[data-task]', $('#main')).forEach((b) => { b.onclick = () => openTaskDetail(b.dataset.task); });
@@ -228,6 +232,7 @@ function renderTool(content, tool) {
     return;
   }
   if (runner === 'client') return renderClientTool(content, tool);
+  if (runner === 'view') return renderViewTool(content, tool);
   if (runner === 'bot') return renderBotTool(content, tool);
   return renderServerTool(content, tool);
 }
@@ -244,6 +249,85 @@ function renderBotTool(content, tool) {
   setMain('Открыть в боте', () => deepLink(`t_${tool.id}`));
 }
 
+/* --- витрины (Steam, Epic Games): вкладки с готовыми данными, без запуска задачи --- */
+
+const viewCache = new Map(); // "toolId:tab" -> { items, updatedAt }
+const viewTab = new Map(); // toolId -> последняя открытая вкладка
+
+function dealHtml(item) {
+  const tag = item.upcoming ? '<span class="tag warn">Скоро</span>'
+    : item.free ? '<span class="tag ok">Бесплатно</span>'
+      : item.discount ? `<span class="tag ok">−${Number(item.discount) || 0}%</span>` : '';
+  const price = !item.free && item.price ? `<b class="price">${esc(item.price)}</b>${item.oldPrice ? `<s class="old">${esc(item.oldPrice)}</s>` : ''}` : '';
+  const safeUrl = /^https:\/\//.test(item.url || '') ? item.url : '';
+  return `
+    <button class="deal" ${safeUrl ? `data-url="${esc(safeUrl)}"` : 'disabled'}>
+      <span class="gr"><b class="t">${esc(item.title)}</b>${item.note ? `<small>${esc(item.note)}</small>` : ''}</span>
+      <span class="pr">${tag}${price}</span>
+      ${safeUrl ? ic('ext') : ''}
+    </button>`;
+}
+
+function renderViewTool(content, tool) {
+  const tabs = tool.tabs || [];
+  if (!tabs.length) { content.innerHTML = `${toolHeader(tool)}<div class="empty">Нет доступных разделов.</div>`; return; }
+  let current = tabs.some((t) => t.id === viewTab.get(tool.id)) ? viewTab.get(tool.id) : tabs[0].id;
+
+  content.innerHTML = `
+    ${toolHeader(tool)}
+    <div class="chat-chips view-tabs" role="tablist">
+      ${tabs.map((t) => `<button class="ch" role="tab" data-vtab="${t.id}" aria-pressed="${t.id === current}">${esc(t.label)}</button>`).join('')}
+    </div>
+    <div id="view-body" class="stack"></div>`;
+  const body = $('#view-body', content);
+
+  const paint = (entry, tab, error) => {
+    if (tab !== current || !content.isConnected) return; // успели переключить вкладку или закрыть экран
+    if (error) {
+      body.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(error)}</span></div>
+        <button class="btn alt" id="view-retry">${ic('retry')} Повторить</button>`;
+      $('#view-retry', body).onclick = () => load(tab, true);
+      return;
+    }
+    body.innerHTML = `
+      <div class="list">${entry.items.map(dealHtml).join('')}</div>
+      <div class="view-foot"><span class="note">${entry.stale ? 'Магазин не отвечает - показаны сохранённые данные. ' : ''}Обновлено ${fmtAgo(entry.updatedAt)}</span>
+        <button class="btn small ghost" id="view-refresh">${ic('retry')} Обновить</button></div>`;
+    $$('[data-url]', body).forEach((b) => { b.onclick = () => openExternal(b.dataset.url); });
+    $('#view-refresh', body).onclick = () => load(tab, true);
+  };
+
+  const load = async (tab, refresh = false) => {
+    const key = `${tool.id}:${tab}`;
+    const cached = viewCache.get(key);
+    if (cached && !refresh && Date.now() - cached.updatedAt < 5 * 60 * 1000) { paint(cached, tab); return; }
+    body.innerHTML = '<div class="center-box" style="min-height:30vh"><div class="spinner"></div><p>Загружаем…</p></div>';
+    try {
+      const data = await api.view(tool.id, tab, refresh);
+      const entry = { items: data.items, updatedAt: data.updatedAt || Date.now(), stale: data.stale };
+      viewCache.set(key, entry);
+      paint(entry, tab);
+    } catch (err) {
+      paint(null, tab, err.message || 'Не удалось загрузить данные.');
+    }
+  };
+
+  $$('[data-vtab]', content).forEach((b) => {
+    b.onclick = () => {
+      current = b.dataset.vtab;
+      viewTab.set(tool.id, current);
+      $$('[data-vtab]', content).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      load(current);
+    };
+  });
+  load(current);
+}
+
+function fmtAgo(ts) {
+  const min = Math.floor((Date.now() - ts) / 60000);
+  return min < 1 ? 'только что' : `${min} мин назад`;
+}
+
 /* --- серверные инструменты: файлы, текст, адрес, параметры --- */
 
 function paramsHtml(tool) {
@@ -255,6 +339,9 @@ function paramsHtml(tool) {
         <label class="param-label" for="${id}"><span>${esc(p.label)}</span><output id="out-${p.key}">${p.def}</output></label>
         <input id="${id}" type="range" min="${p.min}" max="${p.max}" value="${p.def}" data-prange="${p.key}">
       </div>`;
+    }
+    if (p.type === 'toggle' && p.checkbox) {
+      return `<div class="param-group"><label class="check-row"><input type="checkbox" data-pcheck="${p.key}" ${p.def ? 'checked' : ''}><span>${esc(p.label)}</span></label></div>`;
     }
     if (p.type === 'toggle') {
       return `<div class="param-group"><div class="opts"><button class="ch" data-ptoggle="${p.key}" aria-pressed="${p.def ? 'true' : 'false'}">${esc(p.label)}</button></div></div>`;
@@ -302,6 +389,7 @@ function collectParams(content, tool) {
   const params = {};
   (tool.params || []).forEach((p) => {
     if (p.type === 'range') params[p.key] = $(`[data-prange="${p.key}"]`, content)?.value;
+    else if (p.type === 'toggle' && p.checkbox) params[p.key] = Boolean($(`[data-pcheck="${p.key}"]`, content)?.checked);
     else if (p.type === 'toggle') params[p.key] = $(`[data-ptoggle="${p.key}"]`, content)?.getAttribute('aria-pressed') === 'true';
     else if (p.type === 'text') params[p.key] = $(`[data-ptext="${p.key}"]`, content)?.value ?? '';
     else if (p.type === 'combo') params[p.key] = $(`[data-pcombo="${p.key}"]`, content)?.value.trim() ?? '';

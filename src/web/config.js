@@ -32,10 +32,11 @@ function getConfig() {
     trustProxy: process.env.WEBAPP_TRUST_PROXY !== '0',
     version: process.env.APP_VERSION || '1.0.0',
     links: {
-      dev: process.env.WEBAPP_LINK_DEV || '',
-      log: process.env.WEBAPP_LINK_LOG || '',
-      tos: process.env.WEBAPP_LINK_TOS || '',
-      priv: process.env.WEBAPP_LINK_PRIV || '',
+      // По умолчанию - те же ссылки, что в настройках бота (bot/keyboards/settingsKeyboard.js).
+      dev: process.env.WEBAPP_LINK_DEV || 'https://telegra.ph/DevBlog-08-11',
+      log: process.env.WEBAPP_LINK_LOG || 'https://telegra.ph/Changelog-08-15-12',
+      tos: process.env.WEBAPP_LINK_TOS || 'https://telegra.ph/Terms-of-Service-Toolkit-08-11',
+      priv: process.env.WEBAPP_LINK_PRIV || 'https://telegra.ph/Privacy-Policy-Toolkit-08-11',
     },
     tasksDir: path.join(os.tmpdir(), 'toolkit-web'),
     publicDir: path.join(__dirname, 'public'),

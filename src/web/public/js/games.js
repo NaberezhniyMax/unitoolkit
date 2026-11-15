@@ -1,15 +1,72 @@
-import { $, ic } from './util.js';
-import { deepLink } from './links.js';
+import { api } from './api.js';
+import { state } from './state.js';
+import { $, $$, esc, fmtNum } from './util.js';
+import { pushScreen, navigate } from './ui.js';
+import { renderWordle } from './games/wordle.js';
+import { renderTicTacToe } from './games/tictactoe.js';
+import { renderGuess } from './games/guess.js';
+import { renderSlots } from './games/slots.js';
+import { renderBlackjack } from './games/blackjack.js';
+import { renderTod } from './games/tod.js';
+import { renderCities } from './games/cities.js';
 
-/* Игры: пока заглушка. Для браузерных игр нужен отдельный игровой бэкенд (см. ниже в документации). */
+/* Раздел «Игры»: браузерные игры прямо в приложении. Вордл заменяет виселицу из бота.
+   Казино-игры (слоты, блэкджек) используют общий с ботом баланс. */
+
+const GROUPS = [
+  {
+    title: 'Слова и логика',
+    games: [
+      { id: 'wordle', icon: '🔤', title: 'Вордл', desc: 'Угадайте слово из 5 букв за 6 попыток', render: renderWordle },
+      { id: 'cities', icon: '🏙', title: 'Города', desc: 'Назовите город на последнюю букву', render: renderCities },
+      { id: 'guess', icon: '🔢', title: 'Угадай число', desc: 'От 1 до 100 за 7 попыток', render: renderGuess },
+      { id: 'ttt', icon: '❌', title: 'Крестики-нолики', desc: 'Партия против бота', render: renderTicTacToe },
+    ],
+  },
+  {
+    title: 'Казино · общий баланс с ботом',
+    games: [
+      { id: 'blackjack', icon: '🃏', title: 'Блэкджек', desc: 'Против дилера, выплата 3:2', render: renderBlackjack },
+      { id: 'slots', icon: '🎰', title: 'Слот-машина', desc: 'Три барабана, до ×50', render: renderSlots },
+    ],
+  },
+  {
+    title: 'Для компании',
+    games: [
+      { id: 'tod', icon: '🎭', title: 'Правда или действие', desc: 'Вопросы и задания для друзей', render: renderTod },
+    ],
+  },
+];
+
+const ALL = GROUPS.flatMap((g) => g.games);
+
+export function openGame(id) {
+  const game = ALL.find((g) => g.id === id);
+  if (!game) return;
+  navigate(() => pushScreen(game.title, (content, screen) => game.render(content, screen)));
+}
+
 export function renderGames() {
   $('#main').innerHTML = `
     <h2>Игры</h2>
-    <div class="center-box">
-      <div class="soon" aria-hidden="true">🎮</div>
-      <h3>В разработке</h3>
-      <p>Игры скоро появятся прямо в приложении. А пока все игры доступны в чате с ботом.</p>
-      <button class="btn" id="games-bot" style="max-width:320px">${ic('bot')} Играть в боте</button>
-    </div>`;
-  $('#games-bot').onclick = () => deepLink('');
+    <div class="bal-bar"><span>💰 Баланс</span><b id="games-balance">${fmtNum(state.me?.balance)}</b></div>
+    ${GROUPS.map((group) => `
+      <h2>${esc(group.title)}</h2>
+      <div class="list">
+        ${group.games.map((g) => `
+          <button class="li" data-game="${g.id}">
+            <span class="gico" aria-hidden="true">${g.icon}</span>
+            <span class="gr"><b>${esc(g.title)}</b><small>${esc(g.desc)}</small></span>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>`).join('')}
+      </div>`).join('')}`;
+
+  $$('[data-game]', $('#main')).forEach((b) => { b.onclick = () => openGame(b.dataset.game); });
+
+  // Баланс мог измениться (начисления, игры в боте) - тихо обновляем.
+  api.games.wallet().then((w) => {
+    if (state.me) state.me.balance = w.balance;
+    const el = $('#games-balance');
+    if (el) el.textContent = fmtNum(w.balance);
+  }).catch(() => { /* остаёмся на прежнем значении */ });
 }

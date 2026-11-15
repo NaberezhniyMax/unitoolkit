@@ -11,7 +11,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' https://telegram.org",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://t.me https://*.telegram.org https://*.cdn-telegram.org https://*.telesco.pe",
   "media-src 'self' blob:",
   "connect-src 'self'",
   "font-src 'self'",

@@ -1,7 +1,8 @@
+const { Markup } = require('telegraf');
 const { countOperation } = require('../../../utils/operations');
 const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { escapeMarkdown } = require('../network/common/textSafety');
-const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
+const { setAwaitingInput, clearAwaitingInput, getUserSettings } = require('../../../utils/session');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../utils/progressMessage');
 const { formatBytes } = require('../../../utils/fileUtils');
 
@@ -90,11 +91,86 @@ async function downloadVideoBuffer(videoUrl) {
   return buffer;
 }
 
+/** Скачивает видео по ссылке на страницу TikTok. Общая точка для бота и Mini App. */
+async function fetchTikTokVideo(pageUrl) {
+  const { videoUrl, title } = await resolveVideo(pageUrl);
+  const buffer = await downloadVideoBuffer(videoUrl);
+  return { buffer, title };
+}
+
+function extractTikTokUrl(text) {
+  const match = String(text || '').trim().match(TIKTOK_URL_PATTERN);
+  return match ? match[1] : null;
+}
+
+// ---------- настройка "Без описания" ----------
+
+// Видео, отправленное только что: если пользователь сразу переключил настройку, то присылаем
+// то же видео ещё раз уже с новым вариантом подписи - заново качать его не нужно.
+const RECENT_VIDEO_TTL_MS = 20 * 1000;
+const recentVideos = new Map(); // userId -> { buffer, title, at, timer }
+
+function rememberVideo(userId, buffer, title) {
+  const previous = recentVideos.get(userId);
+  if (previous) clearTimeout(previous.timer);
+  const timer = setTimeout(() => recentVideos.delete(userId), RECENT_VIDEO_TTL_MS);
+  timer.unref?.();
+  recentVideos.set(userId, { buffer, title, at: Date.now(), timer });
+}
+
+function takeRecentVideo(userId) {
+  const entry = recentVideos.get(userId);
+  if (!entry || Date.now() - entry.at > RECENT_VIDEO_TTL_MS) return null;
+  return entry;
+}
+
+const isNoDesc = (ctx) => Boolean(getUserSettings(ctx).tiktokNoDesc);
+
+function tiktokKeyboard(ctx) {
+  return Markup.inlineKeyboard([
+    [Markup.button.callback(`${isNoDesc(ctx) ? '☑' : '☐'} Без описания`, 'utilities:tiktok:nodesc')],
+    [Markup.button.callback('⬅ Назад', 'main:utilities')],
+  ]);
+}
+
+function buildCaption(ctx, title) {
+  if (isNoDesc(ctx)) return null; // без описания - чистое видео, без подписи вообще
+  return title ? `${TITLE}\n\n ${escapeMarkdown(title.slice(0, 200))}\n\nПоделиться 👉 Telegram 👉 Toolkit` : TITLE;
+}
+
+async function sendVideo(ctx, buffer, title) {
+  const caption = buildCaption(ctx, title);
+  await ctx.replyWithVideo(
+    { source: buffer, filename: `tiktok-${Date.now()}.mp4` },
+    { ...(caption ? { caption, parse_mode: 'Markdown' } : {}), ...tiktokKeyboard(ctx) },
+  );
+}
+
+async function toggleNoDesc(ctx) {
+  const settings = getUserSettings(ctx);
+  settings.tiktokNoDesc = !settings.tiktokNoDesc;
+  const recent = takeRecentVideo(ctx.from.id);
+
+  await ctx.answerCbQuery(settings.tiktokNoDesc ? 'Видео будут приходить без описания' : 'Описание снова включено');
+  // Обновляем галочку на сообщении, по которому нажали.
+  await ctx.editMessageReplyMarkup(tiktokKeyboard(ctx).reply_markup).catch(() => {});
+
+  if (recent) {
+    // Видео отправлено меньше 20 секунд назад: присылаем его же в новом варианте.
+    try {
+      await sendVideo(ctx, recent.buffer, recent.title);
+    } catch (err) {
+      console.error('TikTok resend error:', err);
+      await ctx.reply('❌ Не удалось отправить видео повторно. Пришлите ссылку ещё раз.');
+    }
+  }
+}
+
 async function startFlow(ctx) {
   setAwaitingInput(ctx, TOOL_NAME, 'awaitUrl', {});
   await ctx.editMessageText(`${TITLE}\n\n✏️ Пришлите ссылку на видео TikTok:`, {
     parse_mode: 'Markdown',
-    ...backOnly('main:utilities'),
+    ...tiktokKeyboard(ctx),
   });
 }
 
@@ -103,6 +179,8 @@ function registerActions(bot) {
     await ctx.answerCbQuery();
     await startFlow(ctx);
   });
+
+  bot.action('utilities:tiktok:nodesc', toggleNoDesc);
 }
 
 async function handleTextInput(ctx, text) {
@@ -121,17 +199,12 @@ async function handleTextInput(ctx, text) {
   const processingMsg = await sendProcessingMessage(ctx, '⏳ Ищу видео без водяного знака...');
 
   try {
-    const { videoUrl, title } = await resolveVideo(pageUrl);
-    const buffer = await downloadVideoBuffer(videoUrl);
+    const { buffer, title } = await fetchTikTokVideo(pageUrl);
 
     await deleteProcessingMessage(ctx, processingMsg);
 
-    // полученное видео
-    const caption = title ? `${TITLE}\n\n ${escapeMarkdown(title.slice(0, 200))}\n\nПоделиться 👉 Telegram 👉 Toolkit` : TITLE;
-    await ctx.replyWithVideo(
-      { source: buffer, filename: `tiktok-${Date.now()}.mp4` },
-      { caption, parse_mode: 'Markdown', ...backOnly('main:utilities') },
-    );
+    await sendVideo(ctx, buffer, title);
+    rememberVideo(ctx.from.id, buffer, title);
     countOperation(ctx);
   } catch (err) {
     await deleteProcessingMessage(ctx, processingMsg);
@@ -145,4 +218,4 @@ function isTikTokLink(text) {
   return TIKTOK_URL_PATTERN.test(String(text || ''));
 }
 
-module.exports = { TOOL_NAME, registerActions, handleTextInput, isTikTokLink };
+module.exports = { TOOL_NAME, registerActions, handleTextInput, isTikTokLink, fetchTikTokVideo, extractTikTokUrl, TikTokError };

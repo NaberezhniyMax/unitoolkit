@@ -211,6 +211,32 @@ function funPress(action) {
   };
 }
 
+/* ------------------------------------------------------------- downloaders */
+
+const tiktok = lazy(() => require('../bot/tools/utilities/tiktokDownloader'));
+
+const tiktokRunner = {
+  botAction: 'utilities:tool:tiktokDownloader',
+  async run(ctx, input) {
+    const raw = String(input.url || input.text || '').trim();
+    if (!raw) throw new UserFacingError('Вставьте ссылку на видео TikTok.');
+    const pageUrl = tiktok().extractTikTokUrl(raw);
+    if (!pageUrl) throw new UserFacingError('Это не похоже на ссылку TikTok. Вставьте полный адрес видео.');
+
+    let video;
+    try {
+      video = await tiktok().fetchTikTokVideo(pageUrl);
+    } catch (err) {
+      if (err instanceof tiktok().TikTokError) throw new UserFacingError(err.message);
+      throw err;
+    }
+
+    // Без описания - чистое видео без подписи; иначе описание из TikTok идёт текстом рядом с файлом.
+    const caption = input.params.noDesc ? undefined : (video.title || '').slice(0, 300) || undefined;
+    await ctx.replyWithVideo({ source: video.buffer, filename: `tiktok-${Date.now()}.mp4` }, caption ? { caption } : {});
+  },
+};
+
 /* ----------------------------------------------------------------- map */
 
 const RUNNERS = {
@@ -350,8 +376,7 @@ const RUNNERS = {
   anycrap: funPress('fun:tool:anycrap'),
   excuse: { ...funCall('../bot/tools/fun/excuser', 'showExcuse'), botAction: 'fun:tool:excuser' },
   fact: { ...funCall('../bot/tools/fun/uselessFact', 'showFact'), botAction: 'fun:tool:uselessFact' },
-  steam: funPress('fun:tool:steamSales'),
-  epic: funPress('fun:tool:epicGames'),
+  dltt: tiktokRunner,
 };
 
 /** Инструменты, которые остаются в чате: toolId -> действие бота для deep link t_<id>. */
@@ -359,7 +384,8 @@ const BOT_ONLY_ACTIONS = {
   imeme: 'media:tool:memeGenerator',
   idem: 'media:tool:demotivator',
   mon: 'network:tool:websiteMonitor',
-  dltt: 'utilities:tool:tiktokDownloader',
+  steam: 'fun:tool:steamSales',
+  epic: 'fun:tool:epicGames',
   dlyt: 'utilities:tool:reelsDownloader',
 };
 
@@ -397,11 +423,16 @@ async function runTool(job) {
     await Promise.all(prepared.map((f) => cleanupWorkDir(f.workDir)));
   }
 
-  const { files, texts } = ctx.collect();
+  const collected = ctx.collect();
+  const { files } = collected;
+  // Служебные подсказки бота ("пришлите файл", "нажмите Назад") - не результат работы инструмента.
+  const texts = collected.texts.filter((t) => !PROMPT_TEXT.test(t.text));
   const failure = texts.find((t) => FAILURE_PREFIX.test(t.text));
   if (!files.length && failure) {
     const body = failure.text.replace(/^[^\n]*\n\n(?=\s*(?:⚠️|⚠|❌|🚧|🚫))/, ''); // без строки-заголовка
-    return { files: [], texts: [], error: stripMarkdown(body).replace(/^[⚠️❌🚧🚫\s]+/u, '') };
+    const message = stripMarkdown(body).replace(/^[⚠️❌🚧🚫\s]+/u, '');
+    // Названия переменных окружения пользователю ни к чему.
+    return { files: [], texts: [], error: /[A-Z]{3,}_[A-Z_]+/.test(message) ? 'Сервис временно недоступен. Попробуйте позже.' : message };
   }
   if (!files.length && !texts.length) {
     return { files: [], texts: [], error: 'Инструмент не вернул результат.' };
@@ -426,7 +457,18 @@ async function runTool(job) {
     return { files, texts: [...new Set(notes)].map((text) => ({ text, plain: true })), error: null };
   }
 
-  return { files: [], texts: texts.filter((t) => !FAILURE_PREFIX.test(t.text)), error: null };
+  // У развлекательных инструментов заголовок ("🥱 *Бесполезный факт*") уже есть на экране приложения.
+  const body = texts.filter((t) => !FAILURE_PREFIX.test(t.text))
+    .map((t) => (HEADLESS_TITLE_TOOLS.has(job.toolId) ? { ...t, text: stripTitleLine(t.text) } : t));
+  return { files: [], texts: body, error: null };
+}
+
+const PROMPT_TEXT = /^\s*(?:✏️|📎|📤|📥)|Нажмите ⬅ Назад|^\s*(?:Пришлите|Отправьте) (?:файл|ссылку|текст)/i;
+const HEADLESS_TITLE_TOOLS = new Set(['cat', 'anycrap', 'excuse', 'fact']);
+
+function stripTitleLine(text) {
+  const stripped = String(text).replace(/^[^\n]*\*[^*\n]+\*[^\n]*\n\n/, '');
+  return stripped.trim() ? stripped : text;
 }
 
 const GENERIC_SUCCESS = /операция выполнена успешно|успешно (объединены|разбит)/i;

@@ -193,7 +193,7 @@ async function process_(id) {
     const saved = finish({
       status: 'completed',
       result: JSON.stringify({
-        files: result.files.map((f) => ({ name: f.name, size: f.size, path: f.path })),
+        files: result.files.map((f) => ({ name: f.name, size: f.size, path: f.path, as: f.as || null })),
         texts: result.texts.map((t) => ({ text: String(t.text).slice(0, 8000), plain: Boolean(t.plain), markdown: !t.plain && t.parseMode === 'Markdown' })),
       }),
     });
@@ -291,6 +291,42 @@ function stopTaskSystem() {
   if (cleanupTimer) clearInterval(cleanupTimer);
 }
 
+// Как отправлять результат в чат: так же, как это делает сам бот (фото - фото, видео - видео и т.д.),
+// а не вложением. Тип приходит от инструмента (поле as), для старых результатов - по расширению.
+const PHOTO_EXT = new Set(['jpg', 'jpeg', 'png', 'webp']);
+const VIDEO_EXT = new Set(['mp4', 'mov']);
+const AUDIO_EXT = new Set(['mp3', 'm4a']);
+const TG_PHOTO_LIMIT = 10 * 1024 * 1024;
+
+function deliveryKind(file) {
+  const ext = path.extname(file.name || '').slice(1).toLowerCase();
+  const as = file.as;
+  if (as === 'photo' || (!as && PHOTO_EXT.has(ext))) return PHOTO_EXT.has(ext) && file.size <= TG_PHOTO_LIMIT ? 'photo' : 'document';
+  if (as === 'animation' || (!as && ext === 'gif')) return ext === 'gif' || ext === 'mp4' ? 'animation' : 'document';
+  if (as === 'video' || (!as && VIDEO_EXT.has(ext))) return VIDEO_EXT.has(ext) ? 'video' : 'document';
+  if (as === 'videoNote') return ext === 'mp4' ? 'videoNote' : 'document';
+  if (as === 'voice') return ['ogg', 'oga', 'opus'].includes(ext) ? 'voice' : 'document';
+  if (as === 'audio' || (!as && AUDIO_EXT.has(ext))) return AUDIO_EXT.has(ext) ? 'audio' : 'document';
+  return 'document';
+}
+
+const SEND_METHOD = { photo: 'sendPhoto', video: 'sendVideo', animation: 'sendAnimation', videoNote: 'sendVideoNote', voice: 'sendVoice', audio: 'sendAudio', document: 'sendDocument' };
+
+async function sendFileToChat(userId, file) {
+  const source = { source: file.path, filename: file.name };
+  const kind = deliveryKind(file);
+  if (kind !== 'document') {
+    try {
+      await botRef.telegram[SEND_METHOD[kind]](userId, source);
+      return;
+    } catch (err) {
+      // Telegram может не принять фото (размеры, формат) - тогда отправляем файлом, а не теряем результат.
+      console.warn(`send ${kind} failed, fallback to document:`, err.message);
+    }
+  }
+  await botRef.telegram.sendDocument(userId, source);
+}
+
 /** Отправляет результаты задачи в чат с ботом. */
 async function sendResultToChat(row) {
   if (!botRef) throw new Error('Бот недоступен');
@@ -298,7 +334,7 @@ async function sendResultToChat(row) {
   if (!result) throw new Error('Нет результата');
   for (const file of result.files || []) {
     // eslint-disable-next-line no-await-in-loop
-    await botRef.telegram.sendDocument(row.user_id, { source: file.path, filename: file.name });
+    await sendFileToChat(row.user_id, file);
   }
   for (const t of result.texts || []) {
     // eslint-disable-next-line no-await-in-loop
@@ -308,5 +344,5 @@ async function sendResultToChat(row) {
 
 module.exports = {
   ACTIVE, createTask, getTaskRow, listTaskRows, countActive, patchTask, serialize, enqueue, cancelTask, retryTask,
-  startTaskSystem, stopTaskSystem, sendResultToChat, cleanupExpired, previewKind, setBot,
+  startTaskSystem, stopTaskSystem, sendResultToChat, cleanupExpired, previewKind, setBot, deliveryKind,
 };

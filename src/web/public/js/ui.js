@@ -118,19 +118,21 @@ export function setMain(text, handler, { disabled = false } = {}) {
 
 const TABS = [['home', 'home', 'Главная'], ['tools', 'tools', 'Инструменты'], ['games', 'game', 'Игры'], ['profile', 'profile', 'Профиль']];
 
+/** Переключает нижнюю вкладку (закрывая открытые экраны) - то же, что нажатие в навигации. */
+export function goTab(next) {
+  if (next === state.tab && !state.stack.length) return;
+  navigate(() => {
+    if (state.stack.length) closeAllScreens();
+    state.tab = next;
+    renderNav(true);
+    renderMain();
+  });
+}
+
 export function renderNav(animateIcon = false) {
   $('#nav').innerHTML = TABS.map(([id, icon, label]) => `<button data-tab="${id}" aria-current="${state.tab === id}">${ic(icon)}${label}</button>`).join('');
   $('#nav').querySelectorAll('[data-tab]').forEach((button) => {
-    button.onclick = () => {
-      const next = button.dataset.tab;
-      if (next === state.tab && !state.stack.length) return;
-      navigate(() => {
-        if (state.stack.length) closeAllScreens();
-        state.tab = next;
-        renderNav(true);
-        renderMain();
-      });
-    };
+    button.onclick = () => goTab(button.dataset.tab);
   });
   if (animateIcon) {
     const icon = $(`#nav [data-tab="${state.tab}"] svg`);

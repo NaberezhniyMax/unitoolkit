@@ -1,6 +1,7 @@
 const { getDb } = require('./db');
 const { DEFAULT_CITIES } = require('../content/cities');
 const { DEFAULT_HANGMAN_WORDS } = require('../content/hangmanWords');
+const { DEFAULT_WORDLE_WORDS } = require('../content/wordleWords');
 const { DEFAULT_TRUTH_QUESTIONS, DEFAULT_DARE_QUESTIONS } = require('../content/truthOrDare');
 
 // Реестр редактируемых словарей контента. Каждый словарь - простой список строк, хранится
@@ -16,6 +17,11 @@ const CONTENT_DEFS = {
     defaults: DEFAULT_HANGMAN_WORDS,
     label: '🪢 Слова (Виселица)',
     gameLabel: 'Виселица',
+  },
+  wordleWords: {
+    defaults: DEFAULT_WORDLE_WORDS,
+    label: '🔤 Слова (Вордл, 5 букв)',
+    gameLabel: 'Вордл (Mini App)',
   },
   truth: {
     defaults: DEFAULT_TRUTH_QUESTIONS,

@@ -10,7 +10,7 @@ const now = () => Date.now();
 const MIN = 60000;
 
 const me = {
-  id: 786419802, name: 'Демо-пользователь', username: '@demo', lang: 'ru', role: 'admin', isAdmin: true, balance: 5500,
+  id: 786419802, name: 'Демо-пользователь', username: '@demo', photoUrl: null, lang: 'ru', role: 'admin', isAdmin: true, balance: 5500,
   accrual: { amount: 500, msUntilNext: 3 * 60 * MIN + 12 * MIN }, stats: { actions: 214, operations: 63 },
 };
 
@@ -44,6 +44,7 @@ const sections = [
 const content = {
   cities: { label: '🏙 Города', items: ['Москва', 'Киев', 'Харьков', 'Лондон', 'Париж'] },
   hangmanWords: { label: '🪢 Слова (Виселица)', items: ['ПРОГРАММА', 'КОМПЬЮТЕР', 'ТЕЛЕФОН'] },
+  wordleWords: { label: '🔤 Слова (Вордл, 5 букв)', items: ['книга', 'дождь', 'ложка'] },
   truth: { label: '🙈 Правда - вопросы', items: ['Что самое неловкое вы делали на людях?'] },
   dare: { label: '🔥 Действие - задания', items: ['Спойте припев любой песни'] },
 };
@@ -85,7 +86,7 @@ export const demoApi = {
   async config() {
     await wait(100);
     return {
-      version: '2.8.0-demo', bot: 'toolkit_tgbot', maxUploadMb: 100, storageMinutes: 15, maxFilesPerTask: 10, links: { dev: '', log: '', tos: '', priv: '' },
+      version: '2.8.0-demo', bot: 'toolkit_tgbot', maxUploadMb: 100, storageMinutes: 15, maxFilesPerTask: 10, links: { dev: 'https://telegra.ph/DevBlog-08-11', log: 'https://telegra.ph/Changelog-08-15-12', tos: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11', priv: 'https://telegra.ph/Privacy-Policy-Toolkit-08-11' },
       serverTools: null, // null = в демо любой "серверный" инструмент считается доступным
       disabledTools: [],
       commands: [['/tomp3', 'Видео или голосовое в MP3'], ['/cat', 'Случайный котик'], ['/caesar', 'Шифр Цезаря: /caesar +3 текст'], ['/toupper', 'ВЕРХНИЙ РЕГИСТР']],
@@ -128,6 +129,51 @@ export const demoApi = {
   },
   async deleteTask(id) { const i = tasks.findIndex((x) => x.id === id); if (i >= 0) tasks.splice(i, 1); return { ok: true }; },
   async sendTask() { await wait(300); return { ok: true }; },
+
+  async view(toolId, tab) {
+    await wait(350);
+    const sample = (n, extra) => Array.from({ length: n }, (_, i) => ({ title: `Демо-игра ${i + 1}`, price: `$${(4.99 + i).toFixed(2)}`, oldPrice: `$${(14.99 + i * 2).toFixed(2)}`, discount: 50 + i, url: 'https://store.steampowered.com/', ...extra }));
+    if (toolId === 'epic' && tab === 'free') return { items: [{ title: 'Демо: бесплатно сейчас', price: 'Бесплатно', free: true, note: 'Успейте забрать до 20.11', url: 'https://store.epicgames.com/' }, { title: 'Демо: скоро', upcoming: true, note: 'Станет бесплатной 21.11 - 28.11', url: 'https://store.epicgames.com/' }], updatedAt: now() };
+    return { items: sample(6), updatedAt: now() };
+  },
+
+  games: {
+    async wallet() { return { balance: me.balance, minBet: 10, presets: [10, 50, 100, 500], accrual: me.accrual }; },
+    async claim() { me.balance = 1000; return { balance: 1000 }; },
+    async wordleNew() { const words = ['книга', 'дождь', 'ложка', 'метро']; return { token: `demo:${words[Math.floor(Math.random() * words.length)]}:0`, length: 5, maxTries: 6 }; },
+    async wordleGuess(token, guess) {
+      const [, answer, t] = token.split(':');
+      const g = String(guess).toLowerCase();
+      if (!/^[а-я]{5}$/.test(g)) throw new ApiError('Нужно слово из 5 русских букв.', 422, 'invalid_word');
+      const marks = [...g].map((ch, i) => (ch === answer[i] ? 'correct' : answer.includes(ch) ? 'present' : 'absent'));
+      const tries = Number(t) + 1;
+      const solved = g === answer;
+      const done = solved || tries >= 6;
+      return { marks, tries, solved, done, answer: done ? answer : null, token: done ? null : `demo:${answer}:${tries}` };
+    },
+    async slotsPaytable() { return { symbols: [['7️⃣', 50], ['💎', 20], ['🔔', 10], ['🍇', 5], ['🍋', 3], ['🍒', 2]].map(([icon, payout]) => ({ icon, payout })) }; },
+    async slotsSpin(bet) {
+      if (!Number.isInteger(Number(bet)) || bet < 10 || bet > me.balance) throw new ApiError('Некорректная ставка.', 400, 'bad_request');
+      const icons = ['🍒', '🍋', '🍇', '🔔', '💎', '7️⃣'];
+      const reels = [0, 1, 2].map(() => icons[Math.floor(Math.random() * icons.length)]);
+      const same = new Set(reels).size;
+      const kind = same === 1 ? 'jackpot' : same === 2 ? 'push' : 'lose';
+      const delta = kind === 'jackpot' ? bet * 5 - bet : kind === 'push' ? 0 : -bet;
+      me.balance += delta;
+      return { reels, kind, bet, delta, balance: me.balance };
+    },
+    async bjState() { return { status: 'idle', balance: me.balance }; },
+    async bjDeal() { throw new ApiError('Блэкджек доступен только при подключении к серверу.', 501, 'demo'); },
+    async bjHit() { throw new ApiError('Блэкджек доступен только при подключении к серверу.', 501, 'demo'); },
+    async bjStand() { throw new ApiError('Блэкджек доступен только при подключении к серверу.', 501, 'demo'); },
+    async tod(mode) { const m = mode || (Math.random() < 0.5 ? 'truth' : 'dare'); return { mode: m, text: m === 'truth' ? content.truth.items[0] : content.dare.items[0] }; },
+    async citiesMove(city, letter) {
+      const first = String(city).trim().toLowerCase()[0];
+      if (letter && first !== String(letter).toLowerCase()) return { ok: false, reason: `Город должен начинаться на букву «${String(letter).toUpperCase()}».` };
+      return { ok: true, city, bot: 'Астрахань', nextLetter: 'Н' };
+    },
+    async citiesHint() { return { hint: 'Новосибирск' }; },
+  },
 
   admin: {
     async overview() { adminOnly(); return { users: users.length, active24h: 2, premium: 1, blocked: 1, errorsNew: 4, feedbackNew: 1, tasks24h: tasks.length, tasksActive: tasks.filter((t) => ['queued', 'processing'].includes(t.status)).length }; },

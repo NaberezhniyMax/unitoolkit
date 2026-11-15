@@ -50,6 +50,23 @@ const IC = {
 
 export const ic = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[name] || ''}</svg>`;
 
+/**
+ * Аватарка пользователя: фото из Telegram (initData.photo_url), а если его нет или оно не загрузилось - буква имени.
+ * После вставки в DOM вызовите bindAvatars(корень): CSP запрещает inline-обработчики onerror.
+ */
+export function avatarHtml(me, size = 36, cls = '') {
+  const initial = esc(((me?.name || 'Г').trim()[0] || 'Г').toUpperCase());
+  const photo = me?.photoUrl ? `<img src="${esc(me.photoUrl)}" alt="" referrerpolicy="no-referrer" loading="lazy" draggable="false">` : '';
+  return `<span class="avatar ${cls}" style="--s:${size}px" data-avatar>${photo}<i>${initial}</i></span>`;
+}
+
+export function bindAvatars(root = document) {
+  root.querySelectorAll('[data-avatar] img').forEach((img) => {
+    if (img.complete && img.naturalWidth === 0) img.remove();
+    else img.addEventListener('error', () => img.remove(), { once: true });
+  });
+}
+
 export function fmtSize(bytes) {
   if (!bytes) return '0 КБ';
   if (bytes >= 1073741824) return `${(bytes / 1073741824).toFixed(1).replace('.', ',')} ГБ`;

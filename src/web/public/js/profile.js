@@ -1,8 +1,8 @@
 import { api } from './api.js';
 import { state } from './state.js';
-import { $, $$, esc, ic, fmtNum, fmtDuration } from './util.js';
+import { $, $$, esc, ic, fmtNum, fmtDuration, avatarHtml, bindAvatars } from './util.js';
 import { applyTheme, pushScreen, popScreen, navigate, refreshMain, toast } from './ui.js';
-import { deepLink, openExternal } from './links.js';
+import { openExternal } from './links.js';
 import { openAdminPanel } from './admin.js';
 
 /* Профиль, настройки приложения и вход в админ-панель (только для администраторов). */
@@ -32,14 +32,13 @@ function accrualText() {
 
 export function renderProfile() {
   const me = state.me || { name: 'Гость', username: '', balance: 0 };
-  const initial = (me.name || 'Г')[0].toUpperCase();
   const theme = localStorage.getItem('theme') || 'dark';
   const cfg = state.config || {};
 
   $('#main').innerHTML = `
     <h2>Профиль</h2>
     <div class="profile-card" id="profile-card">
-      <div class="av">${esc(initial)}</div>
+      ${avatarHtml(me, 64)}
       <div class="gr">
         <b>${esc(me.name)}</b>
         <small>${esc(me.username || '-')}</small>
@@ -79,11 +78,10 @@ export function renderProfile() {
 
     <h2>Ссылки</h2>
     <div class="list">
-      <button class="li" data-link="dev">${ic('info')}<span class="gr"><b>DevBlog</b><small>Новости разработки</small></span>${ic('ext')}</button>
-      <button class="li" data-link="log">${ic('clock')}<span class="gr"><b>Что нового</b><small>История изменений</small></span>${ic('ext')}</button>
-      <button class="li" data-link="tos">${ic('doc')}<span class="gr"><b>Условия использования</b></span>${ic('ext')}</button>
-      <button class="li" data-link="priv">${ic('doc')}<span class="gr"><b>Конфиденциальность</b></span>${ic('ext')}</button>
-      <button class="li" data-bot>${ic('bot')}<span class="gr"><b>Открыть Telegram-бота</b><small>@${esc(cfg.bot || '')}</small></span>${ic('ext')}</button>
+      <button class="li" data-link="dev">${ic('info')}<span class="gr"><b>Блог разработки</b><small>Новости разработки</small></span>${ic('ext')}</button>
+      <button class="li" data-link="log">${ic('clock')}<span class="gr"><b>Список изменений</b><small>История обновлений</small></span>${ic('ext')}</button>
+      <button class="li" data-link="tos">${ic('doc')}<span class="gr"><b>Условия использования</b><small>Ru / En</small></span>${ic('ext')}</button>
+      <button class="li" data-link="priv">${ic('lock')}<span class="gr"><b>Политика конфиденциальности</b><small>Ru / En</small></span>${ic('ext')}</button>
     </div>`;
 
   $('#profile-card').onclick = () => navigate(() => pushScreen('Профиль', renderProfileDetail));
@@ -94,7 +92,7 @@ export function renderProfile() {
   };
   $('[data-admin]', $('#main'))?.addEventListener('click', openAdminPanel);
   $$('[data-link]', $('#main')).forEach((b) => { b.onclick = () => openExternal(cfg.links?.[b.dataset.link]); });
-  $('[data-bot]', $('#main')).onclick = () => deepLink('');
+  bindAvatars($('#main'));
 
   // Баланс мог измениться (начисления, правки админа) - тихо обновляем при открытии вкладки.
   reloadMe().then((changed) => { if (changed && state.tab === 'profile' && !state.stack.length) refreshMain(); });
@@ -102,10 +100,9 @@ export function renderProfile() {
 
 function renderProfileDetail(content) {
   const me = state.me;
-  const initial = (me.name || 'Г')[0].toUpperCase();
   content.innerHTML = `
     <div class="card" style="align-items:center;text-align:center">
-      <div class="av" style="width:80px;height:80px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:32px;font-weight:700">${esc(initial)}</div>
+      ${avatarHtml(me, 80)}
       <b style="font-size:20px">${esc(me.name)}</b>
       <small style="color:var(--hint)">${esc(me.username || '-')}</small>
       ${roleTag(me.role)}
@@ -131,5 +128,6 @@ function renderProfileDetail(content) {
     </div>
     <button class="btn alt" id="profile-back">Назад</button>`;
   content.querySelector('#profile-back').onclick = () => popScreen();
+  bindAvatars(content);
   reloadMe().then((changed) => { if (changed) toast('Данные профиля обновлены'); });
 }

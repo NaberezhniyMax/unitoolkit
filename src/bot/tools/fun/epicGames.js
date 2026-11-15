@@ -59,6 +59,59 @@ function formatDate(iso) {
   return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
 }
 
+/** Скидки Epic Games без привязки к Telegram (для Mini App). */
+async function fetchDealItems() {
+  const payload = await fetchJson(GRAPHQL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query: DEALS_QUERY,
+      variables: { allowCountries: 'US', category: 'games/edition/base', count: DEALS_SCAN_COUNT, country: 'US', locale: 'ru', sortBy: 'relevance', sortDir: 'DESC', start: 0 },
+    }),
+  });
+  const elements = payload?.data?.Catalog?.searchStore?.elements || [];
+  const discounted = elements
+    .filter((el) => el.price?.totalPrice && el.price.totalPrice.discount > 0 && el.price.totalPrice.discountPrice > 0)
+    .sort((a, b) => b.price.totalPrice.discount - a.price.totalPrice.discount)
+    .slice(0, RESULTS_COUNT);
+  if (!discounted.length) throw new FunApiError('Скидок сейчас не нашлось.');
+
+  return discounted.map((el) => {
+    const price = el.price.totalPrice;
+    const cur = price.currencyCode === 'USD' ? '$' : `${price.currencyCode || ''} `;
+    return {
+      title: String(el.title || 'Без названия'),
+      price: `${cur}${(price.discountPrice / 100).toFixed(2)}`,
+      oldPrice: `${cur}${(price.originalPrice / 100).toFixed(2)}`,
+      discount: price.originalPrice > 0 ? Math.round((1 - price.discountPrice / price.originalPrice) * 100) : 0,
+      url: buildStoreUrl(el) || '',
+    };
+  });
+}
+
+/** Бесплатные игры Epic: текущие раздачи и анонсы. */
+async function fetchFreeItems() {
+  const payload = await fetchJson(FREE_GAMES_URL);
+  const elements = payload?.data?.Catalog?.searchStore?.elements || [];
+  const freeNow = elements.filter(isCurrentlyFree);
+  const upcoming = elements.filter((el) => !isCurrentlyFree(el) && getUpcomingOffer(el));
+  if (!freeNow.length && !upcoming.length) throw new FunApiError('Сейчас нет данных о бесплатных играх.');
+
+  const items = [];
+  freeNow.forEach((el) => {
+    const offer = (el.promotions?.promotionalOffers || []).flatMap((g) => g.promotionalOffers || [])[0];
+    const until = offer ? formatDate(offer.endDate) : null;
+    items.push({ title: String(el.title || 'Без названия'), price: 'Бесплатно', free: true, note: until ? `Успейте забрать до ${until}` : 'Бесплатно сейчас', url: buildStoreUrl(el) || '' });
+  });
+  upcoming.forEach((el) => {
+    const offer = getUpcomingOffer(el);
+    const from = offer ? formatDate(offer.startDate) : null;
+    const to = offer ? formatDate(offer.endDate) : null;
+    items.push({ title: String(el.title || 'Без названия'), price: '', upcoming: true, note: from && to ? `Станет бесплатной ${from} - ${to}` : 'Скоро', url: buildStoreUrl(el) || '' });
+  });
+  return items;
+}
+
 async function showCategoryMenu(ctx) {
   await ctx.editMessageText(`${TITLE}\n\nВыберите раздел:`, {
     parse_mode: 'Markdown',
@@ -225,4 +278,4 @@ function registerActions(bot) {
   });
 }
 
-module.exports = { TOOL_NAME, registerActions };
+module.exports = { TOOL_NAME, registerActions, fetchDealItems, fetchFreeItems };

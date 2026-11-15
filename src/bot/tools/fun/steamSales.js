@@ -75,6 +75,36 @@ function formatItem(item) {
   return lines.join('\n');
 }
 
+/** Позиции категории без привязки к Telegram: нужны и боту, и Mini App. */
+async function fetchCategoryItems(categoryKey) {
+  const config = CATEGORIES[categoryKey];
+  if (!config) throw new FunApiError('Неизвестная категория.');
+
+  const payload = await fetchJson(API_URL);
+  const root = payload?.[config.sourceKey] ? payload : payload?.data;
+  const section = root?.[config.sourceKey];
+  let items = Array.isArray(section?.items) ? section.items : [];
+
+  if (typeof config.filter === 'function') items = items.filter(config.filter);
+  if (typeof config.sort === 'function') items = [...items].sort(config.sort);
+  items = items.slice(0, ITEMS_COUNT);
+  if (!items.length) throw new FunApiError('Ничего не нашлось в этой категории.');
+
+  return items.map((item) => {
+    const prefix = item.currency === 'USD' ? '$' : `${item.currency || ''} `;
+    const final = typeof item.final_price === 'number' ? item.final_price : null;
+    const discount = item.discounted ? Number(item.discount_percent) || 0 : 0;
+    return {
+      title: String(item.name || 'Без названия'),
+      free: final === 0,
+      price: final === null ? '' : (final === 0 ? 'Бесплатно' : `${prefix}${(final / 100).toFixed(2)}`),
+      oldPrice: discount && typeof item.original_price === 'number' ? `${prefix}${(item.original_price / 100).toFixed(2)}` : '',
+      discount,
+      url: item.id ? `https://store.steampowered.com/app/${item.id}` : '',
+    };
+  });
+}
+
 async function showCategoryMenu(ctx) {
   await ctx.editMessageText(`${TITLE}\n\nВыберите категорию:`, {
     parse_mode: 'Markdown',
@@ -129,4 +159,4 @@ function registerActions(bot) {
   });
 }
 
-module.exports = { TOOL_NAME, registerActions };
+module.exports = { TOOL_NAME, registerActions, fetchCategoryItems, CATEGORY_KEYS: Object.keys(CATEGORIES) };

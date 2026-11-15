@@ -13,6 +13,8 @@ const { loadCatalog, isToolEnabled, disabledToolIds, serverToolIds } = require('
 const { sanitizeParams } = require('../params');
 const { botActionFor } = require('../toolRunners');
 const tasks = require('../tasks');
+const { hasView, loadView } = require('../viewData');
+const { createGamesRouter } = require('./games');
 const { writeZip } = require('../zip');
 const { COMMAND_GROUPS, TEXT_COMMAND_GROUPS } = require('../../content/commandsContent');
 const { rateLimit } = require('../rateLimit');
@@ -73,6 +75,7 @@ function createApiRouter(bot) {
       id: user.id,
       name: [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Гость',
       username: user.username ? `@${user.username}` : null,
+      photoUrl: /^https:\/\/[^\s"'<>]+$/.test(String(user.photo_url || '')) ? user.photo_url : null,
       lang: user.language_code || 'ru',
       role: roleOf(row, user),
       isAdmin: req.auth.isAdmin,
@@ -266,6 +269,24 @@ function createApiRouter(bot) {
     } catch (err) {
       console.error('send to chat error:', err.message);
       return fail(res, 502, 'Не удалось отправить в чат. Откройте чат с ботом и нажмите «Старт».', 'send_failed');
+    }
+  });
+
+  router.use('/games', createGamesRouter());
+
+  /* ----------------------------------------------- витрины (Steam / Epic) */
+
+  const viewLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, key: (req) => `view:${req.auth.user.id}`, message: 'Слишком часто. Подождите минуту.' });
+  router.get('/view/:toolId/:tab', viewLimiter, async (req, res) => {
+    const tool = loadCatalog().byId.get(req.params.toolId);
+    if (!tool || tool.runner !== 'view' || !hasView(tool.id)) return fail(res, 404, 'Раздел не найден.', 'not_found');
+    if (!req.auth.isAdmin && !isToolEnabled(tool)) return fail(res, 403, 'Раздел временно отключён администратором.', 'disabled');
+    try {
+      const data = await loadView(tool.id, req.params.tab, { force: req.query.refresh === '1' });
+      return res.json({ tab: req.params.tab, items: data.items, updatedAt: data.at, stale: Boolean(data.stale) });
+    } catch (err) {
+      if (err.status === 404) return fail(res, 404, err.message, 'not_found');
+      return fail(res, 502, err.message || 'Не удалось получить данные.', 'upstream');
     }
   });
 

@@ -2189,6 +2189,94 @@
    "placeholder": "https://example.com"
   },
   {
+   "id": "dltt",
+   "name": "Скачать видео TikTok",
+   "cat": "uti",
+   "desc": "Скачивает видео из TikTok без водяного знака. Можно отправить без описания.",
+   "input": "url",
+   "runner": "server",
+   "synonyms": [
+    "tiktok",
+    "скачать"
+   ],
+   "placeholder": "Ссылка на TikTok",
+   "params": [
+    {
+     "key": "noDesc",
+     "label": "Без описания",
+     "type": "toggle",
+     "def": false
+    }
+   ]
+  },
+  {
+   "id": "dlyt",
+   "name": "Скачать Instagram / YouTube",
+   "cat": "uti",
+   "desc": "Скачивает Reels, Shorts и видео YouTube. Работает в чате с ботом.",
+   "input": "url",
+   "runner": "bot",
+   "synonyms": [
+    "instagram",
+    "youtube",
+    "reels",
+    "shorts"
+   ],
+   "placeholder": "Ссылка на видео"
+  },
+  {
+   "id": "steam",
+   "name": "Скидки в Steam",
+   "cat": "uti",
+   "desc": "Популярное, большие скидки, новинки и игры до $10.",
+   "input": "none",
+   "runner": "view",
+   "synonyms": [
+    "steam",
+    "скидки"
+   ],
+   "tabs": [
+    {
+     "id": "popular",
+     "label": "🔥 Популярные"
+    },
+    {
+     "id": "bigDiscounts",
+     "label": "💰 Скидки"
+    },
+    {
+     "id": "newReleases",
+     "label": "🆕 Новинки"
+    },
+    {
+     "id": "under10",
+     "label": "🎯 До $10"
+    }
+   ]
+  },
+  {
+   "id": "epic",
+   "name": "Epic Games: раздачи и скидки",
+   "cat": "uti",
+   "desc": "Бесплатные игры и скидки Epic Games Store.",
+   "input": "none",
+   "runner": "view",
+   "synonyms": [
+    "epic",
+    "раздачи"
+   ],
+   "tabs": [
+    {
+     "id": "free",
+     "label": "🎁 Бесплатные"
+    },
+    {
+     "id": "deals",
+     "label": "🔥 Скидки"
+    }
+   ]
+  },
+  {
    "id": "qr",
    "name": "Создать QR-код",
    "cat": "uti",
@@ -2266,58 +2354,6 @@
     "факт",
     "fact"
    ]
-  },
-  {
-   "id": "steam",
-   "name": "Скидки в Steam",
-   "cat": "uti",
-   "desc": "Показывает скидки в Steam.",
-   "input": "none",
-   "runner": "server",
-   "synonyms": [
-    "steam",
-    "скидки"
-   ]
-  },
-  {
-   "id": "epic",
-   "name": "Epic Games: раздачи и скидки",
-   "cat": "uti",
-   "desc": "Показывает раздачи и скидки Epic Games.",
-   "input": "none",
-   "runner": "server",
-   "synonyms": [
-    "epic",
-    "раздачи"
-   ]
-  },
-  {
-   "id": "dltt",
-   "name": "Скачать видео TikTok",
-   "cat": "uti",
-   "desc": "Скачивает видео из TikTok без водяного знака. Работает в чате с ботом.",
-   "input": "url",
-   "runner": "bot",
-   "synonyms": [
-    "tiktok",
-    "скачать"
-   ],
-   "placeholder": "Ссылка на TikTok"
-  },
-  {
-   "id": "dlyt",
-   "name": "Скачать Instagram / YouTube",
-   "cat": "uti",
-   "desc": "Скачивает Reels, Shorts и видео YouTube. Работает в чате с ботом.",
-   "input": "url",
-   "runner": "bot",
-   "synonyms": [
-    "instagram",
-    "youtube",
-    "reels",
-    "shorts"
-   ],
-   "placeholder": "Ссылка на видео"
   }
  ]
 }
