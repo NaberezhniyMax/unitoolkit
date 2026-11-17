@@ -139,6 +139,8 @@ export const demoApi = {
 
   durak: new Proxy({}, { get: () => async () => { throw new ApiError('Дурак доступен только при подключении к серверу.', 501, 'demo'); } }),
 
+  pvp: new Proxy({}, { get: () => async () => { throw new ApiError('Эта игра доступна только при подключении к серверу.', 501, 'demo'); } }),
+
   games: {
     async wallet() { return { balance: me.balance, minBet: 10, presets: [10, 50, 100, 500], accrual: me.accrual }; },
     async wordleHint(token) {

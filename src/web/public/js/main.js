@@ -15,6 +15,10 @@ applyTheme(); // сразу, чтобы не мигала светлая тем�
 
 const params = new URLSearchParams(window.location.search);
 
+/* Вне Telegram приложение недоступно: вместо интерфейса - страница-пасхалка (egg.html).
+   Параметр ?demo=1 оставлен только для локальной отладки интерфейса без бота. */
+const toEasterEgg = () => { window.location.replace('egg.html'); };
+
 function showBoot(html) {
   $('#nav').innerHTML = '';
   $('#main').innerHTML = html;
@@ -38,12 +42,11 @@ async function connect() {
     return;
   } catch (err) {
     if (state.demo) throw err;
-    // Вне Telegram (обычный браузер) и без сервера: показываем интерфейс в демо-режиме.
-    if (!inTelegram && (err.code === 'network' || err.status === 401)) {
-      setApi(demoApi);
-      state.demo = true;
-      [state.me, state.config] = await Promise.all([api.me(), api.config()]);
-      return;
+    // Вне Telegram (обычный браузер, нет подписи initData): никакого интерфейса, только пасхалка.
+    if (!inTelegram && (err.code === 'network' || err.status === 401 || err.status === 403)) {
+      const redirect = new Error('redirect');
+      redirect.code = 'egg';
+      throw redirect;
     }
     throw err;
   }
@@ -65,16 +68,24 @@ function openStartTool() {
     import('./games/durak.js').then((m) => setTimeout(() => m.joinByInvite(invite.toUpperCase()), 350));
     return;
   }
+  // приглашения в крестики-нолики (ttt_КОД) и морской бой (bs_КОД)
+  const pvp = startParam.match(/^(ttt|bs)_([A-Za-z0-9]{4,8})$/);
+  if (pvp) {
+    import('./games/pvp.js').then((m) => setTimeout(() => m.joinPvpInvite(pvp[1], pvp[2].toUpperCase()), 350));
+    return;
+  }
   const wanted = params.get('tool') || startParam;
   if (wanted && byId(wanted)) setTimeout(() => openTool(wanted), 350);
 }
 
 async function boot() {
-  showBoot('<div class="center-box"><div class="spinner"></div><p>Загрузка…</p></div>');
+  // вне Telegram не показываем никаких надписей - только спиннер до перехода на пасхалку
+  showBoot(`<div class="center-box"><div class="spinner"></div>${inTelegram || state.demo ? '<p>Загрузка…</p>' : ''}</div>`);
   try {
     state.catalog = await loadCatalog();
     await connect();
   } catch (err) {
+    if (err.code === 'egg') { toEasterEgg(); return; }
     showBoot(`
       <div class="center-box">
         <div class="big">😕</div>

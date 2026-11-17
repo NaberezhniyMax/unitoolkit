@@ -104,6 +104,17 @@ export const realApi = {
     rematch: (code) => request('POST', `/durak/rooms/${code}/rematch`),
     action: (code, action) => request('POST', `/durak/rooms/${code}/action`, action),
   },
+  // игры на двоих: type = 'ttt' (крестики-нолики) или 'bs' (морской бой)
+  pvp: {
+    mine: (type) => request('GET', `/pvp/${type}/mine`),
+    create: (type) => request('POST', `/pvp/${type}/rooms`),
+    solo: (type, skill) => request('POST', `/pvp/${type}/solo`, { skill }),
+    poll: (type, code, since, signal) => request('GET', `/pvp/${type}/rooms/${code}${query({ since })}`, undefined, signal),
+    join: (type, code) => request('POST', `/pvp/${type}/rooms/${code}/join`),
+    leave: (type, code) => request('POST', `/pvp/${type}/rooms/${code}/leave`),
+    rematch: (type, code) => request('POST', `/pvp/${type}/rooms/${code}/rematch`),
+    action: (type, code, action) => request('POST', `/pvp/${type}/rooms/${code}/action`, action),
+  },
   games: {
     wallet: () => request('GET', '/games/wallet'),
     wordleNew: () => request('POST', '/games/wordle/new'),

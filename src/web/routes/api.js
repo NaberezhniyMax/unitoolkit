@@ -16,6 +16,7 @@ const tasks = require('../tasks');
 const { hasView, loadView } = require('../viewData');
 const { createGamesRouter } = require('./games');
 const { createDurakRouter } = require('./durak');
+const { createPvpRouter } = require('./pvp');
 const { writeZip } = require('../zip');
 const { COMMAND_GROUPS, TEXT_COMMAND_GROUPS } = require('../../content/commandsContent');
 const { rateLimit } = require('../rateLimit');
@@ -291,6 +292,7 @@ function createApiRouter(bot) {
 
   router.use('/games', createGamesRouter());
   router.use('/durak', createDurakRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
+  router.use('/pvp', createPvpRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
 
   /* ----------------------------------------------- витрины (Steam / Epic) */
 

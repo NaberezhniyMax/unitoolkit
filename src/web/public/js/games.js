@@ -4,6 +4,7 @@ import { $, $$, esc, fmtNum } from './util.js';
 import { pushScreen, navigate } from './ui.js';
 import { renderWordle } from './games/wordle.js';
 import { renderTicTacToe } from './games/tictactoe.js';
+import { renderBattleship } from './games/battleship.js';
 import { renderGuess } from './games/guess.js';
 import { renderSlots } from './games/slots.js';
 import { renderRoulette } from './games/roulette.js';
@@ -22,7 +23,7 @@ const GROUPS = [
       { id: 'wordle', icon: '🔤', title: 'Вордл', desc: 'Угадайте слово из 5 букв за 6 попыток', render: renderWordle },
       { id: 'cities', icon: '🏙', title: 'Города', desc: 'Назовите город на последнюю букву', render: renderCities },
       { id: 'guess', icon: '🔢', title: 'Угадай число', desc: 'От 1 до 100 за 7 попыток', render: renderGuess },
-      { id: 'ttt', icon: '❌', title: 'Крестики-нолики', desc: 'Партия против бота', render: renderTicTacToe },
+      { id: 'ttt', icon: '❌', title: 'Крестики-нолики', desc: 'Против бота или друга по ссылке', render: renderTicTacToe },
     ],
   },
   {
@@ -36,6 +37,7 @@ const GROUPS = [
   {
     title: 'Для компании',
     games: [
+      { id: 'bs', icon: '⚓', title: 'Морской бой', desc: 'С ботом или с другом по ссылке', render: renderBattleship },
       { id: 'durak', icon: '🃏', title: 'Дурак подкидной', desc: 'С друзьями по ссылке или с ботами', render: renderDurakMenu },
       { id: 'tod', icon: '🎭', title: 'Правда или действие', desc: 'Вопросы и задания для друзей', render: renderTod },
     ],
