@@ -17,6 +17,8 @@ data/errorLogs.json
 data/feedback.json
 data/toolAvailability.json
 
+
+
 # Runtime data
 pids
 *.pid
@@ -150,3 +152,17 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# SQLite database and backups
+data/*.db*
+data/*.sqlite*
+
+# Migrated legacy data
+data/*.migrated
+
+# Legacy JSON data
+data/content-cities.json
+data/content-hangmanWords.json
+data/errorLogs.json
+data/feedback.json
+data/toolAvailability.json
