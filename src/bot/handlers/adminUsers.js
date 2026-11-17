@@ -25,7 +25,7 @@ const ROLES = {
 
 function roleOf(user) {
   if (isAdminId(user.id)) return ROLES.admin;
-  if (user.isPremium) return ROLES.premium;
+  if (user.roleOverride === 'premium') return ROLES.premium;
   return ROLES.default;
 }
 
@@ -75,7 +75,7 @@ async function showUsers(ctx, requestedPage) {
       ? pageUsers.map((u, i) => formatUser(u, start + i + 1)).join('\n\n')
       : '<i>Пока нет данных - статистика собирается по мере использования бота.</i>',
     '',
-    '<i>🔴 админ · 🩷 Telegram Premium · ⚪ обычный · 🚫 заблокировал бота</i>',
+    '<i>🔴 админ · 🩷 Premium · ⚪ обычный · 🚫 заблокировал бота</i>',
   ].join('\n');
 
   const rows = [];

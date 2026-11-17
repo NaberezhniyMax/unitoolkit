@@ -2,10 +2,10 @@ const { getDb } = require('./db');
 
 const STARTING_BALANCE = 1000;
 
-// Пассивное начисление: раз в ACCRUAL_INTERVAL_MS на баланс капает ACCRUAL_AMOUNT.
+// Пассивное начисление: раз в ACCRUAL_INTERVAL_MS (4 часа) на баланс капает ACCRUAL_AMOUNT.
 // Начисляется "лениво" при обращении к балансу (а не фоновым таймером), поэтому ничего
 // не теряется при перезапуске бота.
-const ACCRUAL_INTERVAL_MS = 5 * 60 * 60 * 1000;
+const ACCRUAL_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const ACCRUAL_AMOUNT = 500;
 
 // Начисление идёт только пока пользователь активен: если он не совершал действий дольше

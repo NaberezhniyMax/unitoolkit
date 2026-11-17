@@ -2205,7 +2205,8 @@
      "key": "noDesc",
      "label": "Без описания",
      "type": "toggle",
-     "def": false
+     "def": false,
+     "checkbox": true
     }
    ]
   },
@@ -2213,16 +2214,34 @@
    "id": "dlyt",
    "name": "Скачать Instagram / YouTube",
    "cat": "uti",
-   "desc": "Скачивает Reels, Shorts и видео YouTube. Работает в чате с ботом.",
+   "desc": "Скачивает Instagram Reels, YouTube Shorts, видео и музыку (MP3) с YouTube.",
    "input": "url",
-   "runner": "bot",
+   "runner": "server",
    "synonyms": [
     "instagram",
     "youtube",
     "reels",
     "shorts"
    ],
-   "placeholder": "Ссылка на видео"
+   "placeholder": "Ссылка на Instagram или YouTube",
+   "params": [
+    {
+     "key": "mode",
+     "label": "Для обычной ссылки YouTube",
+     "type": "options",
+     "options": [
+      {
+       "v": "video",
+       "l": "Видео"
+      },
+      {
+       "v": "audio",
+       "l": "Музыка (MP3)"
+      }
+     ],
+     "def": "video"
+    }
+   ]
   },
   {
    "id": "steam",

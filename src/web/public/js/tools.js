@@ -7,6 +7,7 @@ import { api } from './api.js';
 import { renderHelp } from './help.js';
 import { allTasks, isActive, taskCard, bindTaskActions, openTaskDetail, openAllTasks, statusLabel, submitTask } from './tasks.js';
 import { CLIENT_TOOLS } from './clientTools.js';
+import { detect } from './smart.js';
 
 /* Главная, каталог инструментов и экран запуска инструмента. */
 
@@ -95,6 +96,15 @@ export function renderHome() {
 
     ${state.demo ? `<div class="banner info">${ic('info')}<span>Демо-режим: данные тестовые, сервер не подключён.</span></div>` : ''}
 
+    <section class="smart" aria-label="Умное поле">
+      <div class="smart-field">
+        <textarea id="smart-input" rows="1" maxlength="2000" placeholder="Вставьте ссылку или текст - подскажу, что с ним сделать" autocomplete="off" spellcheck="false"></textarea>
+        <button class="smart-btn" id="smart-paste" type="button" aria-label="Вставить из буфера">${ic('paste')}</button>
+        <button class="smart-btn" id="smart-clear" type="button" aria-label="Очистить" hidden>${ic('close')}</button>
+      </div>
+      <div class="smart-out" id="smart-out" aria-live="polite"></div>
+    </section>
+
     <div class="upload-zone" id="upload-zone">
       <div class="ic">${ic('upload')}</div>
       <h3>Загрузить файл</h3>
@@ -141,6 +151,7 @@ export function renderHome() {
     if (e.dataTransfer.files.length) handleHomeFiles(e.dataTransfer.files);
   });
 
+  bindSmartInput();
   $('#home-help').onclick = () => pushScreen('Помощь', renderHelp);
   $('#home-user').onclick = () => goTab('profile');
   bindAvatars($('#main'));
@@ -149,6 +160,54 @@ export function renderHome() {
   $$('[data-task]', $('#main')).forEach((b) => { b.onclick = () => openTaskDetail(b.dataset.task); });
   $('#all-tasks-btn')?.addEventListener('click', openAllTasks);
   bindTaskActions($('#main'));
+}
+
+let smartDraft = ''; // введённый текст переживает перерисовку главной (например, после обновления задач)
+
+function bindSmartInput() {
+  const input = $('#smart-input');
+  const out = $('#smart-out');
+  const clear = $('#smart-clear');
+  if (!input) return;
+  input.value = smartDraft;
+
+  const autosize = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 140)}px`; };
+
+  const paint = () => {
+    smartDraft = input.value;
+    clear.hidden = !input.value;
+    autosize();
+    const result = detect(input.value);
+    const items = result.suggestions.filter((s) => { const t = byId(s.toolId); return t && !isDisabled(t); });
+    if (!items.length) { out.innerHTML = ''; return; }
+    out.innerHTML = `
+      <div class="smart-kind"><span>Распознано:</span> <b>${esc(result.label)}</b></div>
+      <div class="smart-list">
+        ${items.slice(0, 6).map((s, i) => {
+    const t = byId(s.toolId);
+    return `<button class="sugg ${s.primary ? 'primary' : ''}" data-sugg="${i}" style="animation-delay:${i * 45}ms"><span class="gr"><b>${esc(t.name)}</b><small>${esc(s.why)}</small></span>${ic('next')}</button>`;
+  }).join('')}
+      </div>`;
+    $$('[data-sugg]', out).forEach((b) => {
+      b.onclick = () => {
+        const s = items[Number(b.dataset.sugg)];
+        haptic('light');
+        openTool(s.toolId, [], s.prefill);
+      };
+    });
+  };
+
+  input.addEventListener('input', debounce(paint, 120));
+  clear.onclick = () => { input.value = ''; paint(); input.focus(); };
+  $('#smart-paste').onclick = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text) return toast('Буфер обмена пуст');
+      input.value = text.slice(0, 2000);
+      paint();
+    } catch (err) { toast('Нет доступа к буферу обмена'); }
+  };
+  paint();
 }
 
 function handleHomeFiles(fileList) {
@@ -210,9 +269,13 @@ export function renderTools() {
 
 /* ------------------------------------------------------------------ экран инструмента */
 
-export function openTool(toolId, files = []) {
+// Заготовка для следующего открываемого инструмента: { text?, url?, params? } - от умного поля на главной.
+let pendingPrefill = null;
+
+export function openTool(toolId, files = [], prefill = null) {
   const tool = byId(toolId);
   if (!tool) return toast('Инструмент не найден');
+  pendingPrefill = prefill;
   state.toolFiles = tool.slots ? Array.from({ length: tool.slots.length }, (_, i) => files[i] || null) : files.slice();
   pushScreen(tool.name, (content) => renderTool(content, tool));
 }
@@ -225,16 +288,36 @@ const toolHeader = (tool) => `
     ${tool.cmd ? `<p style="color:var(--hint);font-size:13px;margin:0">Команда в чате: <code>${esc(tool.cmd)}</code></p>` : ''}
   </div>`;
 
+/** Подставляет в открытый инструмент текст/ссылку и параметры из заготовки. */
+function applyPrefill(content, tool, prefill) {
+  if (!prefill) return;
+  const field = $('#tool-text', content) || $('#tool-url', content);
+  const value = field?.id === 'tool-url' ? (prefill.url ?? prefill.text) : (prefill.text ?? prefill.url);
+  if (field && value) field.value = value;
+  Object.entries(prefill.params || {}).forEach(([key, v]) => {
+    const def = tool.params?.find((p) => p.key === key);
+    if (!def) return;
+    if (def.type === 'toggle' && def.checkbox) { const box = $(`[data-pcheck="${key}"]`, content); if (box) box.checked = Boolean(v); } else if (def.type === 'toggle') $(`[data-ptoggle="${key}"]`, content)?.setAttribute('aria-pressed', String(Boolean(v)));
+    else if (def.type === 'range') { const input = $(`[data-prange="${key}"]`, content); if (input) { input.value = v; input.oninput?.(); } } else if (def.type === 'text') { const input = $(`[data-ptext="${key}"]`, content); if (input) input.value = v; } else {
+      $$(`[data-popt="${key}"], [data-pcombo-chip="${key}"]`, content).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(v))));
+      const combo = $(`[data-pcombo="${key}"]`, content);
+      if (combo) combo.value = v;
+    }
+  });
+}
+
 function renderTool(content, tool) {
   const runner = runnerOf(tool);
+  const prefill = pendingPrefill;
+  pendingPrefill = null;
   if (isDisabled(tool)) {
     content.innerHTML = `${toolHeader(tool)}<div class="banner err">${ic('error')}<span>Раздел временно отключён администратором.</span></div>`;
     return;
   }
-  if (runner === 'client') return renderClientTool(content, tool);
+  if (runner === 'client') return renderClientTool(content, tool, prefill);
   if (runner === 'view') return renderViewTool(content, tool);
   if (runner === 'bot') return renderBotTool(content, tool);
-  return renderServerTool(content, tool);
+  return renderServerTool(content, tool, prefill);
 }
 
 /* --- инструмент работает в чате --- */
@@ -502,7 +585,7 @@ function addChatFile(tool, chat) {
 let redraw = null;
 const redrawTool = (tool) => { if (redraw) redraw(tool); };
 
-function renderServerTool(content, tool) {
+function renderServerTool(content, tool, prefill = null) {
   const needsFile = tool.input === 'file';
   const limit = Math.round(maxBytes(tool) / MB);
 
@@ -527,6 +610,7 @@ function renderServerTool(content, tool) {
 
   bindFiles(content, tool);
   bindParams(content);
+  applyPrefill(content, tool, prefill);
   $$('[data-paste]', content).forEach((b) => {
     b.onclick = async () => {
       const el = $(`#${b.dataset.paste}`, content);
@@ -623,7 +707,7 @@ function fieldHtml(field, i) {
   </div>`;
 }
 
-function renderClientTool(content, tool) {
+function renderClientTool(content, tool, prefill = null) {
   const spec = CLIENT_TOOLS[tool.id];
   const needsText = tool.input === 'text';
   let last = { fields: [] };
@@ -642,6 +726,7 @@ function renderClientTool(content, tool) {
     <div id="client-result" class="stack"></div>`;
 
   bindParams(content);
+  applyPrefill(content, tool, prefill);
   const out = $('#client-result', content);
 
   const run = async () => {

@@ -6,6 +6,8 @@ import { renderWordle } from './games/wordle.js';
 import { renderTicTacToe } from './games/tictactoe.js';
 import { renderGuess } from './games/guess.js';
 import { renderSlots } from './games/slots.js';
+import { renderRoulette } from './games/roulette.js';
+import { renderDurakMenu } from './games/durak.js';
 import { renderBlackjack } from './games/blackjack.js';
 import { renderTod } from './games/tod.js';
 import { renderCities } from './games/cities.js';
@@ -24,15 +26,17 @@ const GROUPS = [
     ],
   },
   {
-    title: 'Казино · общий баланс с ботом',
+    title: 'Лудка · скорее депать',
     games: [
       { id: 'blackjack', icon: '🃏', title: 'Блэкджек', desc: 'Против дилера, выплата 3:2', render: renderBlackjack },
-      { id: 'slots', icon: '🎰', title: 'Слот-машина', desc: 'Три барабана, до ×50', render: renderSlots },
+      { id: 'roulette', icon: '🎡', title: 'Рулетка', desc: 'Классика, ставки на числа и цвета до ×35', render: renderRoulette },
+      { id: 'slots', icon: '🎰', title: 'Слот-машина', desc: 'Слоты до Х50! Быстрее депать!', render: renderSlots },
     ],
   },
   {
     title: 'Для компании',
     games: [
+      { id: 'durak', icon: '🃏', title: 'Дурак подкидной', desc: 'С друзьями по ссылке или с ботами', render: renderDurakMenu },
       { id: 'tod', icon: '🎭', title: 'Правда или действие', desc: 'Вопросы и задания для друзей', render: renderTod },
     ],
   },
@@ -52,9 +56,9 @@ export function renderGames() {
     <div class="bal-bar"><span>💰 Баланс</span><b id="games-balance">${fmtNum(state.me?.balance)}</b></div>
     ${GROUPS.map((group) => `
       <h2>${esc(group.title)}</h2>
-      <div class="list">
-        ${group.games.map((g) => `
-          <button class="li" data-game="${g.id}">
+      <div class="list games-list">
+        ${group.games.map((g, i) => `
+          <button class="li" data-game="${g.id}" style="--i:${i}">
             <span class="gico" aria-hidden="true">${g.icon}</span>
             <span class="gr"><b>${esc(g.title)}</b><small>${esc(g.desc)}</small></span>
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>

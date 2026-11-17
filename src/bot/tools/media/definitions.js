@@ -539,10 +539,11 @@ const IMAGE_TOOLS = {
     category: 'images',
     mediaType: 'image',
     title: '🏷 *Image → Sticker*',
-    description: 'Готовит изображение под требования Telegram-стикера: вписывает в 512×512 с сохранением пропорций.',
-    outputExtension: '.png',
-    outputAs: 'photo',
-    buildArgs: (input, output) => ffmpegArgs(input, output, ['-vf', 'scale=512:512:force_original_aspect_ratio=decrease']),
+    description: 'Готовит изображение под Telegram-стикер: сначала конвертирует в PNG с прозрачностью, затем вписывает в 512×512 с сохранением пропорций. Присылает готовый стикер (WEBP) и PNG-файл для загрузки через @Stickers.',
+    // Стикер - это не фото: как photo Telegram перекодирует картинку в JPEG и теряет прозрачность.
+    // Поэтому шлём настоящий стикер (WEBP) и PNG документом (его принимает @Stickers).
+    outputAs: 'stickerBundle',
+    kind: 'imageToSticker',
   },
   imageToText: {
     key: 'imageToText',

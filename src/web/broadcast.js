@@ -9,8 +9,8 @@ let botRef = null;
 
 const AUDIENCES = {
   all: { label: 'Все пользователи', match: () => true },
-  premium: { label: 'Только Premium', match: (u) => !isAdminId(u.id) && (u.roleOverride ? u.roleOverride === 'premium' : u.isPremium) },
-  default: { label: 'Только обычные', match: (u) => !isAdminId(u.id) && (u.roleOverride ? u.roleOverride === 'default' : !u.isPremium) },
+  premium: { label: 'Только Premium', match: (u) => !isAdminId(u.id) && u.roleOverride === 'premium' },
+  default: { label: 'Только обычные', match: (u) => !isAdminId(u.id) && u.roleOverride !== 'premium' },
   active: { label: 'Не блокировали бота', match: (u) => !u.blockedBot },
 };
 

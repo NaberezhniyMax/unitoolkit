@@ -1,6 +1,7 @@
 import { $, esc } from '../util.js';
 import { toast } from '../ui.js';
 import { haptic } from '../tg.js';
+import { confetti, playClass } from './fx.js';
 
 /* Угадай число от 1 до 100 за 7 попыток. Считается в браузере. */
 
@@ -50,7 +51,9 @@ export function renderGuess(content) {
       game.history.push({ n, kind: 'ok', text: `Верно! Угадали за ${game.history.length + 1}` });
       game.over = true;
       haptic('success');
+      setTimeout(() => confetti($('.game-wrap', content), { count: 44 }), 80);
     } else {
+      playClass($('#g-input', content), 'shake');
       game.history.push({ n, kind: 'miss', text: n < game.secret ? 'Загаданное число больше ↑' : 'Загаданное число меньше ↓' });
       if (game.history.length >= TRIES) {
         game.history.push({ n: game.secret, kind: 'lose', text: 'Попытки закончились - вот загаданное число' });

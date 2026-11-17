@@ -34,7 +34,7 @@ function audit(req, action, target, details) {
 }
 
 function userView(u) {
-  const telegramLike = { id: u.id, is_premium: u.isPremium };
+  const telegramLike = { id: u.id };
   return {
     id: u.id,
     username: u.username ? `@${u.username}` : null,
@@ -66,7 +66,7 @@ function createAdminRouter(bot) {
     res.json({
       users: users.length,
       active24h: users.filter((u) => Date.parse(u.lastSeenAt) >= dayAgo).length,
-      premium: users.filter((u) => !isAdminId(u.id) && roleOf(u, { id: u.id, is_premium: u.isPremium }) === 'premium').length,
+      premium: users.filter((u) => !isAdminId(u.id) && roleOf(u, { id: u.id }) === 'premium').length,
       blocked: users.filter((u) => u.blockedBot).length,
       errorsNew: errorLog.getErrorsCount({ status: errorLog.STATUS_NEW }),
       feedbackNew: feedbackStore.getFeedbackCount(feedbackStore.STATUS_NEW),
@@ -124,9 +124,9 @@ function createAdminRouter(bot) {
     if (req.body.role !== undefined) {
       // Роль admin выдаётся ТОЛЬКО через ADMIN_ID в .env - из интерфейса повысить права до админа нельзя.
       if (isAdminId(user.id)) return fail(res, 400, 'Роль администратора задаётся в ADMIN_ID и здесь не меняется.');
-      if (!['default', 'premium', 'auto'].includes(req.body.role)) return fail(res, 400, 'Допустимые роли: default, premium, auto.');
-      const before = roleOf(user, { id: user.id, is_premium: user.isPremium });
-      userStore.setRoleOverride(user.id, req.body.role === 'auto' ? null : req.body.role);
+      if (!['default', 'premium'].includes(req.body.role)) return fail(res, 400, 'Допустимые роли: default, premium.');
+      const before = roleOf(user, { id: user.id });
+      userStore.setRoleOverride(user.id, req.body.role);
       changes.role = { from: before, to: req.body.role };
     }
 

@@ -292,6 +292,53 @@ async function processStickerToPng(config, file) {
   return { outputPath, outputName };
 }
 
+// Требования Telegram к статичному стикеру: одна сторона ровно 512 px, вторая не больше; PNG/WEBP с
+// прозрачностью; файл не тяжелее 512 КБ.
+const STICKER_SIZE = 512;
+const STICKER_MAX_BYTES = 512 * 1024;
+
+async function processImageToSticker(config, file) {
+  const pngName = safeOutputName(file.fileName, '.png');
+  const pngPath = path.join(file.workDir, pngName);
+  const normalizedPath = path.join(file.workDir, `normalized-${Date.now()}.png`);
+
+  // 1) Предварительная конвертация в PNG с альфа-каналом: JPG, WEBP (в т.ч. анимированный - берём первый кадр)
+  //    и прочие форматы приводятся к одному виду, чтобы дальнейшие шаги не зависели от исходного формата.
+  try {
+    await runFfmpeg(['-i', file.localPath, '-frames:v', '1', '-vf', 'format=rgba', normalizedPath]);
+  } catch (err) {
+    // FFmpeg не умеет читать анимированный WEBP - самая частая причина сбоя на этом шаге.
+    throw new Error('Не удалось прочитать изображение. Поддерживаются JPG, PNG и статичный WEBP (анимированный WEBP не поддерживается).');
+  }
+
+  // 2) Вписываем в 512x512 без искажений (мелкие картинки увеличиваются, большие уменьшаются).
+  await runFfmpeg([
+    '-i', normalizedPath,
+    '-vf', `scale=${STICKER_SIZE}:${STICKER_SIZE}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba`,
+    '-frames:v', '1',
+    pngPath,
+  ]);
+
+  // 3) WEBP - формат настоящего стикера. Подбираем качество, чтобы уложиться в 512 КБ.
+  //    Если в сборке FFmpeg нет libwebp, остаётся PNG (его принимает @Stickers).
+  let stickerPath = null;
+  const webpPath = path.join(file.workDir, safeOutputName(file.fileName, '.webp'));
+  for (const quality of [90, 75, 55, 35]) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await runFfmpeg(['-i', pngPath, '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(quality), '-compression_level', '6', '-frames:v', '1', webpPath]);
+      // eslint-disable-next-line no-await-in-loop
+      const { size } = await fs.stat(webpPath);
+      if (size <= STICKER_MAX_BYTES) { stickerPath = webpPath; break; }
+    } catch (err) {
+      break;
+    }
+  }
+
+  await fs.rm(normalizedPath, { force: true });
+  return { outputPath: pngPath, outputName: pngName, stickerPath };
+}
+
 // Языки OCR. Смесь 'rus+ukr+eng' одним проходом плохо читает чисто английский текст:
 // tesseract подмешивает похожие кириллические буквы (a/а, o/о, p/р, H/Н...). Поэтому, если
 // в результате почти нет кириллицы, делается второй проход только английской моделью, и
@@ -377,6 +424,10 @@ async function processMedia(config, file, params = {}) {
 
   if (config.kind === 'stickerToPng') {
     return processStickerToPng(config, file);
+  }
+
+  if (config.kind === 'imageToSticker') {
+    return processImageToSticker(config, file);
   }
 
   if (config.kind === 'tesseractText') {

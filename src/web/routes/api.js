@@ -15,6 +15,7 @@ const { botActionFor } = require('../toolRunners');
 const tasks = require('../tasks');
 const { hasView, loadView } = require('../viewData');
 const { createGamesRouter } = require('./games');
+const { createDurakRouter } = require('./durak');
 const { writeZip } = require('../zip');
 const { COMMAND_GROUPS, TEXT_COMMAND_GROUPS } = require('../../content/commandsContent');
 const { rateLimit } = require('../rateLimit');
@@ -28,9 +29,11 @@ const MIME_BY_EXT = {
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
 };
 
+// Роли - собственные роли бота, никак не связанные с Telegram Premium:
+// admin - по ADMIN_ID в .env, premium - выдаётся администратором, все остальные - default.
 function roleOf(userRow, telegramUser) {
   if (isAdminId(telegramUser.id)) return 'admin';
-  return userRow?.roleOverride || (userRow?.isPremium || telegramUser.is_premium ? 'premium' : 'default');
+  return userRow?.roleOverride === 'premium' ? 'premium' : 'default';
 }
 
 function extOf(name) {
@@ -61,6 +64,20 @@ function createApiRouter(bot) {
   const cfg = getConfig();
   const router = express.Router();
   const upload = buildUpload(cfg);
+
+  // Любое обращение к Mini App - это "действие пользователя": от него считаются 2 суток начислений баланса.
+  // Запись в базу не чаще раза в минуту на пользователя.
+  const lastTouch = new Map();
+  router.use((req, res, next) => {
+    const id = req.auth?.user?.id;
+    const now = Date.now();
+    if (id && now - (lastTouch.get(id) || 0) > 60 * 1000) {
+      lastTouch.set(id, now);
+      touchActivity(id);
+      if (lastTouch.size > 5000) lastTouch.clear();
+    }
+    next();
+  });
 
   /* ------------------------------------------------------------ me / config */
 
@@ -273,6 +290,7 @@ function createApiRouter(bot) {
   });
 
   router.use('/games', createGamesRouter());
+  router.use('/durak', createDurakRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
 
   /* ----------------------------------------------- витрины (Steam / Epic) */
 

@@ -137,19 +137,26 @@ export const demoApi = {
     return { items: sample(6), updatedAt: now() };
   },
 
+  durak: new Proxy({}, { get: () => async () => { throw new ApiError('Дурак доступен только при подключении к серверу.', 501, 'demo'); } }),
+
   games: {
     async wallet() { return { balance: me.balance, minBet: 10, presets: [10, 50, 100, 500], accrual: me.accrual }; },
-    async claim() { me.balance = 1000; return { balance: 1000 }; },
-    async wordleNew() { const words = ['книга', 'дождь', 'ложка', 'метро']; return { token: `demo:${words[Math.floor(Math.random() * words.length)]}:0`, length: 5, maxTries: 6 }; },
+    async wordleHint(token) {
+      const [, answer, t, h = '0'] = token.split(':');
+      const n = Number(h);
+      const hint = n === 0 ? { kind: 'category', text: 'Демо-категория' } : { kind: 'letter', pos: n - 1, letter: answer[n - 1] };
+      return { hint, left: Math.max(0, 3 - n), token: `demo:${answer}:${t}:${n + 1}` };
+    },
+    async wordleNew() { const words = ['книга', 'дождь', 'ложка', 'метро']; return { token: `demo:${words[Math.floor(Math.random() * words.length)]}:0:0`, length: 5, maxTries: 6, hints: 4 }; },
     async wordleGuess(token, guess) {
-      const [, answer, t] = token.split(':');
+      const [, answer, t, h = '0'] = token.split(':');
       const g = String(guess).toLowerCase();
       if (!/^[а-я]{5}$/.test(g)) throw new ApiError('Нужно слово из 5 русских букв.', 422, 'invalid_word');
       const marks = [...g].map((ch, i) => (ch === answer[i] ? 'correct' : answer.includes(ch) ? 'present' : 'absent'));
       const tries = Number(t) + 1;
       const solved = g === answer;
       const done = solved || tries >= 6;
-      return { marks, tries, solved, done, answer: done ? answer : null, token: done ? null : `demo:${answer}:${tries}` };
+      return { marks, tries, solved, done, answer: done ? answer : null, token: done ? null : `demo:${answer}:${tries}:${h}` };
     },
     async slotsPaytable() { return { symbols: [['7️⃣', 50], ['💎', 20], ['🔔', 10], ['🍇', 5], ['🍋', 3], ['🍒', 2]].map(([icon, payout]) => ({ icon, payout })) }; },
     async slotsSpin(bet) {
@@ -161,6 +168,19 @@ export const demoApi = {
       const delta = kind === 'jackpot' ? bet * 5 - bet : kind === 'push' ? 0 : -bet;
       me.balance += delta;
       return { reels, kind, bet, delta, balance: me.balance };
+    },
+    async rouletteSpin(bets) {
+      const total = bets.reduce((s, b) => s + b.amount, 0);
+      if (!bets.length || total > me.balance) throw new ApiError('Недостаточно средств на балансе.', 400, 'bad_request');
+      const number = Math.floor(Math.random() * 37);
+      const red = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+      const color = number === 0 ? 'green' : red.includes(number) ? 'red' : 'black';
+      const pays = { straight: 35, color: 1, parity: 1, half: 1, dozen: 2, column: 2 };
+      const wins = (b) => ({ straight: number === b.value, color: number && color === b.value, parity: number && (number % 2 === 0) === (b.value === 'even'), half: number && (b.value === 'low' ? number <= 18 : number >= 19), dozen: number && Math.ceil(number / 12) === b.value, column: number && number % 3 === b.value % 3 }[b.type]);
+      const results = bets.map((b) => ({ ...b, won: Boolean(wins(b)), payout: wins(b) ? b.amount * (pays[b.type] + 1) : 0 }));
+      const payout = results.reduce((s, r) => s + r.payout, 0);
+      me.balance += payout - total;
+      return { number, color, results, totalBet: total, payout, delta: payout - total, balance: me.balance };
     },
     async bjState() { return { status: 'idle', balance: me.balance }; },
     async bjDeal() { throw new ApiError('Блэкджек доступен только при подключении к серверу.', 501, 'demo'); },

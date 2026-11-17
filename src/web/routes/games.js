@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { getConfig } = require('../config');
 const { getList } = require('../../utils/contentStore');
-const { STARTING_BALANCE, getBalance, getAccrualStatus, setBalance, addBalance, touchActivity } = require('../../utils/economyStore');
+const { getBalance, getAccrualStatus, addBalance, touchActivity } = require('../../utils/economyStore');
 const { rateLimit } = require('../rateLimit');
 
 // Игры Mini App, которым нужен сервер: честный Вордл (слово не уходит на клиент), слоты и блэкджек
@@ -72,10 +72,17 @@ function scoreGuess(answer, guess) {
   return marks;
 }
 
+/** Элементы списка - "слово" или "слово|Категория". Категория - первая подсказка игры. */
 function wordleWords() {
-  const words = getList('wordleWords').map(normalizeWord).filter((w) => w.length === WORDLE_LENGTH && /^[а-я]+$/.test(w));
-  return words.length ? words : ['книга'];
+  const entries = getList('wordleWords').map((raw) => {
+    const [word, ...rest] = String(raw).split('|');
+    return { word: normalizeWord(word), category: rest.join('|').trim().slice(0, 60) };
+  }).filter((e) => e.word.length === WORDLE_LENGTH && /^[а-я]+$/.test(e.word));
+  return entries.length ? entries : [{ word: 'книга', category: 'Школа и учёба' }];
 }
+
+// Подсказки: сначала область слова (категория), затем открываются отдельные буквы. Последнюю букву не открываем.
+const WORDLE_LETTER_HINTS = WORDLE_LENGTH - 2;
 
 /* --------------------------------------------------------------- слоты */
 
@@ -168,6 +175,51 @@ function activeBlackjack(userId) {
   return game || null;
 }
 
+/* --------------------------------------------------------------- рулетка */
+
+// Европейская рулетка: числа 0-36, одно зеро. Можно поставить на несколько позиций за один спин.
+const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const MAX_ROULETTE_BETS = 24;
+const colorOf = (n) => (n === 0 ? 'green' : RED_NUMBERS.has(n) ? 'red' : 'black');
+
+// Тип ставки -> { проверка выигрыша, множитель выплаты (ставка возвращается сверху) }
+const ROULETTE_BETS = {
+  straight: { win: (n, v) => n === v, pays: 35, valid: (v) => Number.isInteger(v) && v >= 0 && v <= 36 },
+  color: { win: (n, v) => n !== 0 && colorOf(n) === v, pays: 1, valid: (v) => v === 'red' || v === 'black' },
+  parity: { win: (n, v) => n !== 0 && (n % 2 === 0) === (v === 'even'), pays: 1, valid: (v) => v === 'even' || v === 'odd' },
+  half: { win: (n, v) => n !== 0 && (v === 'low' ? n <= 18 : n >= 19), pays: 1, valid: (v) => v === 'low' || v === 'high' },
+  dozen: { win: (n, v) => n >= v * 12 - 11 && n <= v * 12 && n !== 0, pays: 2, valid: (v) => v === 1 || v === 2 || v === 3 },
+  column: { win: (n, v) => n !== 0 && n % 3 === v % 3, pays: 2, valid: (v) => v === 1 || v === 2 || v === 3 },
+};
+
+/** Разбирает и проверяет ставки; возвращает { bets } или { error }. */
+function parseRouletteBets(raw) {
+  if (!Array.isArray(raw) || !raw.length) return { error: 'Сделайте хотя бы одну ставку.' };
+  if (raw.length > MAX_ROULETTE_BETS) return { error: `Не больше ${MAX_ROULETTE_BETS} ставок за раунд.` };
+  const bets = [];
+  for (const item of raw) {
+    const rule = ROULETTE_BETS[item?.type];
+    const value = item?.value;
+    const amount = Number(item?.amount);
+    if (!rule || !rule.valid(value)) return { error: 'Некорректная ставка.' };
+    if (!Number.isInteger(amount) || amount < MIN_BET) return { error: `Минимальная ставка на позицию - ${MIN_BET}.` };
+    bets.push({ type: item.type, value, amount });
+  }
+  const total = bets.reduce((sum, b) => sum + b.amount, 0);
+  if (total > MAX_BET) return { error: `Максимальная сумма ставок - ${MAX_BET}.` };
+  return { bets, total };
+}
+
+function playRoulette(bets) {
+  const number = randomInt(0, 36);
+  const results = bets.map((b) => {
+    const rule = ROULETTE_BETS[b.type];
+    const won = rule.win(number, b.value);
+    return { ...b, won, payout: won ? b.amount * (rule.pays + 1) : 0 };
+  });
+  return { number, color: colorOf(number), results, payout: results.reduce((sum, r) => sum + r.payout, 0) };
+}
+
 /* ---------------------------------------------------------------- города */
 
 const SKIP_ENDING = ['ь', 'ъ', 'ы'];
@@ -194,17 +246,34 @@ function createGamesRouter() {
     res.json({ balance: status.balance, minBet: MIN_BET, presets: BET_PRESETS, accrual: { amount: status.amount, msUntilNext: status.msUntilNext } });
   });
 
-  router.post('/claim', (req, res) => {
-    const id = req.auth.user.id;
-    if (getBalance(id) >= MIN_BET) return fail(res, 409, 'Баланс ещё позволяет делать ставки.', 'not_needed');
-    return res.json({ balance: setBalance(id, STARTING_BALANCE) });
-  });
-
   /* --- вордл --- */
   router.post('/wordle/new', (req, res) => {
-    const word = pickRandom(wordleWords());
-    const token = sealToken({ w: word, t: 0, u: req.auth.user.id, exp: Date.now() + WORDLE_TOKEN_TTL_MS });
-    res.json({ token, length: WORDLE_LENGTH, maxTries: WORDLE_TRIES });
+    const entry = pickRandom(wordleWords());
+    const token = sealToken({ w: entry.word, c: entry.category, t: 0, cat: 0, r: [], u: req.auth.user.id, exp: Date.now() + WORDLE_TOKEN_TTL_MS });
+    res.json({ token, length: WORDLE_LENGTH, maxTries: WORDLE_TRIES, hints: (entry.category ? 1 : 0) + WORDLE_LETTER_HINTS });
+  });
+
+  router.post('/wordle/hint', (req, res) => {
+    const state = openToken(req.body?.token);
+    if (!state || state.u !== req.auth.user.id || state.exp < Date.now()) return fail(res, 400, 'Игра устарела. Начните новую.', 'expired');
+    if (state.t >= WORDLE_TRIES) return fail(res, 409, 'Игра уже закончена.', 'finished');
+
+    const revealed = Array.isArray(state.r) ? state.r : [];
+    let hint;
+    let next;
+    if (state.c && !state.cat) {
+      hint = { kind: 'category', text: state.c };
+      next = { ...state, cat: 1 };
+    } else {
+      if (revealed.length >= WORDLE_LETTER_HINTS) return fail(res, 409, 'Подсказки закончились.', 'no_hints');
+      const free = [...Array(WORDLE_LENGTH).keys()].filter((i) => !revealed.includes(i));
+      const pos = free[randomInt(0, free.length - 1)];
+      hint = { kind: 'letter', pos, letter: state.w[pos] };
+      next = { ...state, r: [...revealed, pos] };
+    }
+    const total = (state.c ? 1 : 0) + WORDLE_LETTER_HINTS;
+    const used = (next.cat ? 1 : 0) + next.r.length;
+    return res.json({ hint, left: total - used, token: sealToken(next) });
   });
 
   router.post('/wordle/guess', (req, res) => {
@@ -225,6 +294,7 @@ function createGamesRouter() {
       solved,
       done,
       answer: done ? state.w : null,
+      category: done ? (state.c || '') : null,
       token: done ? null : sealToken({ ...state, t: tries }),
     });
   });
@@ -249,6 +319,27 @@ function createGamesRouter() {
     if (outcome.credit) addBalance(id, outcome.credit);
 
     res.json({ reels: reels.map((s) => s.icon), kind: outcome.kind, bet: parsed.bet, delta: outcome.credit - parsed.bet, balance: getBalance(id) });
+  });
+
+  /* --- рулетка --- */
+  router.post('/roulette/spin', (req, res) => {
+    const id = req.auth.user.id;
+    const parsed = parseRouletteBets(req.body?.bets);
+    if (parsed.error) return fail(res, 400, parsed.error);
+    if (parsed.total > getBalance(id)) return fail(res, 400, 'Недостаточно средств на балансе.');
+
+    addBalance(id, -parsed.total);
+    const round = playRoulette(parsed.bets);
+    if (round.payout) addBalance(id, round.payout);
+    return res.json({
+      number: round.number,
+      color: round.color,
+      results: round.results,
+      totalBet: parsed.total,
+      payout: round.payout,
+      delta: round.payout - parsed.total,
+      balance: getBalance(id),
+    });
   });
 
   /* --- блэкджек --- */
@@ -342,4 +433,4 @@ function createGamesRouter() {
   return router;
 }
 
-module.exports = { createGamesRouter, scoreGuess, score, normalizeWord };
+module.exports = { createGamesRouter, scoreGuess, score, normalizeWord, parseRouletteBets, playRoulette, colorOf };

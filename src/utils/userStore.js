@@ -85,7 +85,7 @@ function getUserById(userId) {
   return rowToUser(getDb().prepare('SELECT * FROM users WHERE id = ?').get(Number(userId)));
 }
 
-/** 'premium' | 'default' | null (сбросить - роль снова определяется по Telegram Premium). */
+/** 'premium' | 'default' | null. Роль premium - собственная роль бота, от Telegram Premium не зависит. */
 function setRoleOverride(userId, role) {
   const value = role === 'premium' || role === 'default' ? role : null;
   return getDb().prepare('UPDATE users SET role_override = ? WHERE id = ?').run(value, Number(userId)).changes > 0;

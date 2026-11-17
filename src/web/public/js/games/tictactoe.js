@@ -1,5 +1,6 @@
 import { $, $$, esc } from '../util.js';
 import { haptic } from '../tg.js';
+import { confetti } from './fx.js';
 
 /* Крестики-нолики против бота. Считается в браузере. Вы - X, бот - O. */
 
@@ -43,7 +44,7 @@ function botMove(b, level) {
 }
 
 export function renderTicTacToe(content) {
-  const game = { board: Array(9).fill(null), over: null, level: 'hard', humanFirst: true, score: { win: 0, lose: 0, draw: 0 }, locked: false };
+  const game = { board: Array(9).fill(null), over: null, level: 'hard', humanFirst: true, score: { win: 0, lose: 0, draw: 0 }, locked: false, lastMove: -1 };
 
   content.innerHTML = `
     <div class="game-wrap">
@@ -60,7 +61,7 @@ export function renderTicTacToe(content) {
   const draw = () => {
     const winLine = game.over?.line || [];
     $('#ttt', content).innerHTML = game.board.map((cell, i) => `
-      <button class="cell ${cell ? cell.toLowerCase() : ''} ${winLine.includes(i) ? 'win' : ''}" data-cell="${i}" ${cell || game.over || game.locked ? 'disabled' : ''} aria-label="Клетка ${i + 1}${cell ? `: ${cell}` : ''}">${esc(cell || '')}</button>`).join('');
+      <button class="cell ${cell ? cell.toLowerCase() : ''} ${i === game.lastMove ? 'pop' : ''} ${winLine.includes(i) ? 'win' : ''}" data-cell="${i}" ${cell || game.over || game.locked ? 'disabled' : ''} aria-label="Клетка ${i + 1}${cell ? `: ${cell}` : ''}">${esc(cell || '')}</button>`).join('');
     $('#ttt-score', content).innerHTML = `<div><b>${game.score.win}</b><small>Победы</small></div><div><b>${game.score.draw}</b><small>Ничьи</small></div><div><b>${game.score.lose}</b><small>Поражения</small></div>`;
     $('#ttt-msg', content).textContent = game.over
       ? ({ X: 'Вы выиграли! 🎉', O: 'Бот выиграл.', draw: 'Ничья.' }[game.over.winner])
@@ -72,6 +73,7 @@ export function renderTicTacToe(content) {
     if (!game.over) return false;
     if (game.over.winner === 'X') game.score.win += 1; else if (game.over.winner === 'O') game.score.lose += 1; else game.score.draw += 1;
     haptic(game.over.winner === 'X' ? 'success' : game.over.winner === 'O' ? 'error' : 'warning');
+    if (game.over.winner === 'X') setTimeout(() => confetti($('.game-wrap', content), { count: 40 }), 120);
     return true;
   };
 
@@ -80,7 +82,8 @@ export function renderTicTacToe(content) {
     draw();
     setTimeout(() => {
       if (!content.isConnected) return;
-      game.board[botMove(game.board, game.level)] = 'O';
+      game.lastMove = botMove(game.board, game.level);
+      game.board[game.lastMove] = 'O';
       game.locked = false;
       checkEnd();
       draw();
@@ -91,6 +94,7 @@ export function renderTicTacToe(content) {
     game.board = Array(9).fill(null);
     game.over = null;
     game.locked = false;
+    game.lastMove = -1;
     if (!game.humanFirst) botTurn(); else draw();
   };
 
@@ -100,6 +104,7 @@ export function renderTicTacToe(content) {
       const i = Number(cell.dataset.cell);
       if (game.board[i]) return;
       game.board[i] = 'X';
+      game.lastMove = i;
       haptic('light');
       if (checkEnd()) draw(); else botTurn();
       return;

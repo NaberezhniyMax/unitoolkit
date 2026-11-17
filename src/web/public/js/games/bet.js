@@ -1,7 +1,6 @@
-import { api } from '../api.js';
 import { state } from '../state.js';
 import { esc, fmtNum } from '../util.js';
-import { toast } from '../ui.js';
+import { countTo } from './fx.js';
 
 /* Общие куски казино-игр: выбор ставки и строка баланса (баланс общий с игровыми разделами бота). */
 
@@ -12,11 +11,10 @@ export function syncBalance(balance) {
   if (state.me && Number.isFinite(balance)) state.me.balance = balance;
 }
 
-export const balanceHtml = (balance) => `<div class="bal-bar"><span>💰 Баланс</span><b id="bal-val">${fmtNum(balance)}</b></div>`;
+export const balanceHtml = (balance) => `<div class="bal-bar"><span>💰 Баланс</span><b id="bal-val" data-v="${balance}">${fmtNum(balance)}</b></div>`;
 
 export function setBalanceText(root, balance) {
-  const el = root.querySelector('#bal-val');
-  if (el) el.textContent = fmtNum(balance);
+  countTo(root.querySelector('#bal-val'), balance);
   syncBalance(balance);
 }
 
@@ -52,20 +50,8 @@ export function betPicker(initial = 50) {
   };
 }
 
-/** Кнопка "Получить стартовый баланс", когда ставить уже нечем. */
-export async function claimStart(root, onDone) {
-  try {
-    const res = await api.games.claim();
-    setBalanceText(root, res.balance);
-    toast('Баланс пополнен');
-    onDone?.(res.balance);
-  } catch (err) {
-    toast(err.message || 'Не удалось пополнить баланс');
-  }
-}
-
+/** Когда ставить нечем: баланс пополняется сам (см. utils/economyStore.js), кнопки "получить баланс" нет. */
 export const noFunds = () => `
-  <div class="banner">Ставок не осталось. Баланс пополняется сам каждые несколько часов, пока вы пользуетесь ботом.</div>
-  <button class="btn alt" id="claim-btn">🎁 Получить стартовый баланс</button>`;
+  <div class="banner">Ставок не осталось. Баланс пополняется сам: +500 каждые 4 часа, пока вы пользуетесь ботом (начисления идут до 2 суток после последнего действия).</div>`;
 
 export { esc };

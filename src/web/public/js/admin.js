@@ -160,7 +160,7 @@ function openUserEdit(id) {
 }
 
 function renderUserEdit(content, user) {
-  let role = user.roleOverride || 'auto';
+  let role = user.role === 'premium' ? 'premium' : 'default';
   content.innerHTML = `
     <div class="card">
       <h3>${esc(user.name)}</h3>
@@ -171,7 +171,7 @@ function renderUserEdit(content, user) {
         <div class="param-label">Роль</div>
         ${user.isAdmin
           ? '<p class="note">Роль администратора задаётся переменной ADMIN_ID в .env сервера и из приложения не меняется.</p>'
-          : `${chips([['auto', 'Авто (по Telegram)'], ['default', 'Default'], ['premium', 'Premium']], role, 'role')}
+          : `${chips([['default', 'Default'], ['premium', 'Premium']], role, 'role')}
              <p class="note">Выдать роль admin из интерфейса нельзя - это защита от повышения привилегий.</p>`}
       </div>
 
@@ -198,7 +198,7 @@ function renderUserEdit(content, user) {
     if (!Number.isFinite(balance) || balance < 0 || balance > 1e9) return toast('Баланс - число от 0 до 1 000 000 000');
     const body = {};
     if (Math.round(balance) !== user.balance) body.balance = Math.round(balance);
-    if (!user.isAdmin && role !== (user.roleOverride || 'auto')) body.role = role;
+    if (!user.isAdmin && role !== (user.role === 'premium' ? 'premium' : 'default')) body.role = role;
     if (!Object.keys(body).length) return toast('Изменений нет');
 
     e.currentTarget.disabled = true;

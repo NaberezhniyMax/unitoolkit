@@ -1,6 +1,6 @@
 import { $, esc, ic } from './util.js';
 import { state } from './state.js';
-import { tg, inTelegram, theme as tgTheme } from './tg.js';
+import { tg, inTelegram, theme as tgTheme, haptic } from './tg.js';
 
 /* Оболочка приложения: темы, нижняя навигация, стек экранов, тосты, нижние листы, главная кнопка. */
 
@@ -224,7 +224,105 @@ export function topScreenIs(title) {
   return state.stack.length > 0 && state.stack[state.stack.length - 1].title === title;
 }
 
+/**
+ * Свайп назад как в iOS: тянем экран от левого края вправо, он едет за пальцем,
+ * а главная под ним "выезжает" из-за него. Отпустили далеко или быстро - возвращаемся назад.
+ */
+function initSwipeBack() {
+  const el = $('#screen');
+  const main = $('#main');
+  const EDGE = 28;
+  let drag = null;
+
+  const sheetOpen = () => { const sheet = $('#sheet'); return sheet && !sheet.hidden; };
+  const progressOf = (dx) => Math.min(1, Math.max(0, dx / window.innerWidth));
+
+  const paint = (dx) => {
+    const p = progressOf(dx);
+    el.style.transform = `translateX(${dx}px)`;
+    main.style.transform = `translateX(${(-28 * (1 - p)).toFixed(2)}%)`;
+    main.style.opacity = String(0.55 + 0.45 * p);
+  };
+
+  const resetInline = () => {
+    el.style.transition = '';
+    el.style.transform = '';
+    main.style.transition = '';
+    main.style.transform = '';
+    main.style.opacity = '';
+  };
+
+  el.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || !state.stack.length || sheetOpen()) return;
+    const t = e.touches[0];
+    if (t.clientX > EDGE) return;
+    drag = { x: t.clientX, y: t.clientY, dx: 0, active: false, lastX: t.clientX, lastT: performance.now(), v: 0 };
+  }, { passive: true });
+
+  el.addEventListener('touchmove', (e) => {
+    if (!drag) return;
+    const t = e.touches[0];
+    const dx = t.clientX - drag.x;
+    const dy = t.clientY - drag.y;
+    if (!drag.active) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // это вертикальная прокрутка
+      if (dx < 8) return;
+      drag.active = true;
+      el.style.transition = 'none';
+      main.style.transition = 'none';
+    }
+    e.preventDefault(); // не даём странице прокручиваться и не запускаем системный жест
+    const now = performance.now();
+    drag.v = (t.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
+    drag.lastX = t.clientX;
+    drag.lastT = now;
+    drag.dx = Math.max(0, dx);
+    paint(drag.dx);
+  }, { passive: false });
+
+  const finish = () => {
+    if (!drag) return;
+    const { active, dx, v } = drag;
+    drag = null;
+    if (!active) return;
+    const width = window.innerWidth;
+    const commit = dx > width * 0.35 || (v > 0.45 && dx > 40);
+    el.style.transition = 'transform 0.28s cubic-bezier(0.32,0.72,0,1)';
+    main.style.transition = 'transform 0.28s cubic-bezier(0.32,0.72,0,1), opacity 0.28s';
+
+    if (!commit) {
+      requestAnimationFrame(() => { el.style.transform = 'translateX(0)'; main.style.transform = 'translateX(-28%)'; main.style.opacity = '0.55'; });
+      setTimeout(resetInline, 300);
+      return;
+    }
+    haptic('light');
+    requestAnimationFrame(() => { el.style.transform = `translateX(${width}px)`; main.style.transform = 'translateX(0)'; main.style.opacity = '1'; });
+    setTimeout(() => {
+      const deeper = state.stack.length > 1;
+      el.style.transition = 'none';
+      el.style.transform = '';
+      main.style.transition = 'none';
+      main.style.transform = '';
+      main.style.opacity = '';
+      popScreen();
+      if (deeper) {
+        // под закрытым экраном - предыдущий: показываем его лёгким "въездом" слева
+        el.style.transform = 'translateX(-22%)';
+        void el.offsetWidth;
+        el.style.transition = 'transform 0.25s cubic-bezier(0.32,0.72,0,1)';
+        el.style.transform = '';
+        setTimeout(() => { el.style.transition = ''; }, 280);
+      } else {
+        requestAnimationFrame(() => { el.style.transition = ''; main.style.transition = ''; });
+      }
+    }, 290);
+  };
+  el.addEventListener('touchend', finish, { passive: true });
+  el.addEventListener('touchcancel', () => { if (drag?.active) finish(); drag = null; }, { passive: true });
+}
+
 export function initShell() {
+  initSwipeBack();
   $('#screen-back').innerHTML = ic('back');
   $('#screen-back').onclick = () => { if (state.stack.length) popScreen(); };
   if (inTelegram) tg.BackButton.onClick(() => { if (state.stack.length) popScreen(); });

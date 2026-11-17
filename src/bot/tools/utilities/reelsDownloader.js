@@ -487,4 +487,23 @@ async function handleTextInput(ctx, text) {
   await runJob(ctx, found.kind, found.url, textReporter(ctx));
 }
 
-module.exports = { TOOL_NAME, registerActions, handleTextInput, isReelsLink, extractUrl };
+/**
+ * Скачивание без Telegram - для Mini App. Тот же yt-dlp и те же лимиты, что в боте.
+ * @param {'instagram'|'short'|'music'|'youtube'} kind
+ * @returns {Promise<{ kind: string, buffer: Buffer, title: string, performer?: string, duration?: number, width?: number, height?: number, kbps?: number }>}
+ * @throws {DownloaderError} message - текст для пользователя
+ */
+async function downloadForMiniApp(kind, url) {
+  const job = JOBS[kind];
+  if (!job) throw new DownloaderError('Неподдерживаемый тип ссылки.', { code: 'unsupported' });
+  try {
+    const result = await job.download(url);
+    return { kind, ...result };
+  } catch (err) {
+    const error = classifyError(err, job.limitMb());
+    console.error(`[downloader:${kind}] ${error.code}${error.hint ? ` - ${error.hint}` : ''}`);
+    throw new DownloaderError(error.message, { code: error.code });
+  }
+}
+
+module.exports = { TOOL_NAME, registerActions, handleTextInput, isReelsLink, extractUrl, downloadForMiniApp, safeFileName, DownloaderError };

@@ -237,6 +237,41 @@ const tiktokRunner = {
   },
 };
 
+const reels = lazy(() => require('../bot/tools/utilities/reelsDownloader'));
+
+// Instagram Reels / YouTube Shorts / обычное видео YouTube / музыка YouTube (MP3).
+// Для обычной YouTube-ссылки режим "видео или музыка" выбирается параметром.
+const reelsRunner = {
+  botAction: 'utilities:tool:reelsDownloader',
+  async run(ctx, input) {
+    const raw = String(input.url || input.text || '').trim();
+    if (!raw) throw new UserFacingError('Вставьте ссылку на Instagram или YouTube.');
+    const found = reels().extractUrl(raw);
+    if (!found) throw new UserFacingError('Это не похоже на ссылку Instagram или YouTube. Вставьте полный адрес.');
+
+    const kind = found.kind === 'youtube' && input.params.mode === 'audio' ? 'music' : found.kind;
+    let result;
+    try {
+      result = await reels().downloadForMiniApp(kind, found.url);
+    } catch (err) {
+      if (err instanceof reels().DownloaderError) throw new UserFacingError(err.message);
+      throw err;
+    }
+
+    if (kind === 'music') {
+      await ctx.replyWithAudio(
+        { source: result.buffer, filename: reels().safeFileName(result.title, 'mp3') },
+        { caption: [result.performer, result.title].filter(Boolean).join(' - ') || undefined },
+      );
+    } else {
+      await ctx.replyWithVideo(
+        { source: result.buffer, filename: reels().safeFileName(result.title, 'mp4') },
+        { caption: (result.title || '').slice(0, 300) || undefined },
+      );
+    }
+  },
+};
+
 /* ----------------------------------------------------------------- map */
 
 const RUNNERS = {
@@ -377,6 +412,7 @@ const RUNNERS = {
   excuse: { ...funCall('../bot/tools/fun/excuser', 'showExcuse'), botAction: 'fun:tool:excuser' },
   fact: { ...funCall('../bot/tools/fun/uselessFact', 'showFact'), botAction: 'fun:tool:uselessFact' },
   dltt: tiktokRunner,
+  dlyt: reelsRunner,
 };
 
 /** Инструменты, которые остаются в чате: toolId -> действие бота для deep link t_<id>. */
@@ -386,7 +422,6 @@ const BOT_ONLY_ACTIONS = {
   mon: 'network:tool:websiteMonitor',
   steam: 'fun:tool:steamSales',
   epic: 'fun:tool:epicGames',
-  dlyt: 'utilities:tool:reelsDownloader',
 };
 
 function botActionFor(toolId) {

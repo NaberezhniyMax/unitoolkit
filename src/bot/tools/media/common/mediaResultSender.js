@@ -53,6 +53,13 @@ async function sendResult(ctx, config, result) {
 
   const outputAs = resolveOutputAs(config, result);
 
+  if (outputAs === 'stickerBundle') {
+    // Настоящий стикер (WEBP), затем PNG документом: документ сохраняет прозрачность и подходит для @Stickers.
+    if (result.stickerPath) await ctx.replyWithSticker({ source: result.stickerPath });
+    await ctx.replyWithDocument({ source: result.outputPath, filename: result.outputName }, options);
+    return;
+  }
+
   if (outputAs === 'photo') {
     await ctx.replyWithPhoto({ source: result.outputPath, filename: result.outputName }, options);
     return;

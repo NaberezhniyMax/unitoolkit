@@ -1,7 +1,7 @@
 const { Markup } = require('telegraf');
 const { backOnly } = require('../../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../../../utils/session');
-const { STARTING_BALANCE, getBalance, getAccrualStatus, setBalance, addBalance } = require('../../../../utils/economyStore');
+const { getBalance, getAccrualStatus, addBalance } = require('../../../../utils/economyStore');
 
 const TOOL_NAME = 'blackjack';
 const TITLE = '🃏 *Блэкджек*';
@@ -72,9 +72,8 @@ function renderAccrualLine(status) {
   return `⏰ Следующее начисление +${formatNumber(status.amount)}: через ${formatDuration(status.msUntilNext)}`;
 }
 
-function claimKeyboard() {
+function noFundsKeyboard() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('🎁 Получить стартовый баланс', 'fun:blackjack:claim')],
     [Markup.button.callback('⬅ Назад', 'fun:home')],
   ]);
 }
@@ -192,9 +191,9 @@ async function showBetSelect(ctx, { viaReply } = {}) {
 
   if (status.balance < MIN_BET) {
     await send(
-      `${TITLE}\n\n💰 Баланс: *${formatNumber(status.balance)}*\n${renderAccrualLine(status)}\n\nСтавок не осталось 😔`,
-      { parse_mode: 'Markdown', ...claimKeyboard() },
-    ).catch(async () => { await ctx.reply(`${TITLE}\n\nСтавок не осталось 😔`, { parse_mode: 'Markdown', ...claimKeyboard() }); });
+      `${TITLE}\n\n💰 Баланс: *${formatNumber(status.balance)}*\n${renderAccrualLine(status)}\n\nСтавок не осталось 😔 Баланс пополняется сам`,
+      { parse_mode: 'Markdown', ...noFundsKeyboard() },
+    ).catch(async () => { await ctx.reply(`${TITLE}\n\nСтавок не осталось 😔 Баланс пополняется сам`, { parse_mode: 'Markdown', ...noFundsKeyboard() }); });
     return;
   }
 
@@ -283,12 +282,6 @@ async function handleTextInput(ctx, text) {
 function registerActions(bot) {
   bot.action('fun:tool:blackjack', async (ctx) => {
     await ctx.answerCbQuery();
-    await showBetSelect(ctx);
-  });
-
-  bot.action('fun:blackjack:claim', async (ctx) => {
-    await ctx.answerCbQuery('Баланс пополнен');
-    setBalance(ctx.from.id, STARTING_BALANCE);
     await showBetSelect(ctx);
   });
 

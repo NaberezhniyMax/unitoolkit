@@ -59,6 +59,12 @@ async function loadChatFiles() {
 }
 
 function openStartTool() {
+  // ссылка-приглашение в комнату "Дурака": t.me/бот?startapp=durak_КОД
+  const invite = (startParam.match(/^durak_([A-Za-z0-9]{4,8})$/) || params.get('durak')?.match(/^([A-Za-z0-9]{4,8})$/) || [])[1];
+  if (invite) {
+    import('./games/durak.js').then((m) => setTimeout(() => m.joinByInvite(invite.toUpperCase()), 350));
+    return;
+  }
   const wanted = params.get('tool') || startParam;
   if (wanted && byId(wanted)) setTimeout(() => openTool(wanted), 350);
 }

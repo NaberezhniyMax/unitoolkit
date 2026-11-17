@@ -12,15 +12,17 @@ export class ApiError extends Error {
 
 const headers = () => (initData ? { 'X-Init-Data': initData } : {});
 
-async function request(method, path, body) {
+async function request(method, path, body, signal) {
   let response;
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: { ...headers(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
     });
   } catch (err) {
+    if (err?.name === 'AbortError') throw new ApiError('Запрос отменён', 0, 'aborted');
     throw new ApiError('Нет связи с сервером. Проверьте интернет.', 0, 'network');
   }
   let data = null;
@@ -88,13 +90,28 @@ export const realApi = {
   deleteTask: (id) => request('DELETE', `/tasks/${id}`),
   sendTask: (id) => request('POST', `/tasks/${id}/send`),
   view: (toolId, tab, refresh = false) => request('GET', `/view/${toolId}/${tab}${refresh ? '?refresh=1' : ''}`),
+  durak: {
+    mine: () => request('GET', '/durak/mine'),
+    create: (settings) => request('POST', '/durak/rooms', settings),
+    solo: (bots, turnSec) => request('POST', '/durak/solo', { bots, turnSec }),
+    poll: (code, since, signal) => request('GET', `/durak/rooms/${code}${query({ since })}`, undefined, signal),
+    join: (code) => request('POST', `/durak/rooms/${code}/join`),
+    leave: (code) => request('POST', `/durak/rooms/${code}/leave`),
+    addBot: (code) => request('POST', `/durak/rooms/${code}/bot`),
+    kick: (code, seat) => request('POST', `/durak/rooms/${code}/kick`, { seat }),
+    settings: (code, settings) => request('POST', `/durak/rooms/${code}/settings`, settings),
+    start: (code) => request('POST', `/durak/rooms/${code}/start`),
+    rematch: (code) => request('POST', `/durak/rooms/${code}/rematch`),
+    action: (code, action) => request('POST', `/durak/rooms/${code}/action`, action),
+  },
   games: {
     wallet: () => request('GET', '/games/wallet'),
-    claim: () => request('POST', '/games/claim'),
     wordleNew: () => request('POST', '/games/wordle/new'),
     wordleGuess: (token, guess) => request('POST', '/games/wordle/guess', { token, guess }),
+    wordleHint: (token) => request('POST', '/games/wordle/hint', { token }),
     slotsPaytable: () => request('GET', '/games/slots/paytable'),
     slotsSpin: (bet) => request('POST', '/games/slots/spin', { bet }),
+    rouletteSpin: (bets) => request('POST', '/games/roulette/spin', { bets }),
     bjState: () => request('GET', '/games/blackjack/state'),
     bjDeal: (bet) => request('POST', '/games/blackjack/deal', { bet }),
     bjHit: () => request('POST', '/games/blackjack/hit'),

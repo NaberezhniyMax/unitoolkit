@@ -302,6 +302,7 @@ function deliveryKind(file) {
   const ext = path.extname(file.name || '').slice(1).toLowerCase();
   const as = file.as;
   if (as === 'photo' || (!as && PHOTO_EXT.has(ext))) return PHOTO_EXT.has(ext) && file.size <= TG_PHOTO_LIMIT ? 'photo' : 'document';
+  if (as === 'sticker') return ext === 'webp' ? 'sticker' : 'document';
   if (as === 'animation' || (!as && ext === 'gif')) return ext === 'gif' || ext === 'mp4' ? 'animation' : 'document';
   if (as === 'video' || (!as && VIDEO_EXT.has(ext))) return VIDEO_EXT.has(ext) ? 'video' : 'document';
   if (as === 'videoNote') return ext === 'mp4' ? 'videoNote' : 'document';
@@ -310,7 +311,7 @@ function deliveryKind(file) {
   return 'document';
 }
 
-const SEND_METHOD = { photo: 'sendPhoto', video: 'sendVideo', animation: 'sendAnimation', videoNote: 'sendVideoNote', voice: 'sendVoice', audio: 'sendAudio', document: 'sendDocument' };
+const SEND_METHOD = { sticker: 'sendSticker', photo: 'sendPhoto', video: 'sendVideo', animation: 'sendAnimation', videoNote: 'sendVideoNote', voice: 'sendVoice', audio: 'sendAudio', document: 'sendDocument' };
 
 async function sendFileToChat(userId, file) {
   const source = { source: file.path, filename: file.name };

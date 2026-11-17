@@ -8,6 +8,7 @@ const os = require('os');
 //   WEBAPP_STORAGE_MINUTES  сколько минут хранятся результаты (по умолчанию 15)
 //   WEBAPP_CONCURRENCY      сколько задач обрабатывается одновременно (по умолчанию 2)
 //   WEBAPP_DEV_USER_ID      ТОЛЬКО для разработки: вход без Telegram под этим ID (игнорируется при NODE_ENV=production)
+//   WEBAPP_SHORT_NAME       короткое имя Mini App в BotFather (для прямых ссылок-приглашений t.me/бот/имя?startapp=...)
 //   WEBAPP_LINK_DEV / _LOG / _TOS / _PRIV  ссылки в профиле
 //   APP_VERSION             версия, которую показывает профиль
 function intEnv(name, fallback, min = 1) {

@@ -1,7 +1,7 @@
 const { Markup } = require('telegraf');
 const { backOnly } = require('../../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../../../utils/session');
-const { STARTING_BALANCE, getBalance, getAccrualStatus, setBalance, addBalance } = require('../../../../utils/economyStore');
+const { getBalance, getAccrualStatus, addBalance } = require('../../../../utils/economyStore');
 
 const TOOL_NAME = 'slotMachine';
 const TITLE = '🎰 *Слот-машина*';
@@ -86,9 +86,8 @@ function computeOutcome(reels, bet) {
   return { kind: 'lose', credit: 0 };
 }
 
-function claimKeyboard() {
+function noFundsKeyboard() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('🎁 Получить стартовый баланс', 'fun:slot:claim')],
     [Markup.button.callback('🏆 Таблица выплат', 'fun:slot:paytable')],
     [Markup.button.callback('⬅ Назад', 'fun:home')],
   ]);
@@ -121,8 +120,8 @@ async function showBetSelect(ctx, { viaReply } = {}) {
 
   if (status.balance < MIN_BET) {
     await send(
-      `${TITLE}\n\n💰 Баланс: *${formatNumber(status.balance)}*\n${renderAccrualLine(status)}\n\nСтавок не осталось 😔`,
-      { parse_mode: 'Markdown', ...claimKeyboard() },
+      `${TITLE}\n\n💰 Баланс: *${formatNumber(status.balance)}*\n${renderAccrualLine(status)}\n\nСтавок не осталось 😔 Баланс пополняется сам`,
+      { parse_mode: 'Markdown', ...noFundsKeyboard() },
     );
     return;
   }
@@ -244,12 +243,6 @@ async function handleTextInput(ctx, text) {
 function registerActions(bot) {
   bot.action('fun:tool:slotMachine', async (ctx) => {
     await ctx.answerCbQuery();
-    await showBetSelect(ctx);
-  });
-
-  bot.action('fun:slot:claim', async (ctx) => {
-    await ctx.answerCbQuery('Баланс пополнен');
-    setBalance(ctx.from.id, STARTING_BALANCE);
     await showBetSelect(ctx);
   });
 
