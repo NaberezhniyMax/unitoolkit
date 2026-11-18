@@ -154,6 +154,8 @@ export async function renderRoulette(content, screen) {
     if (!amount) { toast('Сначала сделайте ставки'); haptic('warning'); return; }
     if ([...game.bets.values()].some((b) => b.amount < MIN_BET)) { toast(`Минимальная ставка на позицию - ${MIN_BET}`); return; }
     game.spinning = true;
+    // ставка есть - поднимаем экран к колесу, чтобы был виден розыгрыш
+    content.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
     const bets = [...game.bets.values()].map((b) => ({ type: b.type, value: b.value, amount: b.amount }));
     $$('#r-spin, #r-undo, #r-clear, #r-repeat', content).forEach((b) => { b.disabled = true; });
 

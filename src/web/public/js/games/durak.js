@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { $, $$, esc, copyText } from '../util.js';
 import { toast, pushScreen, popScreen, navigate } from '../ui.js';
 import { haptic, openTelegramLink } from '../tg.js';
-import { confetti, playClass } from './fx.js';
+import { confetti, playClass, reducedMotion } from './fx.js';
 
 /* Дурак подкидной (36 карт): игра с друзьями по ссылке-приглашению либо с ботами.
    Все правила и колода - на сервере (web/durak). Здесь только отрисовка и отправка ходов;
@@ -235,7 +235,7 @@ function renderRoom(content, screen, code) {
     const acting = g.actors.includes(i);
     const cards = Math.min(p.handCount, 6);
     return `
-      <div class="opp ${acting ? 'acting' : ''} ${p.out ? 'out' : ''} ${p.online ? '' : 'offline'}">
+      <div class="opp ${acting ? 'acting' : ''} ${p.out ? 'out' : ''} ${p.online ? '' : 'offline'}" data-seat="${i}">
         <span class="avatar" style="--s:44px"><i>${p.bot ? '🤖' : initial(p.name)}</i>${p.attacker && !p.out ? '<em class="role" title="Атакует">⚔</em>' : ''}${p.defender && !p.out ? '<em class="role" title="Защищается">🛡</em>' : ''}</span>
         <b class="opp-name">${esc(p.name)}</b>
         <span class="opp-cards">${p.out ? '<small>вышел</small>' : `${Array.from({ length: cards }, (_, k) => `<span class="dcard back mini" style="--k:${k}"></span>`).join('')}<small>${p.handCount}</small>`}</span>
@@ -261,6 +261,9 @@ function renderRoom(content, screen, code) {
     // противники по кругу, начиная со следующего за мной
     const order = g.players.map((_, i) => i).filter((i) => i !== me).sort((a, b) => ((a - me + g.players.length) % g.players.length) - ((b - me + g.players.length) % g.players.length));
 
+    // карту, которую только что выложил соперник, отправляем на стол от его аватара
+    const ev = g.lastEvent;
+    const fromSeat = ev && (ev.type === 'attack' || ev.type === 'defend') && ev.by !== me && g.players[ev.by] ? ev.by : null;
     let newOrder = 0;
     const pairs = g.table.map((t, i) => {
       const key = `a${t.attack.r}${t.attack.s}`;
@@ -269,8 +272,8 @@ function renderRoom(content, screen, code) {
       const defNew = dkey && !S.seenTable.has(dkey);
       const targetable = targets.includes(i);
       return `<div class="pair ${targetable ? 'target' : ''}" data-target="${i}">
-        ${face(t.attack, `attack ${attackNew ? 'play' : ''}`, 'tabindex="-1"', g.trump)}
-        ${t.defense ? face(t.defense, `defense ${defNew ? 'beat' : ''}`, 'tabindex="-1"', g.trump) : ''}
+        ${face(t.attack, `attack ${attackNew && fromSeat === null ? 'play' : ''}`, `tabindex="-1" ${attackNew && fromSeat !== null ? `data-from="${fromSeat}"` : ''}`, g.trump)}
+        ${t.defense ? face(t.defense, `defense ${defNew && fromSeat === null ? 'beat' : ''}`, `tabindex="-1" ${defNew && fromSeat !== null ? `data-from="${fromSeat}"` : ''}`, g.trump) : ''}
       </div>`;
     }).join('') || `<p class="table-empty">${g.finished ? '' : 'Стол пуст'}</p>`;
 
@@ -321,6 +324,7 @@ function renderRoom(content, screen, code) {
       </div>`;
 
     $('#d-hand', content).scrollLeft = handScroll;
+    flyFromOpponents();
     g.hand.forEach((c) => S.seenHand.add(c.id));
     S.seenHand.forEach((id) => { if (!g.hand.some((c) => c.id === id)) S.seenHand.delete(id); });
     S.seenTable.clear();
@@ -333,6 +337,30 @@ function renderRoom(content, screen, code) {
       haptic(g.loserSeat === me ? 'error' : 'success');
       if (g.loserSeat !== me) setTimeout(() => active && confetti($('.felt', content), { count: 60 }), 250);
     } else if (!g.finished && mine && S.data) haptic('light');
+  };
+
+  /** Плавный вылет карты соперника: от его аватара к месту на столе. */
+  const flyFromOpponents = () => {
+    if (reducedMotion()) return;
+    let n = 0;
+    $$('.dcard[data-from]', content).forEach((el) => {
+      const source = $(`.opp[data-seat="${el.dataset.from}"] .avatar`, content);
+      if (!source || !el.animate) return;
+      const a = source.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const dx = a.left + a.width / 2 - (b.left + b.width / 2);
+      const dy = a.top + a.height / 2 - (b.top + b.height / 2);
+      const end = getComputedStyle(el).transform;
+      const rest = end && end !== 'none' ? end : 'none';
+      const big = rest === 'none' ? 'scale(1.1)' : `${rest} scale(1.1)`;
+      el.animate([
+        { transform: `translate(${dx}px,${dy}px) scale(.4) rotate(-24deg)`, opacity: 0 },
+        { opacity: 1, offset: 0.22 },
+        { transform: big, opacity: 1, offset: 0.8 },
+        { transform: rest, opacity: 1 },
+      ], { duration: 620, delay: n * 140, easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' });
+      n += 1;
+    });
   };
 
   const bindGame = (g, r) => {
