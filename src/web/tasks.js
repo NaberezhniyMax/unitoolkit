@@ -133,17 +133,50 @@ function pump() {
   }
 }
 
+const TG_DOWNLOAD_TIMEOUT_MS = 60 * 1000;
+const CHAT_FILE_HINT = 'Загрузите файл с устройства.';
+
+/**
+ * Скачивает файл, присланный боту в чат (кружок, фото, стикер...), по сохранённому file_id.
+ * Ссылка запрашивается заново на каждую попытку. Причина отказа Telegram пишется в лог (без самой
+ * ссылки: в ней токен бота) - раньше пользователь видел только голое "HTTP 403", а в логе не было ничего.
+ */
 async function downloadChatFile(upload, inDir) {
   if (!botRef) throw new Error('Бот недоступен для загрузки файла из чата.');
   const { fileId, name, size } = upload.chatFile;
-  if (size && size > 20 * 1024 * 1024) throw new Error('Файлы из чата больше 20 МБ скачать нельзя - загрузите файл с устройства.');
-  const link = await botRef.telegram.getFileLink(fileId);
-  const response = await fetch(link.href ?? link);
-  if (!response.ok) throw new Error(`Не удалось скачать файл из чата (HTTP ${response.status})`);
-  const buffer = Buffer.from(await response.arrayBuffer());
-  const dest = path.join(inDir, `chat-${crypto.randomBytes(4).toString('hex')}-${path.basename(name).replace(/[^\p{L}\p{N}._ ()-]/gu, '_')}`);
-  await fs.writeFile(dest, buffer);
-  return { path: dest, name, size: buffer.length };
+  if (size && size > 20 * 1024 * 1024) throw new Error(`Файлы из чата больше 20 МБ скачать нельзя. ${CHAT_FILE_HINT}`);
+
+  const ext = path.extname(String(name || '')).slice(1).toLowerCase() || '-';
+  let failure = null;
+  for (let attempt = 1; attempt <= 2 && !failure?.final; attempt += 1) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const link = await botRef.telegram.getFileLink(fileId);
+      // eslint-disable-next-line no-await-in-loop
+      const response = await fetch(link.href ?? link, { signal: AbortSignal.timeout(TG_DOWNLOAD_TIMEOUT_MS) });
+      if (response.ok) {
+        // eslint-disable-next-line no-await-in-loop
+        const buffer = Buffer.from(await response.arrayBuffer());
+        const dest = path.join(inDir, `chat-${crypto.randomBytes(4).toString('hex')}-${path.basename(name).replace(/[^\p{L}\p{N}._ ()-]/gu, '_')}`);
+        // eslint-disable-next-line no-await-in-loop
+        await fs.writeFile(dest, buffer);
+        return { path: dest, name, size: buffer.length };
+      }
+      // eslint-disable-next-line no-await-in-loop
+      const body = (await response.text().catch(() => '')).slice(0, 200).replace(/\s+/g, ' ');
+      failure = { status: response.status, detail: body, final: [400, 401, 403, 404].includes(response.status) && attempt > 1 };
+    } catch (err) {
+      // getFile: TelegramError с кодом ответа Bot API; иначе - сетевая ошибка или таймаут.
+      const code = err?.response?.error_code || 0;
+      failure = { status: code, detail: String(err?.response?.description || err?.message || err).slice(0, 200), final: false };
+    }
+  }
+
+  console.error(`chat file download failed: status=${failure.status || 'network'} ext=${ext} detail=${failure.detail}`);
+  if ([400, 401, 403, 404].includes(failure.status)) {
+    throw new Error(`Telegram не отдал файл из чата (код ${failure.status}). ${CHAT_FILE_HINT}`);
+  }
+  throw new Error(`Не удалось скачать файл из чата${failure.status ? ` (код ${failure.status})` : ''}. ${CHAT_FILE_HINT}`);
 }
 
 async function process_(id) {

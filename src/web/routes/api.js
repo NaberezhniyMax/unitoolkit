@@ -124,7 +124,7 @@ function createApiRouter(bot) {
     const rows = getDb().prepare('SELECT * FROM chat_files WHERE user_id = ? AND saved_at > ? ORDER BY saved_at DESC LIMIT 8')
       .all(req.auth.user.id, Date.now() - CHAT_FILE_TTL_MS);
     res.json(rows.map((r) => ({
-      id: r.id, name: String(r.file_name).replace(/^(photo|video|voice|audio|animation|video_note)-\d{10,}/, '$1'), size: r.file_size, section: r.section,
+      id: r.id, name: String(r.file_name).replace(/^(photo|video-note|video|voice|audio|animation|sticker)-\d{10,}/, '$1'), size: r.file_size, section: r.section,
       leftMinutes: Math.max(1, Math.ceil((r.saved_at + CHAT_FILE_TTL_MS - Date.now()) / 60000)),
     })));
   });

@@ -1,5 +1,5 @@
 const { Markup } = require('telegraf');
-const { createWorker } = require('tesseract.js');
+const { createOcrWorker } = require('../../../utils/ocrWorker');
 const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
 const { cleanupWorkDir } = require('../../../utils/fileUtils');
@@ -35,7 +35,7 @@ async function startFlow(ctx) {
 }
 
 async function recognizeText(imagePath, language) {
-  const worker = await createWorker(language);
+  const worker = await createOcrWorker(language);
   try {
     const { data } = await worker.recognize(imagePath);
     return data.text.trim();

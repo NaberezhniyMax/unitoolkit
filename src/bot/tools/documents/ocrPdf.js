@@ -4,7 +4,7 @@ const { cleanupWorkDir } = require('../../../utils/fileUtils');
 const { ToolUnavailableError } = require('../../../utils/systemTools');
 const { renderPdfToPngPages } = require('../../../utils/pdfRaster');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../utils/progressMessage');
-const { createWorker } = require('tesseract.js');
+const { createOcrWorker } = require('../../../utils/ocrWorker');
 
 const TOOL_NAME = 'ocrPdf';
 const TITLE = '📄 *Содержимое PDF*';
@@ -25,7 +25,7 @@ async function startFlow(ctx) {
 }
 
 async function recognizePages(pagePaths) {
-  const worker = await createWorker(OCR_LANGUAGE);
+  const worker = await createOcrWorker(OCR_LANGUAGE);
   try {
     const texts = [];
     for (const pagePath of pagePaths) {

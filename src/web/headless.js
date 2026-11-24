@@ -36,6 +36,7 @@ class HeadlessContext {
     this.chat = { id: user.id, type: 'private' };
     this.session = createDefaultSession();
     this.updateType = 'callback_query';
+    this.isHeadless = true; // инструменты не должны слать "оформление" (заставки), всё отправленное станет результатом
     this.outDir = outDir;
     this.callbackQuery = null;
     this.match = null;

@@ -151,7 +151,7 @@ async function startFlow(ctx, config, options = {}) {
   // текстового сообщения отправляется фото с этим же текстом в подписи. Через
   // editMessageText превратить текстовое сообщение в фото нельзя, поэтому в этом
   // случае отправляется новое сообщение.
-  if (config.headerImage) {
+  if (config.headerImage && !ctx.isHeadless) {
     await ctx.replyWithPhoto(
       { source: config.headerImage },
       { caption: buildPrompt(config), parse_mode: 'Markdown', ...progressKeyboard(config, 0) },

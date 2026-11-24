@@ -6,7 +6,7 @@ const { safeOutputName } = require('./mediaUtils');
 const { removeBackgroundViaPoofApi } = require('./poofApi');
 const { transcribeWithGroq } = require('./groqTranscription');
 const { readExifFallback, stripExifFallback, writeBasicExifFallback } = require('./exifFallback');
-const { createWorker } = require('tesseract.js');
+const { createOcrWorker } = require('../../../../utils/ocrWorker');
 
 async function ensureCommand(command, label) {
   if (!(await commandExists(command))) {
@@ -351,7 +351,7 @@ const CYRILLIC_THRESHOLD_FOR_CYRILLIC_TEXT = 0.3;
 const MAX_OCR_TEXT_LENGTH = 3500; // безопасный запас под лимит длины сообщения Telegram
 
 async function recognizeWithLanguage(imagePath, language) {
-  const worker = await createWorker(language);
+  const worker = await createOcrWorker(language);
   try {
     const { data } = await worker.recognize(imagePath);
     return { text: (data.text || '').trim(), confidence: Number(data.confidence) || 0 };
