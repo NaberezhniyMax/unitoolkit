@@ -94,6 +94,8 @@ function serialize(row) {
     updatedAt: row.updated_at,
     finishedAt: row.finished_at,
     expiresAt: row.expires_at,
+    // Сколько осталось хранить результат, в мс на момент ответа: клиент считает остаток от времени получения (часы устройства не важны).
+    expiresInMs: row.expires_at ? Math.max(0, row.expires_at - now()) : null,
     filesExpired: Boolean(result?.files?.length) && Boolean(expired),
     canRetry: ['error', 'cancelled'].includes(row.status) && !expired,
     result: null,
@@ -193,7 +195,9 @@ async function process_(id) {
     // Пока задача выполнялась, её могли отменить - результат тогда не сохраняем.
     const current = getTaskRow(id);
     if (!current || current.status === 'cancelled') return false;
-    patchTask(id, { ...patch, finished_at: now() });
+    // Срок хранения результата отсчитывается от ЗАВЕРШЕНИЯ, а не от создания: долгая задача не съедает своё время хранения.
+    const finishedAt = now();
+    patchTask(id, { ...patch, finished_at: finishedAt, expires_at: finishedAt + getConfig().storageMinutes * 60 * 1000 });
     return true;
   };
 

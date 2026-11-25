@@ -13,6 +13,7 @@ const ACTION_LABEL = {
   'user.update': 'Изменён пользователь', 'error.status': 'Статус ошибки', 'error.delete': 'Удалена ошибка', 'error.clear': 'Очищен журнал ошибок',
   'error.group.status': 'Статус группы ошибок', 'error.group.delete': 'Удалена группа ошибок', 'availability.set': 'Доступность раздела',
   'feedback.reply': 'Ответ на отзыв', 'broadcast.start': 'Запущена рассылка', 'content.set': 'Обновлён список игр',
+  'limits.set': 'Изменены лимиты', 'providers.reset': 'Сброшена пауза провайдеров',
 };
 
 const spinner = '<div class="center-box" style="min-height:30vh"><div class="spinner"></div></div>';
@@ -66,13 +67,14 @@ function renderAdminPanel(content) {
         ${row('users', 'user', 'Пользователи', 'Роли, балансы, блокировки')}
         ${row('errors', 'error', 'Журнал ошибок', 'Группы, стектрейс, статусы', o.errorsNew)}
         ${row('avail', 'tools', 'Доступность разделов', 'Включение и отключение разделов')}
+        ${row('limits', 'tools', 'Лимиты и конвертация', 'Размер файлов, хранение, баланс, облачные провайдеры')}
         ${row('feedback', 'msg', 'Отзывы', 'Переписка с пользователями', o.feedbackNew)}
         ${row('broadcast', 'send', 'Рассылка', 'Сообщение пользователям бота')}
         ${row('content', 'game', 'Контент игр', 'Словари для игр бота')}
         ${row('audit', 'list', 'Журнал действий', 'Кто и что менял в панели')}
       </div>`;
     const screens = {
-      users: ['Пользователи', renderUsers], errors: ['Журнал ошибок', renderErrors], avail: ['Доступность разделов', renderAvailability],
+      users: ['Пользователи', renderUsers], errors: ['Журнал ошибок', renderErrors], avail: ['Доступность разделов', renderAvailability], limits: ['Лимиты и конвертация', renderLimits],
       feedback: ['Отзывы', renderFeedback], broadcast: ['Рассылка', renderBroadcast], content: ['Контент игр', renderContent], audit: ['Журнал действий', renderAudit],
     };
     $$('[data-section]', holder).forEach((b) => { b.onclick = () => pushScreen(...screens[b.dataset.section], b.dataset.section === 'users' ? 'admin-users' : null); });
@@ -347,6 +349,98 @@ function renderAvailability(content) {
       row.onclick = toggle;
       row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
     });
+  });
+}
+
+/* ------------------------------------------------------------------ лимиты */
+
+const GROUP_TITLE = { upload: 'Загрузка и хранение', economy: 'Начисление баланса' };
+const PROVIDER_LABEL = { cloudconvert: 'CloudConvert', ilovepdf: 'iLovePDF', local: 'Свой сервер' };
+const COOLDOWN_LABEL = { exhausted: 'лимит исчерпан', temporary: 'временная ошибка', auth: 'ключ не принят' };
+
+function nginxBanner(n) {
+  if (!n.readable) return `<div class="banner info">${ic('info')}<span>Конфиг nginx недоступен приложению (${esc(n.path)}). Нужное значение client_max_body_size: <b>${n.requiredMb} МБ</b>. Проверьте вручную или запустите scripts/sync-nginx-limits.js на сервере.</span></div>`;
+  if (n.ok) return `<div class="banner info">${ic('check')}<span>nginx согласован: пропускает ${n.unlimited ? 'любой размер' : `${n.nginxMb} МБ`} (нужно ${n.requiredMb} МБ).</span></div>`;
+  return `<div class="banner err">${ic('error')}<span>nginx пропускает ${n.nginxMb} МБ, а нужно ${n.requiredMb} МБ: большие загрузки будут обрываться. На сервере: <b>node src/scripts/sync-nginx-limits.js --write --reload</b></span></div>`;
+}
+
+function providerRow(p) {
+  const tag = !p.configured ? '<span class="tag">не настроен</span>'
+    : p.cooldownUntil ? `<span class="tag warn">пауза: ${COOLDOWN_LABEL[p.cooldownKind] || p.cooldownKind}</span>`
+      : '<span class="tag ok">работает</span>';
+  const st = p.stats || {};
+  const counts = p.name === 'local' ? `задач на сервере: ${fmtNum(st.local || 0)}` : `успешно ${fmtNum(st.ok || 0)} · ошибок ${fmtNum(st.failed || 0)} · лимит исчерпан ${fmtNum(st.exhausted || 0)}`;
+  return `
+    <div class="row-item" style="align-items:flex-start;flex-direction:column;gap:4px">
+      <div style="display:flex;gap:8px;align-items:center;width:100%"><b style="flex:1">${p.position ? `${p.position}. ` : ''}${PROVIDER_LABEL[p.name] || esc(p.name)}</b>${tag}</div>
+      <small style="color:var(--hint)">${counts}</small>
+      ${p.cooldownUntil ? `<small style="color:var(--hint)">Пропускается до ${fmtDate(p.cooldownUntil)}</small>` : ''}
+      ${p.lastError ? `<small style="color:var(--danger)">${esc(p.lastError.message)}</small>` : ''}
+    </div>`;
+}
+
+function renderLimits(content) {
+  const holder = document.createElement('div');
+  holder.className = 'stack';
+  content.appendChild(holder);
+
+  loadInto(holder, () => api.admin.limits(), (data) => {
+    const groups = ['upload', 'economy'].map((g) => ({ g, items: data.items.filter((i) => i.group === g) }));
+    holder.innerHTML = `
+      ${nginxBanner(data.nginx)}
+      <div class="card"><p>Значения из админки важнее .env и действуют сразу, без перезапуска. «Сбросить» возвращает значение из .env. Если лимиты не помещаются в nginx, они не сохранятся.</p></div>
+      ${groups.map(({ g, items }) => `
+        <div class="card">
+          <h3>${GROUP_TITLE[g]}</h3>
+          ${items.map((i) => `
+            <div class="field" data-limit="${i.key}">
+              <span class="lab"><span>${esc(i.label)}</span><span>${i.overridden ? '<span class="tag acc">изменено</span> ' : ''}${i.overridden ? `<button class="link-btn" data-reset="${i.key}">Сбросить</button>` : ''}</span></span>
+              <input type="number" inputmode="numeric" min="${i.min}" max="${i.max}" step="1" value="${i.value}" data-orig="${i.value}" aria-label="${esc(i.label)}">
+              <small style="color:var(--hint)">.env ${esc(i.env)}: ${fmtNum(i.baseValue)} · допустимо ${fmtNum(i.min)}-${fmtNum(i.max)}</small>
+            </div>`).join('')}
+        </div>`).join('')}
+      <button class="btn" id="limits-save">Сохранить</button>
+
+      <div class="card">
+        <h3>Конвертация: облако и свой сервер</h3>
+        <p class="note">Порядок: провайдеры по номерам, затем свой сервер. Когда у провайдера кончаются лимиты, он на время отключается автоматически. Порядок и ключи задаются в .env (CONVERT_PROVIDERS, CLOUDCONVERT_API_KEY, ILOVEPDF_SECRET_KEY).</p>
+        <div class="profile-detail">${data.providers.map(providerRow).join('')}</div>
+        <button class="btn alt" id="providers-reset">Сбросить паузы провайдеров</button>
+      </div>`;
+
+    $('#limits-save', holder).onclick = async (e) => {
+      const values = {};
+      $$('[data-limit]', holder).forEach((field) => {
+        const input = field.querySelector('input');
+        if (input.value !== input.dataset.orig) values[field.dataset.limit] = Number(input.value);
+      });
+      if (!Object.keys(values).length) return toast('Нет изменений');
+      e.currentTarget.disabled = true;
+      try {
+        await api.admin.saveLimits(values);
+        toast('Лимиты сохранены');
+        haptic('success');
+        holder.remove();
+        renderLimits(content);
+      } catch (err) {
+        toast(err.message);
+        haptic('error');
+        e.currentTarget.disabled = false;
+      }
+      return undefined;
+    };
+    $$('[data-reset]', holder).forEach((b) => {
+      b.onclick = async () => {
+        try {
+          await api.admin.saveLimits({ [b.dataset.reset]: null });
+          holder.remove();
+          renderLimits(content);
+        } catch (err) { toast(err.message); }
+      };
+    });
+    $('#providers-reset', holder).onclick = async () => {
+      try { await api.admin.resetProviders(); toast('Паузы сброшены'); holder.remove(); renderLimits(content); } catch (err) { toast(err.message); }
+    };
   });
 }
 

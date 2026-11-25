@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const { getConfig } = require('./config');
+const { checkNginx } = require('./nginxSync');
 const { authMiddleware } = require('./auth');
 const { createApiRouter, createDownloadRouter } = require('./routes/api');
 const { createAdminRouter } = require('./routes/admin');
@@ -91,12 +92,22 @@ async function startWebServer(bot) {
   return new Promise((resolve, reject) => {
     const server = app.listen(cfg.port, () => {
       console.log(`📱 Mini App: http://localhost:${cfg.port}/app/${cfg.url ? `  (публичный адрес: ${cfg.url}/app/)` : ''}`);
+      warnIfNginxMismatch();
       resolve(server);
     });
     server.on('error', reject);
     server.requestTimeout = 0; // загрузка больших файлов не должна обрываться по таймауту запроса
     server.headersTimeout = 30 * 1000;
   });
+}
+
+/** Лимиты приложения и nginx должны совпадать: иначе большие загрузки обрываются 413 от nginx без объяснений. Только предупреждение, запуск не блокируется. */
+function warnIfNginxMismatch() {
+  checkNginx().then((state) => {
+    if (state.ok === false) {
+      console.warn(`⚠️ nginx (${state.path}) пропускает запрос до ${state.unlimited ? '∞' : state.nginxMb} МБ, а лимиты приложения требуют ${state.requiredMb} МБ. Выполните: node src/scripts/sync-nginx-limits.js --write --reload`);
+    }
+  }).catch(() => {});
 }
 
 function stopWebServer(server) {

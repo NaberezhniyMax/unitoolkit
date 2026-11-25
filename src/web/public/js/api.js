@@ -131,8 +131,19 @@ export const realApi = {
     citiesMove: (city, letter, used) => request('POST', '/games/cities/move', { city, letter, used }),
     citiesHint: (letter, used) => request('POST', '/games/cities/hint', { letter, used }),
   },
+  premium: {
+    info: () => request('GET', '/premium'),
+    invoice: () => request('POST', '/premium/invoice', {}),
+  },
+  donate: {
+    info: () => request('GET', '/donate'),
+    invoice: (amount) => request('POST', '/donate/invoice', { amount }),
+  },
   admin: {
     overview: () => request('GET', '/admin/overview'),
+    limits: () => request('GET', '/admin/limits'),
+    saveLimits: (values) => request('PUT', '/admin/limits', { values }),
+    resetProviders: () => request('POST', '/admin/providers/reset', {}),
     users: (p) => request('GET', `/admin/users${query(p)}`),
     patchUser: (id, body) => request('PATCH', `/admin/users/${id}`, body),
     errorMeta: () => request('GET', '/admin/errors/meta'),

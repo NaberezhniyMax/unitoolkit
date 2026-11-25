@@ -22,6 +22,7 @@ const { isAdminCtx } = require('./utils/admins');
 const { touchActivity } = require('./utils/economyStore');
 const { recordActions } = require('./utils/actionRegistry');
 const { startWebServer, stopWebServer } = require('./web/server');
+const { registerPayments } = require('./web/payments');
 const { chatFilesMiddleware, registerMiniAppCommands, isMiniAppEnabled, webAppUrl } = require('./web/botIntegration');
 const { createDefaultSession, trackUserAction } = require('./utils/session');
 const { trackUser } = require('./utils/userStore');
@@ -46,6 +47,10 @@ recordActions(bot); // реестр bot.action: нужен Mini App и deep link
 // Контекст апдейта (пользователь, раздел) нужен журналу ошибок и счётчику операций в любом
 // месте кода - в том числе там, куда ctx не передаётся. Стоит ПЕРВЫМ, чтобы покрыть все middleware.
 bot.use((ctx, next) => runWithContext(ctx, next));
+
+// Платежи Telegram Stars (Premium и донаты): на pre_checkout_query нужно ответить за 10 секунд,
+// поэтому обработчик стоит до антифлуда и сессии.
+registerPayments(bot);
 
 // Защита от флуда стоит ДО сессии и записи в базу: заспамленные апдейты отсекаются
 // максимально рано и не нагружают ни хранилище, ни обработчики.

@@ -14,3 +14,9 @@ export const state = {
 
 export const byId = (id) => state.catalog.byId.get(id);
 export const isAdmin = () => Boolean(state.me?.isAdmin);
+
+/** Premium: оплаченная подписка, выданная вручную роль или администратор. */
+export const isPremium = () => Boolean(state.me?.premium?.active) || state.me?.role === 'admin';
+
+/** Лимит размера файла для ТЕКУЩЕГО пользователя (с учётом Premium) в МБ. */
+export const uploadLimitMb = () => state.me?.limits?.maxUploadMb || state.config?.maxUploadMb || 100;

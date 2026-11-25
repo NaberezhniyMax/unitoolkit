@@ -1839,6 +1839,43 @@
    ]
   },
   {
+   "id": "tomd",
+   "name": "To MD (LLM)",
+   "cat": "doc",
+   "desc": "Документ в структурированный Markdown для нейросетей.",
+   "input": "file",
+   "runner": "server",
+   "cmd": "/tomd",
+   "formats": [
+    "pdf",
+    "docx",
+    "doc",
+    "odt",
+    "rtf",
+    "txt",
+    "html",
+    "htm",
+    "md"
+   ],
+   "params": [
+    {
+     "key": "frontMatter",
+     "label": "Блок с источником (YAML) сверху",
+     "type": "toggle",
+     "def": true
+    }
+   ],
+   "synonyms": [
+    "markdown",
+    "md",
+    "llm",
+    "нейросеть",
+    "ии",
+    "gpt",
+    "chatgpt"
+   ]
+  },
+  {
    "id": "t2pdf",
    "name": "TXT → PDF",
    "cat": "doc",

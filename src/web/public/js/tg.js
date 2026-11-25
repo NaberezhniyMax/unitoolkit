@@ -29,6 +29,13 @@ export function openLink(url) {
   return true;
 }
 
+/** Окно оплаты Telegram (Stars). callback получает 'paid' | 'cancelled' | 'failed' | 'pending'. Вне Telegram оплата недоступна. */
+export function openInvoice(url, callback) {
+  if (!webApp || typeof webApp.openInvoice !== 'function') return false;
+  webApp.openInvoice(url, callback);
+  return true;
+}
+
 export function openTelegramLink(url) {
   if (inTelegram) webApp.openTelegramLink(url);
   else window.open(url, '_blank', 'noopener');

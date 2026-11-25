@@ -128,6 +128,20 @@ CREATE TABLE IF NOT EXISTS bans (
   reason TEXT,
   updated_at INTEGER NOT NULL
 );
+
+-- Платежи Telegram Stars (Premium-подписка и донаты). charge_id уникален: повторная доставка апдейта не начислит дважды.
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  charge_id TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  payload TEXT,
+  recurring INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id, created_at DESC);
 `;
 
 function readLegacyJson(name) {
@@ -269,6 +283,10 @@ function ensureColumns(conn) {
   if (!userColumns.includes('role_override')) {
     // 'premium' | 'default' | NULL. Роль admin так не выдаётся - только через ADMIN_ID в .env.
     conn.exec('ALTER TABLE users ADD COLUMN role_override TEXT');
+  }
+  if (!userColumns.includes('premium_until')) {
+    // Конец оплаченного периода Premium-подписки (мс, UTC). Роль premium активна, пока premium_until > now.
+    conn.exec('ALTER TABLE users ADD COLUMN premium_until INTEGER');
   }
   const taskColumns = conn.prepare('PRAGMA table_info(web_tasks)').all().map((c) => c.name);
   if (!taskColumns.includes('uploads')) conn.exec('ALTER TABLE web_tasks ADD COLUMN uploads TEXT');

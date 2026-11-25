@@ -46,7 +46,14 @@ const IC = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   zip: '<path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>',
+  star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  crown: '<path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  md: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l3 3.5L12 9v6M16 9v6M14 13l2 2 2-2"/>',
 };
+
+/** Розово-фиолетовая корона Premium. Градиент #crownGrad объявлен в index.html (скрытый svg с defs). */
+export const crownHtml = (cls = '') => `<svg class="crown ${cls}" viewBox="0 0 24 24" role="img" aria-label="Premium"><title>Premium</title><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="url(#crownGrad)" stroke="url(#crownGrad)" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 
 export const ic = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[name] || ''}</svg>`;
 

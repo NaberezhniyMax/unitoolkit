@@ -5,6 +5,7 @@ const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session
 const { cleanupWorkDir } = require('../../../utils/fileUtils');
 const { runBinary, ToolUnavailableError } = require('../../../utils/systemTools');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../utils/progressMessage');
+const { convertWithFallback } = require('../../../services/convert');
 
 const TOOL_NAME = 'pdfToWord';
 const TITLE = '📄 *PDF → Word*';
@@ -35,7 +36,13 @@ async function convertWithLibreOffice(inputPath, outDir, targetFormat) {
 async function handleFileInput(ctx, file) {
   const processingMessage = await sendProcessingMessage(ctx, '⏳ Конвертирую документ...');
   try {
-    const outputPath = await convertWithLibreOffice(file.localPath, file.workDir, 'docx');
+    // Облачные провайдеры по очереди (CloudConvert, iLovePDF), при их недоступности - LibreOffice на сервере.
+    const { path: outputPath } = await convertWithFallback('pdfToWord', {
+      inputPath: file.localPath,
+      fileName: file.fileName,
+      outDir: file.workDir,
+      local: () => convertWithLibreOffice(file.localPath, file.workDir, 'docx'),
+    });
     const resultBytes = await fs.readFile(outputPath);
     await deleteProcessingMessage(ctx, processingMessage);
 

@@ -1,5 +1,5 @@
-import { state, byId } from './state.js';
-import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce, avatarHtml, bindAvatars } from './util.js';
+import { state, byId, uploadLimitMb } from './state.js';
+import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce, avatarHtml, bindAvatars, crownHtml } from './util.js';
 import { toast, openSheet, closeSheet, pushScreen, setMain, navigate, goTab } from './ui.js';
 import { haptic } from './tg.js';
 import { deepLink, openExternal } from './links.js';
@@ -33,7 +33,8 @@ export const isDisabled = (tool) => (state.config?.disabledTools || []).includes
 const visibleTools = () => state.catalog.tools.filter((t) => !isDisabled(t));
 const toolsOf = (cat) => visibleTools().filter((t) => t.cat === cat);
 
-const maxBytes = (tool) => (tool.maxMb || state.config?.maxUploadMb || 100) * MB;
+// Лимит зависит от тарифа пользователя (Premium выше); у инструмента может быть и свой, более строгий потолок.
+const maxBytes = (tool) => Math.min(tool.maxMb || Infinity, uploadLimitMb()) * MB;
 
 const kindIcon = (name) => {
   const ext = extOf(name);
@@ -89,7 +90,7 @@ export function renderHome() {
 
   $('#main').innerHTML = `
     <div class="top">
-      <div class="logo">Unitoolkit<span>.</span></div>
+      <div class="logo">Unitoolkit<span>.</span>${state.me?.premium?.active ? crownHtml('logo-crown') : ''}</div>
       <button class="user" id="home-user" aria-label="Открыть профиль">${avatarHtml(state.me, 34)}<b>${esc(state.me?.name || 'Гость')}</b></button>
       <button class="icon-btn" id="home-help" aria-label="Помощь">${ic('help')}</button>
     </div>
@@ -213,7 +214,7 @@ function bindSmartInput() {
 function handleHomeFiles(fileList) {
   const file = fileList[0];
   if (!file) return;
-  if (file.size > (state.config?.maxUploadMb || 100) * MB) return toast(`Файл больше ${state.config?.maxUploadMb || 100} МБ.`);
+  if (file.size > uploadLimitMb() * MB) return toast(`Файл больше ${uploadLimitMb()} МБ.`);
   offerTools(file, 'device');
 }
 

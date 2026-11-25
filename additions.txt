@@ -1,0 +1,43 @@
+# ===== Новые переменные .env (добавьте к существующим; всё необязательно, значения ниже - умолчания) =====
+
+# --- Облачная конвертация с fallback: провайдеры по очереди, затем собственный сервер ---
+# Порядок провайдеров. Пусто или none - облако выключено, всё обрабатывается на сервере.
+CONVERT_PROVIDERS=cloudconvert,ilovepdf
+# https://cloudconvert.com/dashboard/api/v2/keys  (нужен доступ task.read/task.write)
+CLOUDCONVERT_API_KEY=
+CLOUDCONVERT_SANDBOX=0
+# https://www.iloveapi.com  -> проект -> секретный ключ (заголовок X-Api-Key). У проекта не должно быть ограничения по домену.
+ILOVEPDF_SECRET_KEY=
+ILOVEPDF_REGION=
+# Какие операции можно отдавать в облако
+CONVERT_CLOUD_OPS=wordToPdf,pdfToWord,compressPdf,toMarkdown
+# Файлы крупнее обрабатываются только на своём сервере
+CONVERT_CLOUD_MAX_MB=50
+CONVERT_TIMEOUT_SEC=180
+# На сколько отключать провайдера после исчерпания лимита / после временной ошибки
+CONVERT_EXHAUSTED_COOLDOWN_MIN=360
+CONVERT_TEMP_COOLDOWN_SEC=120
+
+# --- Лимиты загрузки (в админ-панели -> «Лимиты и конвертация» их можно менять без перезапуска) ---
+WEBAPP_MAX_UPLOAD_MB=100
+WEBAPP_PREMIUM_MAX_UPLOAD_MB=500
+WEBAPP_STORAGE_MINUTES=15
+WEBAPP_MAX_FILES_PER_TASK=10
+WEBAPP_MAX_ACTIVE_PER_USER=3
+# Потолок всего запроса (все файлы вместе). Пусто = самый большой лимит файла x 2 + 2 МБ.
+# Это же число скрипт scripts/sync-nginx-limits.js записывает в nginx как client_max_body_size.
+WEBAPP_MAX_REQUEST_MB=
+NGINX_SITE_PATH=/etc/nginx/sites-available/toolkit
+
+# --- Начисление баланса: обычные пользователи и Premium ---
+ACCRUAL_AMOUNT=500
+ACCRUAL_INTERVAL_HOURS=4
+PREMIUM_ACCRUAL_AMOUNT=1000
+PREMIUM_ACCRUAL_INTERVAL_HOURS=4
+
+# --- Premium и донаты (Telegram Stars) ---
+# Цена подписки на 30 дней в звёздах. 150 - заглушка, поставьте свою.
+PREMIUM_STARS_PRICE=150
+DONATE_STARS_AMOUNTS=50,100,250,500
+# Внешние способы доната (только https): [{"title":"Monobank","url":"https://send.monobank.ua/jar/XXXX"}]
+WEBAPP_DONATE_LINKS=[]

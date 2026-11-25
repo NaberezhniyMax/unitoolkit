@@ -1,12 +1,14 @@
 const { getDb } = require('./db');
+const { accrualFor } = require('./limitsStore');
+const { tierOf } = require('./premium');
 
 const STARTING_BALANCE = 1000;
 
-// Пассивное начисление: раз в ACCRUAL_INTERVAL_MS (4 часа) на баланс капает ACCRUAL_AMOUNT.
+// Пассивное начисление: раз в интервал на баланс капает сумма. Обе величины зависят от тарифа
+// (обычный / Premium) и задаются в .env или в админ-панели - см. utils/limitsStore.js
+// (по умолчанию: 500 раз в 4 часа, для Premium 1000 раз в 4 часа).
 // Начисляется "лениво" при обращении к балансу (а не фоновым таймером), поэтому ничего
 // не теряется при перезапуске бота.
-const ACCRUAL_INTERVAL_MS = 4 * 60 * 60 * 1000;
-const ACCRUAL_AMOUNT = 500;
 
 // Начисление идёт только пока пользователь активен: если он не совершал действий дольше
 // INACTIVITY_LIMIT_MS, зачисления прекращаются. Первое же действие после паузы запускает
@@ -34,26 +36,27 @@ function newEntry(now = Date.now()) {
 }
 
 /**
- * Начисляет ACCRUAL_AMOUNT за каждый полный ACCRUAL_INTERVAL_MS, но не позже момента
+ * Начисляет сумму тарифа за каждый полный интервал, но не позже момента
  * (последняя активность + INACTIVITY_LIMIT_MS). Чистая функция - возвращает новую запись.
  */
-function applyAccrual(entry, now = Date.now()) {
+function applyAccrual(entry, now = Date.now(), tier = 'default') {
+  const { amount, intervalMs } = accrualFor(tier);
   const accrueUntil = Math.min(now, entry.lastActivity + INACTIVITY_LIMIT_MS);
   const elapsed = accrueUntil - entry.lastAccrual;
-  if (elapsed < ACCRUAL_INTERVAL_MS) return entry;
+  if (elapsed < intervalMs) return entry;
 
-  const periods = Math.floor(elapsed / ACCRUAL_INTERVAL_MS);
+  const periods = Math.floor(elapsed / intervalMs);
   return {
     ...entry,
-    balance: entry.balance + periods * ACCRUAL_AMOUNT,
-    lastAccrual: entry.lastAccrual + periods * ACCRUAL_INTERVAL_MS,
+    balance: entry.balance + periods * amount,
+    lastAccrual: entry.lastAccrual + periods * intervalMs,
   };
 }
 
 /** Запись с актуальным балансом; создаётся со стартовым балансом при первом обращении. */
 function getEntry(userId) {
   const existing = loadEntry(userId);
-  const entry = applyAccrual(existing || newEntry());
+  const entry = applyAccrual(existing || newEntry(), Date.now(), tierOf(userId));
   if (!existing || entry !== existing) saveEntry(userId, entry);
   return entry;
 }
@@ -72,7 +75,7 @@ function touchActivity(userId, now = Date.now()) {
       return;
     }
 
-    let entry = applyAccrual(existing, now); // доначисляем всё, что причиталось до паузы
+    let entry = applyAccrual(existing, now, tierOf(userId)); // доначисляем всё, что причиталось до паузы
     if (now - existing.lastActivity > INACTIVITY_LIMIT_MS) {
       entry = { ...entry, lastAccrual: now }; // пауза была - следующее начисление через полный интервал
     }
@@ -92,14 +95,15 @@ function getBalance(userId) {
  */
 function peekBalance(userId) {
   const existing = loadEntry(userId);
-  return applyAccrual(existing || newEntry()).balance;
+  return applyAccrual(existing || newEntry(), Date.now(), tierOf(userId)).balance;
 }
 
 /** Баланс + сколько миллисекунд осталось до следующего пассивного начисления. */
 function getAccrualStatus(userId) {
   const entry = getEntry(userId);
-  const msUntilNext = Math.max(0, ACCRUAL_INTERVAL_MS - (Date.now() - entry.lastAccrual));
-  return { balance: entry.balance, msUntilNext, amount: ACCRUAL_AMOUNT };
+  const { amount, intervalMs } = accrualFor(tierOf(userId));
+  const msUntilNext = Math.max(0, intervalMs - (Date.now() - entry.lastAccrual));
+  return { balance: entry.balance, msUntilNext, amount };
 }
 
 function setBalance(userId, amount) {
@@ -117,8 +121,6 @@ function addBalance(userId, delta) {
 
 module.exports = {
   STARTING_BALANCE,
-  ACCRUAL_INTERVAL_MS,
-  ACCRUAL_AMOUNT,
   INACTIVITY_LIMIT_MS,
   applyAccrual,
   touchActivity,

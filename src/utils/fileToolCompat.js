@@ -21,6 +21,7 @@ const FILE_TOOL_SECTIONS = {
   // Documents → Convert
   wordToPdf: ['documentsConvert'],
   txtToPdf: ['documents'],
+  toMd: ['documentsPdf', 'documentsConvert', 'documents'],
   // Работа с картинками из раздела Documents
   imageToPdf: ['images'],
   // Мемы и демотиваторы принимают фото

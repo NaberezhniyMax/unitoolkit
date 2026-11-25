@@ -16,6 +16,7 @@ function rowToUser(r) {
     blockedBot: Boolean(r.blocked_bot),
     blockedAt: r.blocked_at,
     roleOverride: r.role_override || null,
+    premiumUntil: r.premium_until || null,
   };
 }
 

@@ -8,6 +8,10 @@ const { verifyDownload } = require('../auth');
 const { trackUser, getUserById } = require('../../utils/userStore');
 const { touchActivity, getAccrualStatus } = require('../../utils/economyStore');
 const { isAdminId } = require('../../utils/admins');
+const { premiumInfo, tierOf, SUBSCRIPTION_DAYS } = require('../../utils/premium');
+const { uploadLimitMb, accrualFor } = require('../../utils/limitsStore');
+const { requiredRequestMb } = require('../nginxSync');
+const { createPremiumInvoice, createDonateInvoice, validDonateAmount, DONATE_MIN, DONATE_MAX } = require('../payments');
 const { getDb } = require('../../utils/db');
 const { loadCatalog, isToolEnabled, disabledToolIds, serverToolIds } = require('../catalog');
 const { sanitizeParams } = require('../params');
@@ -31,10 +35,10 @@ const MIME_BY_EXT = {
 };
 
 // Роли - собственные роли бота, никак не связанные с Telegram Premium:
-// admin - по ADMIN_ID в .env, premium - выдаётся администратором, все остальные - default.
+// admin - по ADMIN_ID в .env, premium - оплаченная подписка (Telegram Stars) или выдана администратором, все остальные - default.
 function roleOf(userRow, telegramUser) {
   if (isAdminId(telegramUser.id)) return 'admin';
-  return userRow?.roleOverride === 'premium' ? 'premium' : 'default';
+  return premiumInfo(telegramUser.id).active ? 'premium' : 'default';
 }
 
 function extOf(name) {
@@ -45,16 +49,30 @@ function fail(res, status, message, code = 'bad_request') {
   return res.status(status).json({ error: code, message });
 }
 
-function buildUpload(cfg) {
-  const incoming = path.join(cfg.tasksDir, '_incoming');
-  const storage = multer.diskStorage({
-    destination: (req, file, cb) => fs.mkdir(incoming, { recursive: true }).then(() => cb(null, incoming), cb),
-    filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex')),
-  });
-  return multer({
-    storage,
-    limits: { fileSize: cfg.maxUploadMb * MB, files: cfg.maxFilesPerTask, fields: 12, fieldSize: 64 * 1024, parts: cfg.maxFilesPerTask + 14 },
-  });
+// Лимиты меняются из админ-панели и зависят от тарифа пользователя, а multer фиксирует их при создании,
+// поэтому загрузчики создаются под конкретную пару (размер файла, число файлов) и кэшируются.
+const uploaders = new Map();
+function uploaderFor(cfg, maxMb) {
+  const key = `${maxMb}:${cfg.maxFilesPerTask}`;
+  if (!uploaders.has(key)) {
+    const incoming = path.join(cfg.tasksDir, '_incoming');
+    const storage = multer.diskStorage({
+      destination: (req, file, cb) => fs.mkdir(incoming, { recursive: true }).then(() => cb(null, incoming), cb),
+      filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex')),
+    });
+    uploaders.set(key, multer({
+      storage,
+      limits: { fileSize: maxMb * MB, files: cfg.maxFilesPerTask, fields: 12, fieldSize: 64 * 1024, parts: cfg.maxFilesPerTask + 14 },
+    }));
+    if (uploaders.size > 20) uploaders.delete(uploaders.keys().next().value);
+  }
+  return uploaders.get(key);
+}
+
+/** Лимиты текущего пользователя для /me и проверок загрузки. */
+function limitsFor(userId) {
+  const tier = tierOf(userId);
+  return { tier, maxUploadMb: uploadLimitMb(tier), baseMaxUploadMb: uploadLimitMb('default'), premiumMaxUploadMb: uploadLimitMb('premium') };
 }
 
 function parseJsonField(value, fallback) {
@@ -62,9 +80,7 @@ function parseJsonField(value, fallback) {
 }
 
 function createApiRouter(bot) {
-  const cfg = getConfig();
   const router = express.Router();
-  const upload = buildUpload(cfg);
 
   // Любое обращение к Mini App - это "действие пользователя": от него считаются 2 суток начислений баланса.
   // Запись в базу не чаще раза в минуту на пользователя.
@@ -88,6 +104,8 @@ function createApiRouter(bot) {
     touchActivity(user.id);
     const row = getUserById(user.id);
     const balance = getAccrualStatus(user.id);
+    const premium = premiumInfo(user.id);
+    const limits = limitsFor(user.id);
 
     res.json({
       id: user.id,
@@ -96,6 +114,8 @@ function createApiRouter(bot) {
       photoUrl: /^https:\/\/[^\s"'<>]+$/.test(String(user.photo_url || '')) ? user.photo_url : null,
       lang: user.language_code || 'ru',
       role: roleOf(row, user),
+      premium: { active: premium.active, until: premium.until, manual: premium.granted && !premium.subscription },
+      limits: { maxUploadMb: limits.maxUploadMb, baseMaxUploadMb: limits.baseMaxUploadMb, premiumMaxUploadMb: limits.premiumMaxUploadMb },
       isAdmin: req.auth.isAdmin,
       balance: balance.balance,
       accrual: { amount: balance.amount, msUntilNext: balance.msUntilNext },
@@ -104,10 +124,12 @@ function createApiRouter(bot) {
   });
 
   router.get('/config', (req, res) => {
+    const cfg = getConfig();
     res.json({
       version: cfg.version,
       bot: bot?.botInfo?.username || process.env.BOT_USERNAME || 'toolkit_tgbot',
       maxUploadMb: cfg.maxUploadMb,
+      premiumMaxUploadMb: Math.max(cfg.maxUploadMb, cfg.premiumMaxUploadMb),
       storageMinutes: cfg.storageMinutes,
       maxFilesPerTask: cfg.maxFilesPerTask,
       links: cfg.links,
@@ -116,6 +138,54 @@ function createApiRouter(bot) {
       disabledTools: req.auth.isAdmin ? [] : disabledToolIds(),
       commands: [...COMMAND_GROUPS, ...TEXT_COMMAND_GROUPS].flatMap((g) => g.commands.map(([cmd, desc]) => [`/${cmd}`, desc])),
     });
+  });
+
+  /* ------------------------------------------------------- premium / donate */
+
+  const payLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, key: (req) => `pay:${req.auth.user.id}`, message: 'Слишком много запросов оплаты. Подождите минуту.' });
+
+  // Всё, что нужно экрану Premium: статус, цена и сравнение лимитов. Цены и лимиты берутся с сервера, не из клиента.
+  router.get('/premium', (req, res) => {
+    const cfg = getConfig();
+    const info = premiumInfo(req.auth.user.id);
+    res.json({
+      active: info.active,
+      until: info.until,
+      manual: info.granted && !info.subscription,
+      price: { stars: cfg.premiumStars, days: SUBSCRIPTION_DAYS },
+      limits: {
+        default: { maxUploadMb: uploadLimitMb('default'), accrualAmount: accrualFor('default').amount, accrualHours: accrualFor('default').intervalMs / 3600000 },
+        premium: { maxUploadMb: uploadLimitMb('premium'), accrualAmount: accrualFor('premium').amount, accrualHours: accrualFor('premium').intervalMs / 3600000 },
+      },
+      payAvailable: Boolean(bot),
+    });
+  });
+
+  router.post('/premium/invoice', payLimiter, async (req, res) => {
+    if (!bot) return fail(res, 503, 'Оплата сейчас недоступна.', 'unavailable');
+    try {
+      return res.json({ link: await createPremiumInvoice(bot) });
+    } catch (err) {
+      console.error('createInvoiceLink (premium):', err);
+      return fail(res, 502, 'Не удалось создать счёт. Попробуйте позже.', 'invoice_failed');
+    }
+  });
+
+  router.get('/donate', (req, res) => {
+    const cfg = getConfig();
+    res.json({ amounts: cfg.donateAmounts, min: DONATE_MIN, max: DONATE_MAX, links: cfg.donateLinks, starsAvailable: Boolean(bot) });
+  });
+
+  router.post('/donate/invoice', payLimiter, async (req, res) => {
+    const amount = validDonateAmount(req.body?.amount);
+    if (!amount) return fail(res, 400, `Сумма - целое число от ${DONATE_MIN} до ${DONATE_MAX} ⭐.`);
+    if (!bot) return fail(res, 503, 'Оплата сейчас недоступна.', 'unavailable');
+    try {
+      return res.json({ link: await createDonateInvoice(bot, amount) });
+    } catch (err) {
+      console.error('createInvoiceLink (donate):', err);
+      return fail(res, 502, 'Не удалось создать счёт. Попробуйте позже.', 'invoice_failed');
+    }
   });
 
   /* ------------------------------------------------------------- chat files */
@@ -145,13 +215,20 @@ function createApiRouter(bot) {
   const createLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, key: (req) => `create:${req.auth.user.id}`, message: 'Слишком много запусков. Подождите минуту.' });
 
   router.post('/tasks', createLimiter, (req, res, next) => {
-    upload.array('files', cfg.maxFilesPerTask)(req, res, (err) => {
+    const cfg = getConfig();
+    const { maxUploadMb } = limitsFor(req.auth.user.id);
+    // Потолок всего запроса - то же число, которое scripts/sync-nginx-limits.js записывает в nginx.
+    const requestCapMb = requiredRequestMb();
+    if (Number(req.headers['content-length']) > requestCapMb * MB) return fail(res, 413, `Запрос больше ${requestCapMb} МБ.`, 'too_large');
+
+    return uploaderFor(cfg, maxUploadMb).array('files', cfg.maxFilesPerTask)(req, res, (err) => {
       if (!err) return next();
-      if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, `Файл больше ${cfg.maxUploadMb} МБ.`, 'too_large');
+      if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, `Файл больше ${maxUploadMb} МБ.`, 'too_large');
       if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return fail(res, 400, `Можно загрузить не больше ${cfg.maxFilesPerTask} файлов.`);
       return fail(res, 400, 'Не удалось принять файл.');
     });
   }, async (req, res) => {
+    const cfg = getConfig();
     const files = req.files || [];
     const discard = () => Promise.all(files.map((f) => fs.rm(f.path, { force: true }).catch(() => {})));
 
@@ -261,7 +338,7 @@ function createApiRouter(bot) {
   router.post('/tasks/:id/retry', async (req, res) => {
     const row = tasks.getTaskRow(req.params.id);
     if (!row || row.user_id !== req.auth.user.id) return fail(res, 404, 'Задача не найдена.', 'not_found');
-    if (tasks.countActive(req.auth.user.id) >= cfg.maxActivePerUser) return fail(res, 429, 'Слишком много активных задач.', 'busy');
+    if (tasks.countActive(req.auth.user.id) >= getConfig().maxActivePerUser) return fail(res, 429, 'Слишком много активных задач.', 'busy');
     const result = await tasks.retryTask(row, req.auth.user);
     if (result.error) return fail(res, 410, result.error, 'gone');
     return res.status(201).json(tasks.serialize(tasks.getTaskRow(result.id)));

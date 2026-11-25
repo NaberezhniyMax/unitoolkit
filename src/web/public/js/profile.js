@@ -1,9 +1,10 @@
 import { api } from './api.js';
 import { state } from './state.js';
-import { $, $$, esc, ic, fmtNum, fmtDuration, avatarHtml, bindAvatars } from './util.js';
+import { $, $$, esc, ic, fmtNum, fmtDuration, avatarHtml, bindAvatars, crownHtml } from './util.js';
 import { applyTheme, pushScreen, popScreen, navigate, refreshMain, toast } from './ui.js';
 import { openExternal } from './links.js';
 import { openAdminPanel } from './admin.js';
+import { openPremium, openDonate } from './premium.js';
 
 /* Профиль, настройки приложения и вход в админ-панель (только для администраторов). */
 
@@ -13,12 +14,13 @@ const ROLE_TAG = { admin: 'role-admin', premium: 'role-premium', default: 'role-
 let meLoadedAt = Date.now();
 
 export async function reloadMe() {
-  const before = JSON.stringify([state.me?.balance, state.me?.role]);
+  const snapshot = () => JSON.stringify([state.me?.balance, state.me?.role, state.me?.premium?.active, state.me?.limits?.maxUploadMb]);
+  const before = snapshot();
   try {
     state.me = await api.me();
     meLoadedAt = Date.now();
   } catch (err) { /* остаёмся на прежних данных */ }
-  return before !== JSON.stringify([state.me?.balance, state.me?.role]);
+  return before !== snapshot();
 }
 
 const roleTag = (role) => `<span class="tag big ${ROLE_TAG[role] || 'role-default'}">${ROLE_LABEL[role] || role}</span>`;
@@ -28,6 +30,12 @@ function accrualText() {
   if (!acc) return '';
   const left = Math.max(0, acc.msUntilNext - (Date.now() - meLoadedAt));
   return `Следующее начисление +${fmtNum(acc.amount)} через ${fmtDuration(left)}`;
+}
+
+function premiumHint(me) {
+  if (!me.premium?.active) return 'Больше лимит файлов и баланса';
+  if (me.premium.until) return `Активен до ${new Date(me.premium.until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}`;
+  return 'Активен';
 }
 
 export function renderProfile() {
@@ -59,6 +67,20 @@ export function renderProfile() {
       </div>
     </div>
 
+    <h2>Premium и поддержка</h2>
+    <div class="list">
+      <button class="li" data-premium>
+        ${me.premium?.active ? crownHtml() : ic('crown')}
+        <span class="gr"><b>Premium</b><small>${premiumHint(me)}</small></span>
+        ${ic('next')}
+      </button>
+      <button class="li" data-donate>
+        ${ic('heart')}
+        <span class="gr"><b>Поддержать проект</b><small>Донат разработчику, в том числе в Telegram Stars</small></span>
+        ${ic('next')}
+      </button>
+    </div>
+
     ${state.me?.isAdmin ? `
       <h2>Администрирование</h2>
       <div class="list">
@@ -71,7 +93,7 @@ export function renderProfile() {
 
     <h2>Информация</h2>
     <div class="card">
-      <p>Максимальный размер файла: <b>${cfg.maxUploadMb || 100} МБ</b></p>
+      <p>Максимальный размер файла: <b>${cfg.maxUploadMb || 100} МБ</b> <span class="prem-limit${me.premium?.active ? ' on' : ''}">(Premium ${cfg.premiumMaxUploadMb || cfg.maxUploadMb || 100} МБ)</span></p>
       <p>Результаты хранятся: <b>${cfg.storageMinutes || 15} минут</b></p>
       <p>Версия: <b>${esc(cfg.version || '-')}</b></p>
     </div>
@@ -91,6 +113,8 @@ export function renderProfile() {
     applyTheme();
   };
   $('[data-admin]', $('#main'))?.addEventListener('click', openAdminPanel);
+  $('[data-premium]', $('#main')).onclick = openPremium;
+  $('[data-donate]', $('#main')).onclick = openDonate;
   $$('[data-link]', $('#main')).forEach((b) => { b.onclick = () => openExternal(cfg.links?.[b.dataset.link]); });
   bindAvatars($('#main'));
 
@@ -117,6 +141,7 @@ function renderProfileDetail(content) {
         <div class="row-item"><span class="lab">Язык Telegram</span><span class="val">${esc(me.lang)}</span></div>
         <div class="row-item"><span class="lab">Действий в боте</span><span class="val">${fmtNum(me.stats?.actions)}</span></div>
         <div class="row-item"><span class="lab">Выполнено операций</span><span class="val">${fmtNum(me.stats?.operations)}</span></div>
+        <div class="row-item"><span class="lab">Лимит файла</span><span class="val">${me.limits?.maxUploadMb || '-'} МБ</span></div>
       </div>
     </div>
 

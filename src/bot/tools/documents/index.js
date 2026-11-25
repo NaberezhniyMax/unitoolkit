@@ -10,6 +10,7 @@ const txtToPdf = require('./txtToPdf');
 const ocrPdf = require('./ocrPdf');
 const pdfSecurity = require('./pdfSecurity');
 const textTools = require('./textTools');
+const toMd = require('./toMd');
 
 // Ключи должны совпадать с TOOL_NAME внутри каждого модуля —
 // по этому ключу textInputRouter и documentInputRouter находят нужный обработчик
@@ -26,4 +27,5 @@ module.exports = {
   ocrPdf,
   pdfSecurity,
   textTools,
+  toMd,
 };

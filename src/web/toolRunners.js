@@ -119,6 +119,7 @@ function doc(toolKey, entry, options = {}) {
       if (options.multi && input.files.length < 2 && options.minFiles !== 1) throw new UserFacingError('Нужно минимум 2 файла.');
 
       await press(ctx, entry);
+      if (options.extra) mergeAwaitingParams(ctx, options.extra(input.params));
       const texts = options.texts ? options.texts(input.params).slice() : [];
 
       for (const file of input.files) {
@@ -331,6 +332,7 @@ const RUNNERS = {
   pdf2i: doc('pdfToImage', 'doc:tool:pdfToImage'),
   w2pdf: doc('wordToPdf', 'doc:tool:wordToPdf'),
   pdf2w: doc('pdfToWord', 'doc:tool:pdfToWord'),
+  tomd: doc('toMd', 'doc:tool:toMd', { extra: (p) => ({ frontMatter: p.frontMatter !== false }) }),
   t2pdf: doc('txtToPdf', 'doc:tool:txtToPdf'),
   pdfsec: {
     botAction: 'doc:tool:pdfSecurity',

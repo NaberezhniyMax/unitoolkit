@@ -38,6 +38,7 @@ const COMMAND_TO_TOOL = {
     { tool: 'imageToPdf', step: 'awaitFiles', params: { files: [] }, extensions: ['jpg', 'jpeg', 'png'], label: 'JPG/PNG' },
   ],
   toword: [{ tool: 'pdfToWord' }],
+  tomd: [{ tool: 'toMd', label: 'документ' }],
   topages: [{ tool: 'pdfToImage' }],
   // Выбор формата кнопками по типу файла; "/toformat <формат>" - см. mediaCommands.js
   toformat: [{ tool: 'convertImage' }, { tool: 'convertVideo' }],

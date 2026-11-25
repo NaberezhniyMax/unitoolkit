@@ -19,7 +19,7 @@ export const allTasks = () => [...localTasks, ...state.tasks].sort((a, b) => b.c
 export const findTask = (id) => allTasks().find((t) => t.id === id);
 
 export function statusLabel(status) {
-  return { uploading: 'Загружается', queued: 'В очереди', processing: 'Обрабатывается', completed: 'Завершена', error: 'Ошибка', cancelled: 'Отменена' }[status] || status;
+  return { uploading: 'Загружается', queued: 'В очереди', processing: 'Обрабатывается', completed: 'Выполнено', error: 'Ошибка', cancelled: 'Отменена' }[status] || status;
 }
 
 export function statusTag(status) {
@@ -29,6 +29,15 @@ export function statusTag(status) {
 
 const taskIcon = (t) => (byId(t.toolId) ? byId(t.toolId).cat : 'file');
 const iconFor = (t) => ic(taskIcon(t));
+
+/* Сколько ещё хранится результат. Сервер присылает остаток в мс на момент ответа (expiresInMs) -
+   считаем от времени получения, поэтому неточные часы устройства не мешают. */
+function stamp(t) { t._recvAt = Date.now(); return t; }
+const leftMs = (t) => (t.expiresInMs == null ? 0 : t.expiresInMs - (Date.now() - (t._recvAt || Date.now())));
+const leftText = (t) => {
+  const left = leftMs(t);
+  return left > 60 * 1000 ? `ещё ${fmtDuration(left)}` : 'меньше минуты';
+};
 
 function signature(t) {
   return `${t.status}|${t.error || ''}|${t.result ? 'r' : ''}|${t.filesExpired ? 'x' : ''}`;
@@ -56,7 +65,7 @@ function resultSummary(t) {
     return `
       <div class="task-result">
         <span class="ic">${ic('check')}</span>
-        <span class="gr"><b>${esc(files.length > 1 ? `${files.length} файла(ов)` : first.name)}</b><small>${files.length > 1 ? esc(first.name) : fmtSize(first.size)}${t.filesExpired ? ' · файлы удалены' : ''}</small></span>
+        <span class="gr"><b>${esc(files.length > 1 ? `${files.length} файла(ов)` : first.name)}</b><small>${files.length > 1 ? esc(first.name) : fmtSize(first.size)}${t.filesExpired ? ' · файлы удалены' : ` · хранится <span data-expire="${t.id}">${leftText(t)}</span>`}</small></span>
         ${t.filesExpired ? '' : `<button class="btn small" data-download="${t.id}">${ic('download')} Скачать</button>`}
       </div>`;
   }
@@ -157,7 +166,7 @@ function resultBlock(t) {
 export function renderTaskDetail(content, t) {
   const active = isActive(t);
   const hasFiles = Boolean(t.result?.files?.length) && !t.filesExpired;
-  const expiryLeft = t.expiresAt ? t.expiresAt - Date.now() : 0;
+  const expiryLeft = leftMs(t);
 
   content.innerHTML = `
     <div class="card">
@@ -172,7 +181,8 @@ export function renderTaskDetail(content, t) {
       ${active ? progressBlock(t) : ''}
       ${t.status === 'error' ? `<div class="banner err">${ic('error')}<span>${esc(t.error || 'Ошибка')}</span></div>` : ''}
       ${t.status === 'completed' ? resultBlock(t) : ''}
-      ${hasFiles && expiryLeft > 0 ? `<p class="note">Файлы хранятся ещё ~${fmtDuration(expiryLeft)}.</p>` : ''}
+      ${hasFiles && expiryLeft > 0 ? `<p class="note">Выполнено. Файлы хранятся <span data-expire="${t.id}">${leftText(t)}</span>, затем удаляются с сервера.</p>` : ''}
+      ${t.status === 'completed' && t.filesExpired ? '<p class="note">Выполнено. Файлы уже удалены с сервера - запустите задачу заново.</p>' : ''}
     </div>
 
     ${hasFiles ? `<button class="btn alt" id="detail-send">${ic('send')} Отправить в чат с ботом</button>` : ''}
@@ -261,7 +271,7 @@ export async function retryTask(id) {
     return;
   }
   try {
-    const task = await api.retryTask(id);
+    const task = stamp(await api.retryTask(id));
     state.tasks.unshift(task);
     startPolling();
     changed();
@@ -287,6 +297,7 @@ function removeLocal(id) {
 }
 
 function replaceTask(task) {
+  stamp(task);
   const i = state.tasks.findIndex((t) => t.id === task.id);
   if (i >= 0) state.tasks[i] = task;
   else state.tasks.unshift(task);
@@ -297,8 +308,23 @@ function replaceTask(task) {
 function changed() {
   const top = state.stack[state.stack.length - 1];
   if (top && (top.kind === 'task-detail' || top.kind === 'all-tasks')) refreshTop();
-  else if (!top && state.tab === 'home') refreshMain();
+  // Главная лежит под экраном задачи и при возврате назад сама не перерисовывается: обновляем её сразу,
+  // иначе после «Назад» на ней оставался старый прогресс уже выполненной задачи.
+  if (state.tab === 'home') refreshMain();
 }
+
+/** Раз в 15 с: обновляет надписи «хранится ещё…», а когда срок вышел - перечитывает задачи с сервера (файлы удалены). */
+function tickExpiry() {
+  let expired = false;
+  document.querySelectorAll('[data-expire]').forEach((el) => {
+    const t = findTask(el.dataset.expire);
+    if (!t) return;
+    if (leftMs(t) <= 0) expired = true;
+    else el.textContent = leftText(t);
+  });
+  if (expired) loadTasks().then(changed);
+}
+setInterval(tickExpiry, 15 * 1000);
 
 function updateProgressDom(t) {
   const pct = Math.round(t.progress || 0);
@@ -311,7 +337,7 @@ function updateProgressDom(t) {
 
 export async function loadTasks() {
   try {
-    state.tasks = await api.tasks();
+    state.tasks = (await api.tasks()).map(stamp);
     if (state.tasks.some(isActive)) startPolling();
   } catch (err) { /* список подтянется при следующем открытии */ }
 }
@@ -322,21 +348,21 @@ export function startPolling() {
     const active = state.tasks.filter(isActive);
     if (!active.length) { clearInterval(pollTimer); pollTimer = null; return; }
 
-    let dirty = false;
-    await Promise.all(active.map(async (t) => {
-      try {
-        const fresh = await api.task(t.id);
-        if (signature(fresh) !== signature(t)) {
-          const i = state.tasks.findIndex((x) => x.id === t.id);
-          if (i >= 0) state.tasks[i] = fresh;
-          dirty = true;
-          if (fresh.status === 'completed') { toast(`Готово: ${fresh.toolName}`); haptic('success'); }
-          if (fresh.status === 'error') haptic('error');
-        }
-      } catch (err) {
-        if (err.status === 404) { state.tasks = state.tasks.filter((x) => x.id !== t.id); dirty = true; }
-      }
-    }));
+    // Один запрос на весь список (а не по запросу на задачу): три задачи по 1,5 с упирались в лимит запросов,
+    // сервер отвечал 429, а интерфейс молча оставался на «Обрабатывается».
+    let fresh;
+    try { fresh = (await api.tasks()).map(stamp); } catch (err) { return; }
+
+    const before = new Map(state.tasks.map((t) => [t.id, t]));
+    let dirty = fresh.length !== state.tasks.length;
+    fresh.forEach((t) => {
+      const old = before.get(t.id);
+      if (!old || signature(t) === signature(old)) return;
+      dirty = true;
+      if (isActive(old) && t.status === 'completed') { toast(`Готово: ${t.toolName}`); haptic('success'); }
+      if (isActive(old) && t.status === 'error') haptic('error');
+    });
+    state.tasks = fresh;
     if (dirty) changed();
   }, 1500);
 }
@@ -372,7 +398,7 @@ export function submitTask(tool, form, { silent = false } = {}) {
   }).then((task) => {
     removeLocal(local.id);
     redirects.set(local.id, task.id);
-    state.tasks.unshift(task);
+    state.tasks.unshift(stamp(task));
     if (activeDetailId === local.id) activeDetailId = task.id;
     startPolling();
     changed();

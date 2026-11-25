@@ -12,6 +12,9 @@ const broadcast = require('../broadcast');
 const { escapeHtml, truncate } = require('../../utils/textFormat');
 const { roleOf } = require('./api');
 const { rateLimit } = require('../rateLimit');
+const limitsStore = require('../../utils/limitsStore');
+const { checkNginx, requiredRequestMb } = require('../nginxSync');
+const convert = require('../../services/convert');
 
 const MAX_CONTENT_ITEMS = 5000;
 const MAX_ITEM_LENGTH = 200;
@@ -41,6 +44,7 @@ function userView(u) {
     name: [u.firstName, u.lastName].filter(Boolean).join(' ') || `id ${u.id}`,
     role: roleOf(u, telegramLike),
     roleOverride: u.roleOverride,
+    premiumUntil: u.premiumUntil && u.premiumUntil > Date.now() ? u.premiumUntil : null,
     isAdmin: isAdminId(u.id),
     balance: economy.peekBalance(u.id),
     regDate: u.firstSeenAt,
@@ -215,6 +219,43 @@ function createAdminRouter(bot) {
     availability.setSectionEnabled(section.id, req.body.enabled);
     audit(req, 'availability.set', section.id, { enabled: req.body.enabled });
     return res.json({ id: section.id, enabled: req.body.enabled });
+  });
+
+  /* ------------------------------------------------------------------ limits */
+
+  router.get('/limits', async (req, res) => {
+    res.json({ items: limitsStore.listLimits(), nginx: await checkNginx(), providers: convert.providersStatus() });
+  });
+
+  // values: { ключ: число | null }; null возвращает значение из .env.
+  router.put('/limits', async (req, res) => {
+    const values = req.body?.values;
+    if (!values || typeof values !== 'object' || Array.isArray(values) || !Object.keys(values).length) return fail(res, 400, 'Нет значений для сохранения.');
+
+    const snapshot = Object.fromEntries(limitsStore.listLimits().map((item) => [item.key, item.overridden ? item.value : null]));
+    const requiredBefore = requiredRequestMb();
+    let changes;
+    try {
+      changes = limitsStore.setLimits(values);
+    } catch (err) {
+      return fail(res, 400, err.message);
+    }
+
+    // Лимиты, которые nginx не пропустит, не принимаем: пользователь увидел бы 413 от nginx без объяснений.
+    const nginx = await checkNginx();
+    if (nginx.readable && nginx.ok === false && nginx.requiredMb > requiredBefore) {
+      limitsStore.setLimits(snapshot);
+      return fail(res, 409, `nginx пропускает запрос до ${nginx.nginxMb} МБ, а для этих лимитов нужно ${nginx.requiredMb} МБ. Выполните на сервере: node src/scripts/sync-nginx-limits.js --write --reload - и повторите.`, 'nginx_mismatch');
+    }
+
+    audit(req, 'limits.set', 'limits', changes);
+    return res.json({ items: limitsStore.listLimits(), nginx });
+  });
+
+  router.post('/providers/reset', (req, res) => {
+    convert.resetCooldowns();
+    audit(req, 'providers.reset', 'convert');
+    res.json({ providers: convert.providersStatus() });
   });
 
   /* --------------------------------------------------------------- feedback */

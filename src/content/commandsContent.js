@@ -14,6 +14,7 @@ const COMMAND_GROUPS = [
       ['tovoice', 'аудио → голосовое'],
       ['topdf', 'Word, TXT или JPG/PNG → PDF'],
       ['toword', 'PDF → Word'],
+      ['tomd', 'Документ → Markdown для нейросетей'],
       ['topages', 'PDF → картинки'],
       ['toformat', 'выбрать формат кнопками, либо сразу: /toformat bmp'],
     ],

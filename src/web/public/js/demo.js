@@ -12,6 +12,7 @@ const MIN = 60000;
 const me = {
   id: 786419802, name: 'Демо-пользователь', username: '@demo', photoUrl: null, lang: 'ru', role: 'admin', isAdmin: true, balance: 5500,
   accrual: { amount: 500, msUntilNext: 3 * 60 * MIN + 12 * MIN }, stats: { actions: 214, operations: 63 },
+  premium: { active: false, until: null, manual: false }, limits: { maxUploadMb: 500, baseMaxUploadMb: 100, premiumMaxUploadMb: 500 },
 };
 
 const tasks = [];
@@ -79,6 +80,14 @@ function simulate(task) {
   task._timer = timer;
 }
 
+const demoLimits = [
+  { key: 'maxUploadMb', label: 'Макс. размер файла (МБ)', group: 'upload', env: 'WEBAPP_MAX_UPLOAD_MB', min: 1, max: 4096, value: 100, baseValue: 100, overridden: false },
+  { key: 'premiumMaxUploadMb', label: 'Макс. размер файла для Premium (МБ)', group: 'upload', env: 'WEBAPP_PREMIUM_MAX_UPLOAD_MB', min: 1, max: 4096, value: 500, baseValue: 500, overridden: false },
+  { key: 'storageMinutes', label: 'Хранение результатов (минут)', group: 'upload', env: 'WEBAPP_STORAGE_MINUTES', min: 1, max: 1440, value: 15, baseValue: 15, overridden: false },
+  { key: 'accrualAmount', label: 'Начисление баланса (обычные)', group: 'economy', env: 'ACCRUAL_AMOUNT', min: 0, max: 1000000, value: 500, baseValue: 500, overridden: false },
+  { key: 'premiumAccrualAmount', label: 'Начисление баланса (Premium)', group: 'economy', env: 'PREMIUM_ACCRUAL_AMOUNT', min: 0, max: 1000000, value: 1000, baseValue: 1000, overridden: false },
+];
+
 const adminOnly = () => { if (!me.isAdmin) throw new ApiError('Недостаточно прав.', 403, 'forbidden'); };
 
 export const demoApi = {
@@ -86,7 +95,7 @@ export const demoApi = {
   async config() {
     await wait(100);
     return {
-      version: '2.8.0-demo', bot: 'toolkit_tgbot', maxUploadMb: 100, storageMinutes: 15, maxFilesPerTask: 10, links: { dev: 'https://telegra.ph/DevBlog-08-11', log: 'https://telegra.ph/Changelog-08-15-12', tos: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11', priv: 'https://telegra.ph/Privacy-Policy-Toolkit-08-11' },
+      version: '2.8.0-demo', bot: 'toolkit_tgbot', maxUploadMb: 100, premiumMaxUploadMb: 500, storageMinutes: 15, maxFilesPerTask: 10, links: { dev: 'https://telegra.ph/DevBlog-08-11', log: 'https://telegra.ph/Changelog-08-15-12', tos: 'https://telegra.ph/Terms-of-Service-Toolkit-08-11', priv: 'https://telegra.ph/Privacy-Policy-Toolkit-08-11' },
       serverTools: null, // null = в демо любой "серверный" инструмент считается доступным
       disabledTools: [],
       commands: [['/tomp3', 'Видео или голосовое в MP3'], ['/cat', 'Случайный котик'], ['/caesar', 'Шифр Цезаря: /caesar +3 текст'], ['/toupper', 'ВЕРХНИЙ РЕГИСТР']],
@@ -197,7 +206,35 @@ export const demoApi = {
     async citiesHint() { return { hint: 'Новосибирск' }; },
   },
 
+  premium: {
+    async info() {
+      await wait(200);
+      return { active: me.premium.active, until: me.premium.until, manual: false, price: { stars: 150, days: 30 }, payAvailable: true,
+        limits: { default: { maxUploadMb: 100, accrualAmount: 500, accrualHours: 4 }, premium: { maxUploadMb: 500, accrualAmount: 1000, accrualHours: 4 } } };
+    },
+    async invoice() { await wait(300); return { link: 'https://t.me/$demo' }; },
+  },
+  donate: {
+    async info() { await wait(200); return { amounts: [50, 100, 250, 500], min: 1, max: 10000, links: [{ title: 'Monobank (демо)', url: 'https://example.com/donate' }], starsAvailable: true }; },
+    async invoice(amount) { if (!Number.isInteger(amount) || amount < 1) throw new ApiError('Недопустимая сумма.', 400); await wait(300); return { link: 'https://t.me/$demo' }; },
+  },
+
   admin: {
+    async limits() {
+      adminOnly();
+      return { items: demoLimits.map((l) => ({ ...l })), nginx: { path: '/etc/nginx/sites-available/toolkit', readable: true, nginxMb: 100, unlimited: false, defaulted: false, requiredMb: 5002, ok: false },
+        providers: [
+          { name: 'cloudconvert', configured: true, position: 1, cooldownUntil: now() + 5 * 60 * MIN, cooldownKind: 'exhausted', lastError: { message: 'CloudConvert: создание задачи: HTTP 402' }, stats: { ok: 41, failed: 2, exhausted: 1, local: 0 }, ops: [] },
+          { name: 'ilovepdf', configured: true, position: 2, cooldownUntil: null, cooldownKind: null, lastError: null, stats: { ok: 12, failed: 0, exhausted: 0, local: 0 }, ops: [] },
+          { name: 'local', configured: true, position: null, cooldownUntil: null, cooldownKind: null, lastError: null, stats: { ok: 0, failed: 0, exhausted: 0, local: 7 }, ops: [] },
+        ] };
+    },
+    async saveLimits(values) {
+      adminOnly();
+      Object.entries(values).forEach(([key, v]) => { const l = demoLimits.find((x) => x.key === key); l.value = v === null ? l.baseValue : v; l.overridden = v !== null; });
+      return { ok: true };
+    },
+    async resetProviders() { adminOnly(); return { providers: [] }; },
     async overview() { adminOnly(); return { users: users.length, active24h: 2, premium: 1, blocked: 1, errorsNew: 4, feedbackNew: 1, tasks24h: tasks.length, tasksActive: tasks.filter((t) => ['queued', 'processing'].includes(t.status)).length }; },
     async users(p = {}) {
       adminOnly();
@@ -258,5 +295,6 @@ export const demoApi = {
 
 function clean(task) {
   const { _timer, _cat, _textResult, ...rest } = task;
-  return JSON.parse(JSON.stringify({ ...rest, canRetry: ['error', 'cancelled'].includes(task.status) }));
+  const finished = task.finishedAt || now();
+  return JSON.parse(JSON.stringify({ ...rest, canRetry: ['error', 'cancelled'].includes(task.status), expiresInMs: Math.max(0, finished + 15 * MIN - now()) }));
 }

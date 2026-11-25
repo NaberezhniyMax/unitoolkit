@@ -4,6 +4,7 @@ const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
 const { cleanupWorkDir, formatBytes } = require('../../../utils/fileUtils');
 const { runBinary, ToolUnavailableError } = require('../../../utils/systemTools');
+const { convertWithFallback } = require('../../../services/convert');
 
 const TOOL_NAME = 'compressPdf';
 const TITLE = '🗜 *Compress PDF*';
@@ -109,7 +110,22 @@ async function compressBestEffort(inputPath, workDir, originalSize) {
 async function handleFileInput(ctx, file) {
   try {
     const originalStat = await fs.stat(file.localPath);
-    const best = await compressBestEffort(file.localPath, file.workDir, originalStat.size);
+
+    // Сначала облако (результат принимается, только если файл реально стал меньше), затем Ghostscript/qpdf на сервере.
+    let localBest = null;
+    const converted = await convertWithFallback('compressPdf', {
+      inputPath: file.localPath,
+      fileName: file.fileName,
+      outDir: file.workDir,
+      accept: async (outPath) => (await fs.stat(outPath)).size < originalStat.size,
+      local: async () => {
+        localBest = await compressBestEffort(file.localPath, file.workDir, originalStat.size);
+        return localBest.path;
+      },
+    });
+    const best = converted.via === 'local'
+      ? localBest
+      : { path: converted.path, size: (await fs.stat(converted.path)).size, usedFallback: false };
 
     const resultBytes = await fs.readFile(best.path);
 
