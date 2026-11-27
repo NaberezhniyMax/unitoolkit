@@ -8,6 +8,8 @@ const {
 const { isWithinSizeLimit } = require('../../utils/fileUtils');
 const { FILE_TOO_LARGE_MESSAGE } = require('../../utils/messages');
 const { getAcceptedSections } = require('../../utils/fileToolCompat');
+const { isAdminCtx } = require('../../utils/admins');
+const { disabledToolForKey, disabledMessage } = require('../../web/toolGate');
 const { describeMessageFile } = require('../../utils/incomingFile');
 const { MEDIA_TOOL_DEFINITIONS } = require('../tools/media/definitions');
 const { isSupportedFile } = require('../tools/media/common/mediaUtils');
@@ -235,7 +237,13 @@ function recentPendingFile(ctx) {
 
 /** @returns {Promise<boolean>} false, если команду выполнить нечем (неизвестный формат и т.п.) */
 async function handleCommand(ctx, { name: command, args }, withFile) {
-  const entries = resolveEntries(command, args);
+  const resolved = resolveEntries(command, args);
+  // Отключённые администратором функции (и функции отключённых разделов) недоступны и по слэш-команде.
+  const entries = isAdminCtx(ctx) ? resolved : resolved.filter((entry) => !disabledToolForKey(entry.key));
+  if (resolved.length > 0 && entries.length === 0) {
+    await ctx.reply(disabledMessage(disabledToolForKey(resolved[0].key)));
+    return false;
+  }
   if (entries.length === 0) {
     if (command === 'toformat' && args) {
       await ctx.reply(`⚠️ Формат «${args}» не поддерживается. Доступно: ${supportedFormats().join(', ')}.`, backOnly('main:home'));

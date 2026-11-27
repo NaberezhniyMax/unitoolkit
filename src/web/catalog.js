@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { isSectionEnabled } = require('../utils/toolAvailability');
+const { isSectionEnabled, isToolIdEnabled, disabledToolIdSet } = require('../utils/toolAvailability');
 const { hasRunner } = require('./toolRunners');
 
 // Единый каталог инструментов лежит в public/catalog.json: его читает и фронтенд, и сервер.
@@ -23,12 +23,28 @@ function sectionOfTool(tool) {
   return SECTION_BY_CATEGORY[tool.cat];
 }
 
+/** Доступна, только если включён и раздел, и сама функция. */
 function isToolEnabled(tool) {
-  return isSectionEnabled(sectionOfTool(tool));
+  return isSectionEnabled(sectionOfTool(tool)) && isToolIdEnabled(tool.id);
 }
 
 function disabledToolIds() {
-  return loadCatalog().tools.filter((t) => !isToolEnabled(t)).map((t) => t.id);
+  const off = disabledToolIdSet();
+  return loadCatalog().tools
+    .filter((t) => off.has(t.id) || !isSectionEnabled(sectionOfTool(t)))
+    .map((t) => t.id);
+}
+
+/** Функции каталога, сгруппированные по разделам бота: { [sectionId]: [{ id, name, enabled }] } (enabled - собственный флаг функции). */
+function toolsBySection() {
+  const off = disabledToolIdSet();
+  const groups = {};
+  loadCatalog().tools.forEach((t) => {
+    const section = sectionOfTool(t);
+    if (!section) return;
+    (groups[section] ||= []).push({ id: t.id, name: t.name, enabled: !off.has(t.id) });
+  });
+  return groups;
 }
 
 /** Какие инструменты реально запускаются сервером (остальные отправляют в бота). */
@@ -36,4 +52,4 @@ function serverToolIds() {
   return loadCatalog().tools.filter((t) => t.runner === 'server' && hasRunner(t.id)).map((t) => t.id);
 }
 
-module.exports = { loadCatalog, sectionOfTool, isToolEnabled, disabledToolIds, serverToolIds };
+module.exports = { loadCatalog, sectionOfTool, isToolEnabled, disabledToolIds, toolsBySection, serverToolIds };

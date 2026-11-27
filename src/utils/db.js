@@ -139,7 +139,13 @@ CREATE TABLE IF NOT EXISTS payments (
   currency TEXT NOT NULL,
   payload TEXT,
   recurring INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  method TEXT NOT NULL DEFAULT 'stars',   -- 'stars' | 'bank' (перевод на банку, подтверждается администратором вручную)
+  status TEXT NOT NULL DEFAULT 'paid',    -- stars: 'paid'; bank: 'pending' -> 'approved' | 'rejected'
+  comment TEXT,                           -- комментарий к переводу на банку, например «Прем для @username»
+  thread_id INTEGER,                      -- переписка с пользователем по этому платежу (feedback.id)
+  resolved_by INTEGER,
+  resolved_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id, created_at DESC);
 `;
@@ -288,6 +294,22 @@ function ensureColumns(conn) {
     // Конец оплаченного периода Premium-подписки (мс, UTC). Роль premium активна, пока premium_until > now.
     conn.exec('ALTER TABLE users ADD COLUMN premium_until INTEGER');
   }
+  if (!userColumns.includes('premium_grant_until')) {
+    // Конец срока Premium, выданного администратором «до даты» (мс, UTC). Отдельно от premium_until: оплаченная подписка не затрагивается.
+    conn.exec('ALTER TABLE users ADD COLUMN premium_grant_until INTEGER');
+  }
+  const paymentColumns = conn.prepare('PRAGMA table_info(payments)').all().map((c) => c.name);
+  [
+    ['method', "TEXT NOT NULL DEFAULT 'stars'"],
+    ['status', "TEXT NOT NULL DEFAULT 'paid'"],
+    ['comment', 'TEXT'],
+    ['thread_id', 'INTEGER'],
+    ['resolved_by', 'INTEGER'],
+    ['resolved_at', 'INTEGER'],
+  ].forEach(([name, type]) => {
+    if (!paymentColumns.includes(name)) conn.exec(`ALTER TABLE payments ADD COLUMN ${name} ${type}`);
+  });
+  conn.exec('CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, created_at DESC)');
   const taskColumns = conn.prepare('PRAGMA table_info(web_tasks)').all().map((c) => c.name);
   if (!taskColumns.includes('uploads')) conn.exec('ALTER TABLE web_tasks ADD COLUMN uploads TEXT');
 }

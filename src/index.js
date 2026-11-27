@@ -30,6 +30,7 @@ const { logError, installConsoleCapture, purgeOldErrors } = require('./utils/err
 const { runWithContext } = require('./utils/errorContext');
 const { closeDb } = require('./utils/db');
 const { isSectionEnabled } = require('./utils/toolAvailability');
+const { disabledToolForAction, disabledMessage } = require('./web/toolGate');
 
 const token = process.env.BOT_TOKEN;
 
@@ -69,7 +70,7 @@ bot.use((ctx, next) => {
 bot.use(chatFilesMiddleware());
 bot.use(autoDeleteMiddleware);
 
-// Гейт доступности разделов: если админ отключил раздел в Admin Panel → Доступность,
+// Гейт доступности разделов и отдельных функций: если админ отключил их в Admin Panel → Доступность,
 // открыть его через главное меню нельзя (кроме самого администратора, для него разделы
 // всегда доступны, иначе он рискует сам себя заблокировать).
 bot.use((ctx, next) => {
@@ -81,6 +82,10 @@ bot.use((ctx, next) => {
     if (!isAdminCtx(ctx) && !isSectionEnabled(sectionId)) {
       return ctx.answerCbQuery('🚫 Раздел временно отключён администратором', { show_alert: true });
     }
+  } else if (typeof data === 'string' && !isAdminCtx(ctx)) {
+    // Отдельная функция может быть отключена при включённом разделе (и кнопка в старом сообщении ещё жива).
+    const tool = disabledToolForAction(data);
+    if (tool) return ctx.answerCbQuery(disabledMessage(tool), { show_alert: true });
   }
 
   return next();

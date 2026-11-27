@@ -17,6 +17,7 @@ function rowToUser(r) {
     blockedAt: r.blocked_at,
     roleOverride: r.role_override || null,
     premiumUntil: r.premium_until || null,
+    premiumGrantUntil: r.premium_grant_until || null,
   };
 }
 

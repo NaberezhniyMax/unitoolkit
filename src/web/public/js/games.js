@@ -12,6 +12,8 @@ import { renderDurakMenu } from './games/durak.js';
 import { renderBlackjack } from './games/blackjack.js';
 import { renderTod } from './games/tod.js';
 import { renderCities } from './games/cities.js';
+import { renderGame2048 } from './games/game2048.js';
+import { renderTetris } from './games/tetris.js';
 
 /* Раздел «Игры»: браузерные игры прямо в приложении. Вордл заменяет виселицу из бота.
    Казино-игры (слоты, блэкджек) используют общий с ботом баланс. */
@@ -24,6 +26,13 @@ const GROUPS = [
       { id: 'cities', icon: '🏙', title: 'Города', desc: 'Назовите город на последнюю букву', render: renderCities },
       { id: 'guess', icon: '🔢', title: 'Угадай число', desc: 'От 1 до 100 за 7 попыток', render: renderGuess },
       { id: 'ttt', icon: '❌', title: 'Крестики-нолики', desc: 'Против бота или друга по ссылке', render: renderTicTacToe },
+    ],
+  },
+  {
+    title: 'Аркады',
+    games: [
+      { id: 'g2048', icon: '🟧', title: '2048', desc: 'Сливайте плитки свайпами, цель - 2048', render: renderGame2048 },
+      { id: 'tetris', icon: '🧱', title: 'Тетрис', desc: 'Классика и режим «Пазл» на поле 10×10', render: renderTetris },
     ],
   },
   {

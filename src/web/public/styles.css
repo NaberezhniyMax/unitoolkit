@@ -169,7 +169,7 @@ h3{font-size:17px;font-weight:600;margin:0}
 .ch:active{transform:scale(.95)}
 .ch[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600;background:rgba(37,137,244,.08)}
 input[type=range]{width:100%;height:32px;accent-color:var(--accent)}
-textarea,input[type=text],input[type=url],input[type=number],select{width:100%;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--text);font:inherit;font-size:16px;outline:none;resize:vertical;min-height:48px;transition:border-color .2s}
+textarea,input[type=text],input[type=url],input[type=number],input[type=date],select{width:100%;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--text);font:inherit;font-size:16px;outline:none;resize:vertical;min-height:48px;transition:border-color .2s}
 textarea:focus,input:focus,select:focus{border-color:var(--accent)}
 
 .input-wrap{position:relative}
@@ -803,3 +803,113 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .guide{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.45}
 .guide li::marker{color:var(--accent);font-weight:700}
 .link-btn{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13px;cursor:pointer}
+
+/* ============================================================ Значок администратора */
+.admin-badge{width:18px;height:18px;flex:none}
+.top .logo .admin-badge.logo-crown{width:20px;height:20px;margin-left:7px;vertical-align:-3px;filter:drop-shadow(0 1px 4px rgba(255,92,92,.5))}
+.top .logo .admin-badge.logo-crown + .crown.logo-crown{margin-left:4px}
+.admin-badge.big{width:38px;height:38px;filter:drop-shadow(0 2px 6px rgba(255,92,92,.4))}
+.tag .tag-ico{width:13px;height:13px;flex:none}
+.role-badge .tag-ico{width:11px;height:11px}
+.name-badge{width:16px;height:16px;margin-left:6px;vertical-align:-2px;display:inline-block}
+
+/* ============================================================ Доступность: функции раздела */
+.avail-section{gap:0;padding-top:6px;padding-bottom:6px}
+.avail-tools{border-top:1px solid var(--line);margin-top:2px}
+.avail-tools summary{cursor:pointer;padding:12px 0;font-size:13px;color:var(--hint);list-style:none;display:flex;justify-content:space-between;align-items:center;user-select:none}
+.avail-tools summary::-webkit-details-marker{display:none}
+.avail-tools summary::after{content:'▾';transition:transform .2s}
+.avail-tools[open] summary::after{transform:rotate(180deg)}
+.avail-tools .switch-row{padding:10px 0 10px 12px}
+
+/* ============================================================ Оплата Premium: способы и банка */
+.pm-list{display:flex;flex-direction:column;gap:10px}
+.pm-item .pm-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;font-size:22px}
+.pm-item.stars .pm-ico{background:rgba(255,176,32,.16);color:var(--warning)}
+.pm-item.bank .pm-ico{background:rgba(52,199,89,.16);color:var(--success)}
+.pm-item .gr small{white-space:normal}
+.copy-row{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:12px;padding:10px 12px}
+.copy-row .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.copy-row .txt small{color:var(--hint);font-size:12px}
+.copy-row .txt b{font-size:16px;word-break:break-word}
+.copy-row .btn{flex:none}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:st}
+.steps li{counter-increment:st;display:flex;gap:10px;font-size:14px;color:var(--hint);align-items:flex-start}
+.steps li::before{content:counter(st);flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:1px}
+.steps li b{color:var(--text)}
+.pay-card{display:flex;flex-direction:column;gap:4px}
+.pay-card .top-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pay-filters{display:flex;gap:8px;flex-wrap:wrap}
+.pay-filters .btn{width:auto;flex:none}
+.prem-grant .row{display:flex;gap:8px;flex-wrap:wrap}
+.prem-grant .row .btn{width:auto;flex:1;min-width:90px}
+
+/* ============================================================ Игры: 2048 */
+.g2048-head{display:flex;gap:10px;justify-content:flex-end;flex:1}
+.g2048-score{background:var(--surface);border-radius:12px;padding:6px 14px;text-align:center;min-width:76px}
+.g2048-score small{display:block;color:var(--hint);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.g2048-score b{font-size:20px}
+.g2048{--gap:8px;position:relative;width:min(100%,360px);aspect-ratio:1;margin:0 auto;background:var(--surface2);border-radius:14px;padding:var(--gap);touch-action:none;user-select:none;-webkit-user-select:none;font-size:clamp(20px,8vw,34px);box-sizing:border-box}
+.g2048-grid{position:absolute;inset:var(--gap);display:grid;grid-template:repeat(4,1fr)/repeat(4,1fr);gap:var(--gap)}
+.g2048-cell{background:rgba(127,127,127,.18);border-radius:8px}
+.g2048-tiles{position:absolute;inset:var(--gap)}
+.t2048{position:absolute;left:0;top:0;width:calc((100% - 3 * var(--gap)) / 4);height:calc((100% - 3 * var(--gap)) / 4);transform:translate(calc(var(--x) * (100% + var(--gap))),calc(var(--y) * (100% + var(--gap))));transition:transform .13s ease;display:grid;place-items:center;border-radius:8px;font-weight:800;color:#776E65;background:#EEE4DA}
+.t2048 b{font-size:1em;animation:none}
+.t2048 b.spawn{animation:t2048pop .16s ease .08s backwards}
+.t2048 b.merge{animation:t2048merge .18s ease}
+.t2048.d3 b{font-size:.82em}.t2048.d4 b{font-size:.64em}.t2048.d5 b,.t2048.d6 b{font-size:.5em}
+.t2048.v4{background:#EDE0C8}
+.t2048.v8{background:#F2B179;color:#fff}.t2048.v16{background:#F59563;color:#fff}.t2048.v32{background:#F67C5F;color:#fff}.t2048.v64{background:#F65E3B;color:#fff}
+.t2048.v128{background:#EDCF72;color:#fff}.t2048.v256{background:#EDCC61;color:#fff}.t2048.v512{background:#EDC850;color:#fff}
+.t2048.v1024{background:#EDC53F;color:#fff}.t2048.v2048{background:#EDC22E;color:#fff;box-shadow:0 0 18px rgba(237,194,46,.7)}
+.t2048.vbig{background:#3C3A32;color:#fff}
+@keyframes t2048pop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes t2048merge{50%{transform:scale(1.18)}}
+.g2048-over{position:absolute;inset:0;border-radius:14px;background:rgba(20,20,24,.78);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;z-index:5;backdrop-filter:blur(2px)}
+.g2048-over[hidden]{display:none}
+.g2048-over b{font-size:24px}
+.g2048-over .btn{width:auto;padding:0 28px}
+.game-wrap .row{display:flex;gap:10px}
+.game-wrap .row .btn{flex:1}
+
+/* ============================================================ Игры: Тетрис */
+.tt-top{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.tt-top .btn.small{flex:none}
+.tt-layout{display:grid;grid-template-columns:1fr 104px;gap:12px;align-items:start}
+.tt-field{position:relative}
+.tt-canvas{display:block;width:100%;aspect-ratio:1/2;background:var(--surface2);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.tt-side{display:flex;flex-direction:column;gap:8px}
+.tt-box{background:var(--surface);border-radius:12px;padding:8px;text-align:center}
+.tt-box small{display:block;color:var(--hint);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tt-box b{font-size:18px}
+.tt-box canvas{width:80px;height:80px;display:block;margin:4px auto 0}
+.tt-controls{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tt-controls button{min-height:56px;border-radius:14px;background:var(--surface2);color:var(--text);display:grid;place-items:center;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tt-controls button:active{background:var(--accent);color:#fff}
+.tt-mode .gico{background:var(--surface2)}
+
+/* ============================================================ Игры: Тетрис-пазл */
+.bp-boardwrap{position:relative;width:min(100%,360px);margin:0 auto}
+.bp-board{display:grid;grid-template:repeat(10,1fr)/repeat(10,1fr);gap:2px;padding:4px;background:var(--surface2);border-radius:12px;aspect-ratio:1;touch-action:none;box-sizing:border-box}
+.bp-cell{background:rgba(127,127,127,.16);border-radius:4px;position:relative}
+.bp-cell.on{box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.18)}
+.bp-cell.ghost{background:var(--gc);opacity:.5;box-shadow:none}
+.bp-cell.will{outline:2px solid #fff;outline-offset:-2px;filter:brightness(1.25)}
+.bp-cell.pop{animation:bpPop .2s ease forwards}
+@keyframes bpPop{to{transform:scale(.2);opacity:0}}
+.bp-tray{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;--pc:17px;width:min(100%,360px);margin:0 auto}
+.bp-slot{background:var(--surface);border-radius:14px;min-height:104px;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.bp-slot.empty{opacity:.35;cursor:default}
+.bp-slot.lifted .bp-piece{opacity:.25}
+.bp-piece{display:grid;gap:2px}
+.bp-piece i{width:var(--pc);height:var(--pc);border-radius:4px;box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.18)}
+.bp-piece i.blank,.bp-float i.blank{background:none;box-shadow:none}
+.bp-float{position:fixed;left:0;top:0;display:grid;pointer-events:none;z-index:1000;will-change:transform;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.bp-float i{border-radius:4px;box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.18)}
+
+/* Шапка: логотип со значками не переносится, а длинное имя пользователя сокращается многоточием. */
+.top .logo{flex:0 0 auto;white-space:nowrap;display:flex;align-items:center}
+.top .user{margin-left:auto;flex:0 1 auto}
+
+.grant-date{display:flex;flex-direction:column;gap:8px}
+.grant-date[hidden]{display:none}

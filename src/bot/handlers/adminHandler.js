@@ -12,6 +12,8 @@ const { getAllUsers, setBotBlocked } = require('../../utils/userStore');
 const adminUsers = require('./adminUsers');
 const adminErrors = require('./adminErrors');
 const adminFeedback = require('./adminFeedback');
+const adminPayments = require('./adminPayments');
+const adminAvailability = require('./adminAvailability');
 const { toggleSection } = require('../../utils/toolAvailability');
 const { setAwaitingInput, clearAwaitingInput, getAwaitingInput } = require('../../utils/session');
 const { CONTENT_DEFS, getList, addItems, removeItemAt } = require('../../utils/contentStore');
@@ -37,7 +39,7 @@ async function showAdminMenu(ctx) {
 }
 
 async function showAvailability(ctx) {
-  const text = '🎛 *Доступность разделов*\n\nНажмите на раздел, чтобы включить/выключить его для всех пользователей. Вам, как администратору, разделы остаются доступны в любом случае.';
+  const text = '🎛 *Доступность разделов и функций*\n\nКнопка с названием включает/выключает раздел целиком, «⚙» открывает список его функций - каждую можно отключить отдельно. Вам, как администратору, всё остаётся доступно в любом случае.';
   await ctx.editMessageText(text, { parse_mode: 'Markdown', ...getAvailabilityKeyboard() });
 }
 
@@ -265,10 +267,12 @@ function registerAdminHandlers(bot) {
     await ctx.answerCbQuery();
   });
 
-  // Пользователи, журнал ошибок и отзывы - в отдельных модулях (adminUsers/adminErrors/adminFeedback).
+  // Пользователи, журнал ошибок, отзывы и оплаты - в отдельных модулях (adminUsers/adminErrors/adminFeedback/adminPayments).
   adminUsers.register(bot, guarded);
   adminErrors.register(bot, guarded);
   adminFeedback.register(bot, guarded);
+  adminPayments.register(bot, guarded);
+  adminAvailability.register(bot, guarded);
 
   bot.action('admin:availability', guarded(showAvailability));
   bot.action(/^admin:availability:toggle:(\w+)$/, guarded(async (ctx) => {
@@ -305,4 +309,6 @@ module.exports = {
   ERROR_SEARCH_TOOL: adminErrors.SEARCH_TOOL,
   handleFeedbackReplyText: adminFeedback.handleReplyText,
   FEEDBACK_REPLY_TOOL: adminFeedback.REPLY_TOOL,
+  handlePaymentMessageText: adminPayments.handleMessageText,
+  PAYMENT_REPLY_TOOL: adminPayments.REPLY_TOOL,
 };

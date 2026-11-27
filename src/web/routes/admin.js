@@ -1,12 +1,16 @@
 const express = require('express');
 const { requireAdmin } = require('../auth');
 const { isAdminId } = require('../../utils/admins');
+const { premiumInfo, publicPremium, grantPremium } = require('../../utils/premium');
 const { getDb } = require('../../utils/db');
 const userStore = require('../../utils/userStore');
 const economy = require('../../utils/economyStore');
 const errorLog = require('../../utils/errorLogStore');
 const feedbackStore = require('../../utils/feedbackStore');
+const paymentStore = require('../../utils/paymentStore');
+const paymentFlow = require('../../utils/paymentFlow');
 const availability = require('../../utils/toolAvailability');
+const { loadCatalog, sectionOfTool, toolsBySection } = require('../catalog');
 const content = require('../../utils/contentStore');
 const broadcast = require('../broadcast');
 const { escapeHtml, truncate } = require('../../utils/textFormat');
@@ -44,7 +48,9 @@ function userView(u) {
     name: [u.firstName, u.lastName].filter(Boolean).join(' ') || `id ${u.id}`,
     role: roleOf(u, telegramLike),
     roleOverride: u.roleOverride,
-    premiumUntil: u.premiumUntil && u.premiumUntil > Date.now() ? u.premiumUntil : null,
+    premiumUntil: u.premiumUntil && u.premiumUntil > Date.now() ? u.premiumUntil : null, // оплаченная подписка
+    premiumForever: u.roleOverride === 'premium', // выдан бессрочно
+    premiumGrantUntil: u.premiumGrantUntil && u.premiumGrantUntil > Date.now() ? u.premiumGrantUntil : null, // выдан до даты
     isAdmin: isAdminId(u.id),
     balance: economy.peekBalance(u.id),
     regDate: u.firstSeenAt,
@@ -74,6 +80,7 @@ function createAdminRouter(bot) {
       blocked: users.filter((u) => u.blockedBot).length,
       errorsNew: errorLog.getErrorsCount({ status: errorLog.STATUS_NEW }),
       feedbackNew: feedbackStore.getFeedbackCount(feedbackStore.STATUS_NEW),
+      paymentsPending: paymentStore.pendingCount(),
       tasks24h: db.prepare('SELECT COUNT(*) AS n FROM web_tasks WHERE created_at > ?').get(dayAgo).n,
       tasksActive: db.prepare(`SELECT COUNT(*) AS n FROM web_tasks WHERE status IN ('queued','processing')`).get().n,
     });
@@ -127,11 +134,21 @@ function createAdminRouter(bot) {
 
     if (req.body.role !== undefined) {
       // Роль admin выдаётся ТОЛЬКО через ADMIN_ID в .env - из интерфейса повысить права до админа нельзя.
-      if (isAdminId(user.id)) return fail(res, 400, 'Роль администратора задаётся в ADMIN_ID и здесь не меняется.');
+      if (isAdminId(user.id)) return fail(res, 400,);
       if (!['default', 'premium'].includes(req.body.role)) return fail(res, 400, 'Допустимые роли: default, premium.');
       const before = roleOf(user, { id: user.id });
       userStore.setRoleOverride(user.id, req.body.role);
       changes.role = { from: before, to: req.body.role };
+    }
+
+    // Premium от администратора: бессрочно / до даты / снять. Разрешено и самому администратору (себе или другому админу):
+    // лимиты Premium у админов и так включены, выдача нужна, чтобы видеть корону и экран Premium как у обычного пользователя.
+    if (req.body.premium !== undefined) {
+      const { mode, until } = req.body.premium || {};
+      const before = publicPremium(premiumInfo(user.id));
+      const result = grantPremium(user.id, mode, until === undefined ? null : Number(until));
+      if (!result.ok) return fail(res, 400, result.error);
+      changes.premium = { mode, until: mode === 'until' ? Number(until) : null, before: { forever: before.forever, until: before.until } };
     }
 
     if (!Object.keys(changes).length) return fail(res, 400, 'Нечего менять.');
@@ -209,7 +226,20 @@ function createAdminRouter(bot) {
   /* ------------------------------------------------------------ availability */
 
   router.get('/availability', (req, res) => {
-    res.json(availability.MANAGEABLE_SECTIONS.map((s) => ({ id: s.id, label: s.label, enabled: availability.isSectionEnabled(s.id) })));
+    const tools = toolsBySection();
+    res.json(availability.MANAGEABLE_SECTIONS.map((s) => ({
+      id: s.id, label: s.label, enabled: availability.isSectionEnabled(s.id), tools: tools[s.id] || [],
+    })));
+  });
+
+  // Отдельная функция (id из catalog.json). Раздел при этом не трогается: функция работает, только когда включены оба.
+  router.put('/availability/tool/:toolId', (req, res) => {
+    const tool = loadCatalog().byId.get(req.params.toolId);
+    if (!tool || !sectionOfTool(tool)) return fail(res, 404, 'Функция не найдена.', 'not_found');
+    if (typeof req.body.enabled !== 'boolean') return fail(res, 400, 'Поле enabled должно быть true или false.');
+    availability.setToolEnabled(tool.id, req.body.enabled);
+    audit(req, 'availability.tool', tool.id, { enabled: req.body.enabled });
+    return res.json({ id: tool.id, enabled: req.body.enabled });
   });
 
   router.put('/availability/:id', (req, res) => {
@@ -301,12 +331,73 @@ function createAdminRouter(bot) {
       });
     } catch (err) {
       if (err?.response?.error_code === 403) userStore.setBotBlocked(entry.userId, true);
-      return fail(res, 502, `Не удалось доставить ответ (${err.description || err.message}). Возможно, пользователь заблокировал бота.`, 'send_failed');
+      return fail(res, 502, `Не удалось доставить ответ (${err.description || err.message}). Возможно, пользователь еблан (заблокировал бота).`, 'send_failed');
     }
 
     feedbackStore.addAdminReply(entry.id, text);
     audit(req, 'feedback.reply', entry.id);
     return res.json(feedbackView(feedbackStore.getFeedbackById(entry.id)));
+  });
+
+  /* --------------------------------------------------------------- payments */
+
+  const paymentView = (p) => ({
+    id: p.id, userId: p.userId, username: p.username ? `@${p.username}` : null, name: p.name,
+    method: p.method, kind: p.kind, amount: p.amount, currency: p.currency, comment: p.comment, status: p.status,
+    recurring: p.recurring, threadId: p.threadId, createdAt: p.createdAt, resolvedAt: p.resolvedAt, resolvedBy: p.resolvedBy,
+  });
+
+  router.get('/payments', (req, res) => {
+    const { limit, offset } = page(req, 20);
+    const method = [paymentStore.METHOD_STARS, paymentStore.METHOD_BANK].includes(req.query.method) ? req.query.method : null;
+    const status = [paymentStore.STATUS_PENDING, paymentStore.STATUS_APPROVED, paymentStore.STATUS_REJECTED, paymentStore.STATUS_PAID].includes(req.query.status) ? req.query.status : null;
+    const { total, items } = paymentStore.listPayments({ method, status, limit, offset });
+    res.json({ total, pending: paymentStore.pendingCount(), items: items.map(paymentView) });
+  });
+
+  router.get('/payments/:id', (req, res) => {
+    const payment = paymentStore.getPayment(req.params.id);
+    if (!payment) return fail(res, 404, 'Платёж не найден.', 'not_found');
+    return res.json(paymentView(payment));
+  });
+
+  const PAYMENT_FAIL = {
+    not_found: [404, 'Заявка не найдена.'],
+    no_user: [409, 'Пользователь не найден в базе - Premium выдать некому.'],
+    resolved: [409, 'Заявка уже обработана (возможно, другим администратором).'],
+  };
+  const paymentFail = (res, reason) => fail(res, ...(PAYMENT_FAIL[reason] || [400, 'Не удалось обработать заявку.']), reason);
+
+  const paymentLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, key: (req) => `payadmin:${req.auth.user.id}` });
+
+  router.post('/payments/:id/approve', paymentLimiter, async (req, res) => {
+    const result = await paymentFlow.approveBankPayment(bot.telegram, req.params.id, req.auth.user.id);
+    if (!result.ok) return paymentFail(res, result.reason);
+    audit(req, 'payment.approve', result.payment.id, { userId: result.payment.userId, until: result.until });
+    return res.json({ ...paymentView(result.payment), delivered: result.delivered });
+  });
+
+  router.post('/payments/:id/reject', paymentLimiter, async (req, res) => {
+    const result = await paymentFlow.rejectBankPayment(bot.telegram, req.params.id, req.auth.user.id);
+    if (!result.ok) return paymentFail(res, result.reason);
+    audit(req, 'payment.reject', result.payment.id, { userId: result.payment.userId });
+    return res.json({ ...paymentView(result.payment), delivered: result.delivered });
+  });
+
+  // Личное сообщение пользователю по платежу (в чат бота). Дальше он отвечает кнопкой - ответ приходит как новый отзыв.
+  router.post('/payments/:id/message', paymentLimiter, async (req, res) => {
+    const payment = paymentStore.getPayment(req.params.id);
+    if (!payment) return fail(res, 404, 'Платёж не найден.', 'not_found');
+    const text = String(req.body.text || '').trim().slice(0, MAX_REPLY_LENGTH);
+    if (!text) return fail(res, 400, 'Сообщение не может быть пустым.');
+
+    try {
+      await paymentFlow.messageUser(bot.telegram, payment, text);
+    } catch (err) {
+      return fail(res, 502, `Не удалось доставить сообщение (${err.description || err.message}). Возможно, пользователь еблан (заблокировал бота).`, 'send_failed');
+    }
+    audit(req, 'payment.message', payment.id, { userId: payment.userId });
+    return res.json(paymentView(paymentStore.getPayment(payment.id)));
   });
 
   /* -------------------------------------------------------------- broadcast */

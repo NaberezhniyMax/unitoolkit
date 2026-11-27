@@ -1,5 +1,5 @@
 import { state, byId, uploadLimitMb } from './state.js';
-import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce, avatarHtml, bindAvatars, crownHtml } from './util.js';
+import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce, avatarHtml, bindAvatars, statusBadgeHtml } from './util.js';
 import { toast, openSheet, closeSheet, pushScreen, setMain, navigate, goTab } from './ui.js';
 import { haptic } from './tg.js';
 import { deepLink, openExternal } from './links.js';
@@ -90,7 +90,7 @@ export function renderHome() {
 
   $('#main').innerHTML = `
     <div class="top">
-      <div class="logo">Unitoolkit<span>.</span>${state.me?.premium?.active ? crownHtml('logo-crown') : ''}</div>
+      <div class="logo">Unitoolkit<span>.</span>${statusBadgeHtml(state.me, 'logo-crown')}</div>
       <button class="user" id="home-user" aria-label="Открыть профиль">${avatarHtml(state.me, 34)}<b>${esc(state.me?.name || 'Гость')}</b></button>
       <button class="icon-btn" id="home-help" aria-label="Помощь">${ic('help')}</button>
     </div>

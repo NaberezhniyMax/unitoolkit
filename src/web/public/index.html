@@ -10,12 +10,17 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Градиент короны Premium: svg не скрыт через display:none, иначе gradient по ссылке не рисуется -->
+  <!-- Градиенты значков Premium и администратора: svg не скрыт через display:none, иначе gradient по ссылке не рисуется -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="crownGrad" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="#FF6FB5"/>
         <stop offset="1" stop-color="#8E5CF7"/>
+      </linearGradient>
+      <!-- Значок администратора: щит с звездой, золото -> красный (корона Premium - розово-фиолетовая) -->
+      <linearGradient id="adminGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#FFC24D"/>
+        <stop offset="1" stop-color="#FF4D6A"/>
       </linearGradient>
     </defs>
   </svg>

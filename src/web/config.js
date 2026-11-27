@@ -11,16 +11,7 @@ const { getLimit } = require('../utils/limitsStore');
 //   WEBAPP_MAX_FILES_PER_TASK / WEBAPP_MAX_ACTIVE_PER_USER  файлов в задаче / одновременных задач (10 / 3)
 //   WEBAPP_MAX_REQUEST_MB   необязательно: потолок размера ВСЕГО запроса загрузки (все файлы вместе).
 //                           По умолчанию = самый большой лимит файла * 2 (+2 МБ служебных).
-//                           Это же значение скрипт scripts/sync-nginx-limits.js записывает в nginx (client_max_body_size).
-//   Значения из первых пяти строк можно менять из админ-панели (Лимиты) без перезапуска: админка важнее .env.
-//   WEBAPP_CONCURRENCY      сколько задач обрабатывается одновременно (по умолчанию 2)
-//   PREMIUM_STARS_PRICE     цена Premium в Telegram Stars за 30 дней (по умолчанию 150)
-//   DONATE_STARS_AMOUNTS    быстрые суммы доната в Stars через запятую (по умолчанию 50,100,250,500)
-//   WEBAPP_DONATE_LINKS     JSON-массив внешних ссылок для доната: [{"title":"Monobank","url":"https://..."}]
-//   WEBAPP_DEV_USER_ID      ТОЛЬКО для разработки: вход без Telegram под этим ID (игнорируется при NODE_ENV=production)
-//   WEBAPP_SHORT_NAME       короткое имя Mini App в BotFather (для прямых ссылок-приглашений t.me/бот/имя?startapp=...)
-//   WEBAPP_LINK_DEV / _LOG / _TOS / _PRIV  ссылки в профиле
-//   APP_VERSION             версия, которую показывает профиль
+
 function intEnv(name, fallback, min = 1) {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value >= min ? Math.floor(value) : fallback;
@@ -61,6 +52,9 @@ function getConfig() {
     maxFilesPerTask: getLimit('maxFilesPerTask'),
     maxRequestMbOverride: intEnv('WEBAPP_MAX_REQUEST_MB', 0, 0) || null,
     premiumStars: intEnv('PREMIUM_STARS_PRICE', 150),
+    bankJarUrl: /^https:\/\/[^\s"'<>]+$/.test(String(process.env.BANK_JAR_URL || '')) ? String(process.env.BANK_JAR_URL) : null,
+    bankPrice: intEnv('PREMIUM_BANK_PRICE', 100),
+    bankCurrency: String(process.env.PREMIUM_BANK_CURRENCY || 'UAH').trim().toUpperCase().slice(0, 5) || 'UAH',
     donateAmounts: donateAmounts(),
     donateLinks: donateLinks(),
     authMaxAgeSec: 24 * 60 * 60,

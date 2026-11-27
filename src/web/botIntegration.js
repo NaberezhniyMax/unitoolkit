@@ -62,7 +62,7 @@ async function openToolInChat(ctx, toolId) {
   if (!tool || !action) return false;
 
   if (!isAdminCtx(ctx) && !isToolEnabled(tool)) {
-    await ctx.reply('🚫 Раздел временно отключён администратором');
+    await ctx.reply('🚫 закрыто на техническую доработку');
     return true;
   }
 
@@ -86,10 +86,6 @@ async function openToolInChat(ctx, toolId) {
 function registerMiniAppCommands(bot) {
   bot.command('app', async (ctx) => {
     const row = webAppButtonRow();
-    if (!row) {
-      await ctx.reply('📱 Приложение пока не настроено. Администратору нужно указать WEBAPP_URL.');
-      return;
-    }
     await ctx.reply('📱 Toolkit в приложении: удобный каталог инструментов, задачи и профиль.', Markup.inlineKeyboard([row]));
   });
 }

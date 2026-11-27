@@ -1,12 +1,12 @@
 import { api } from './api.js';
 import { state } from './state.js';
-import { $, $$, esc, ic, fmtNum, crownHtml } from './util.js';
-import { pushScreen, refreshMain, toast, navigate } from './ui.js';
+import { $, $$, esc, ic, fmtNum, crownHtml, adminBadgeHtml, copyText } from './util.js';
+import { pushScreen, refreshMain, toast, navigate, confirmSheet } from './ui.js';
 import { haptic, openInvoice } from './tg.js';
 import { openExternal } from './links.js';
 import { reloadMe } from './profile.js';
 
-/* Экраны «Premium» (подписка за Telegram Stars + гайд по оплате) и «Поддержать проект» (донат).
+/* Экраны «Premium» (оплата Telegram Stars или переводом на банку + гайд) и «Поддержать проект» (донат).
    Цены, лимиты и суммы приходят с сервера: клиент их не определяет. */
 
 const fmtDate = (ms) => new Date(ms).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -38,13 +38,22 @@ export function openPremium() {
 }
 
 function statusHtml(info) {
+  if (info.active && info.forever) {
+    return `<div class="prem-status on">${crownHtml('big')}<div><b>Premium активен</b><small>Выдан администратором бессрочно.</small></div></div>`;
+  }
+  if (info.active && info.manual && info.until) {
+    return `<div class="prem-status on">${crownHtml('big')}<div><b>Premium активен</b><small>Выдан администратором до ${fmtDate(info.until)}. Автопродления нет - продлить можно оплатой.</small></div></div>`;
+  }
   if (info.active && info.until) {
-    return `<div class="prem-status on">${crownHtml('big')}<div><b>Premium активен</b><small>Оплачен до ${fmtDate(info.until)}. Продлевается автоматически.</small></div></div>`;
+    return `<div class="prem-status on">${crownHtml('big')}<div><b>Premium активен</b><small>Оплачен до ${fmtDate(info.until)}. Подписка Stars продлевается автоматически.</small></div></div>`;
   }
   if (info.active) {
-    return `<div class="prem-status on">${crownHtml('big')}<div><b>Premium активен</b><small>Выдан администратором, без срока.</small></div></div>`;
+    return `<div class="prem-status on">${crownHtml('big')}<div><b>Premium активен</b><small>Выдан администратором.</small></div></div>`;
   }
-  return `<div class="prem-status">${ic('crown')}<div><b>Premium не подключён</b><small>Подписка на ${info.price.days} дней, отключить можно в любой момент.</small></div></div>`;
+  if (info.admin) {
+    return `<div class="prem-status on">${adminBadgeHtml('big')}<div><b>Вы администратор</b><small>Лимиты и баланс Premium включены по роли, покупать не нужно. Корону и этот экран «как у пользователя» можно получить, выдав Premium себе.</small></div></div>`;
+  }
+  return `<div class="prem-status">${ic('crown')}<div><b>Premium не подключён</b><small>На ${info.price.days} дней, оплата Telegram Stars или переводом на банку.</small></div></div>`;
 }
 
 function renderPremium(content) {
@@ -54,7 +63,13 @@ function renderPremium(content) {
     if (!content.isConnected) return;
     const d = info.limits.default;
     const p = info.limits.premium;
+    // Платить нужно тем, у кого нет бессрочной выдачи и кто не администратор без выдачи.
+    const canBuy = !info.forever && !(info.admin && !info.active);
     const buy = info.active && info.until ? 'Продлить сейчас' : `Оформить за ${fmtNum(info.price.stars)} ⭐ / ${info.price.days} дней`;
+    const bank = info.bank;
+    const bankSmall = bank?.pending
+      ? `⏳ Заявка #${bank.pending.id} на проверке`
+      : `${fmtNum(bank?.amount)} ${esc(bank?.currency || '')} · перевод вручную, Premium выдаёт администратор`;
 
     content.innerHTML = `
       ${statusHtml(info)}
@@ -69,26 +84,39 @@ function renderPremium(content) {
         </div>
       </div>
 
-      ${info.manual ? '' : `<button class="btn" id="prem-buy" ${info.payAvailable ? '' : 'disabled'}>${ic('star')}${esc(buy)}</button>`}
+      ${canBuy ? `
+        <h2>Способ оплаты</h2>
+        <div class="pm-list">
+          <button class="li pm-item stars" id="prem-stars" ${info.payAvailable ? '' : 'disabled'}>
+            <span class="pm-ico">⭐</span>
+            <span class="gr"><b>Telegram Stars</b><small>${esc(buy)} · включается сразу</small></span>${ic('next')}
+          </button>
+          ${bank ? `
+          <button class="li pm-item bank" id="prem-bank">
+            <span class="pm-ico">🏦</span>
+            <span class="gr"><b>На банку</b><small>${bankSmall}</small></span>${ic('next')}
+          </button>` : ''}
+        </div>` : ''}
+      ${info.admin ? `<button class="btn alt" id="prem-admin">${ic('shield')}Выдать себе Premium (панель администратора)</button>` : ''}
       <button class="btn alt" id="prem-refresh">${ic('retry')}Обновить статус</button>
 
       <div class="card" id="prem-guide">
-        <h3>Как оплатить и подключить подписку</h3>
+        <h3>Как оплатить Stars и подключить подписку</h3>
         <ol class="guide">
-          <li><b>Подготовьте Telegram Stars (⭐).</b> Оплата идёт только ими. Купить можно в настройках Telegram в разделе «Мои звёзды» - или прямо в окне оплаты, если звёзд не хватает.</li>
-          <li><b>Нажмите «Оформить».</b> Откроется окно оплаты Telegram: проверьте сумму и подтвердите. Привязывать банковскую карту к боту не нужно - платёж проходит через ваш баланс Stars.</li>
+          <li><b>Подготовьте Telegram Stars (⭐).</b> Купить можно в настройках Telegram в разделе «Мои звёзды» - или прямо в окне оплаты, если звёзд не хватает.</li>
+          <li><b>Выберите «Telegram Stars».</b> Откроется окно оплаты Telegram: проверьте сумму и подтвердите. Привязывать банковскую карту к боту не нужно - платёж проходит через ваш баланс Stars.</li>
           <li><b>Premium включится сразу</b> - обычно через несколько секунд. Корона появится рядом с логотипом на главном экране.</li>
-          <li><b>Подписка продлевается сама</b> раз в ${info.price.days} дней, если на балансе Stars хватает. Если звёзд не хватит, Telegram предупредит, а Premium просто закончится по сроку.</li>
-          <li><b>Отключить автопродление:</b> настройки Telegram → «Мои звёзды» → «Подписки» → Toolkit → «Отменить». Premium останется до конца уже оплаченного периода.</li>
+          <li><b>Подписка продлевается сама</b> раз в ${info.price.days} дней, если на балансе Stars хватает. Если звёзд не хватит, Premium просто закончится по сроку.</li>
+          <li><b>Отключить автопродление:</b> настройки Telegram → «Мои звёзды» → «Подписки» → Toolkit → «Отменить». Premium останется до конца оплаченного периода.</li>
           <li><b>Не пришёл Premium?</b> Нажмите «Обновить статус». Если не помогло, напишите в боте: Настройки → Feedback.</li>
         </ol>
-        <p class="note">Названия пунктов меню могут отличаться в зависимости от версии Telegram. Оплата и возвраты проходят через Telegram.</p>
+        <p class="note">Названия пунктов меню могут отличаться в зависимости от версии Telegram. Оплата Stars и возвраты проходят через Telegram. Оплата на банку - отдельный способ, он описан на его экране.</p>
       </div>`;
 
-    const buyBtn = $('#prem-buy', content);
-    if (buyBtn) {
-      buyBtn.onclick = async () => {
-        buyBtn.disabled = true;
+    const starsBtn = $('#prem-stars', content);
+    if (starsBtn) {
+      starsBtn.onclick = async () => {
+        starsBtn.disabled = true;
         try {
           const { link } = await api.premium.invoice();
           const status = await pay(link);
@@ -104,14 +132,111 @@ function renderPremium(content) {
         } catch (err) {
           toast(err.message);
         } finally {
-          buyBtn.disabled = false;
+          starsBtn.disabled = false;
         }
       };
     }
+
+    const bankBtn = $('#prem-bank', content);
+    if (bankBtn) bankBtn.onclick = () => pushScreen('Оплата на банку', renderBank);
+
+    const adminBtn = $('#prem-admin', content);
+    if (adminBtn) {
+      adminBtn.onclick = async () => {
+        // Динамический импорт: админ-панель нужна только администратору, обычным пользователям её код не грузим.
+        const { openUserEdit } = await import('./admin.js');
+        openUserEdit(state.me.id);
+      };
+    }
+
     $('#prem-refresh', content).onclick = async () => {
       await reloadMe();
       renderPremium(content);
     };
+  }).catch((err) => {
+    if (!content.isConnected) return;
+    content.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(err.message)}</span></div>`;
+  });
+}
+
+/* ------------------------------------------------------------ Оплата на банку */
+
+const copyRow = (label, value, id) => `
+  <div class="copy-row">
+    <span class="txt"><small>${esc(label)}</small><b>${esc(value)}</b></span>
+    <button class="btn small alt" data-copy="${id}" aria-label="Скопировать">${ic('copy')}</button>
+  </div>`;
+
+function renderBank(content) {
+  content.innerHTML = '<div class="center-box" style="min-height:30vh"><div class="spinner"></div></div>';
+
+  api.premium.info().then((info) => {
+    if (!content.isConnected) return;
+    const bank = info.bank;
+    if (!bank) {
+      content.innerHTML = `<div class="banner info">${ic('info')}<span>Оплата на банку сейчас не настроена.</span></div>`;
+      return;
+    }
+    const amountText = `${bank.amount} ${bank.currency}`;
+
+    content.innerHTML = `
+      ${bank.pending ? `
+        <div class="banner info">${ic('info')}<span><b>Заявка #${bank.pending.id} отправлена.</b> Ожидайте выдачи: администратор проверит перевод и выдаст Premium вручную - бот пришлёт сообщение, когда это произойдёт. Это не мгновенно.</span></div>` : ''}
+
+      <div class="card">
+        <h3>${ic('bank')} Реквизиты перевода</h3>
+        ${copyRow('Сумма', amountText, 'amount')}
+        ${copyRow('Комментарий к переводу', bank.comment, 'comment')}
+        <button class="btn" id="bank-open">${ic('ext')}Открыть банку</button>
+        <p class="note">Сумму и комментарий нужно указать точно: по комментарию администратор находит ваш платёж. Если банка не заполнила их сама, вставьте скопированные значения.</p>
+      </div>
+
+      ${bank.pending ? '' : '<button class="btn" id="bank-paid">Я оплатил(а)</button>'}
+      <button class="btn alt" id="bank-refresh">${ic('retry')}Обновить статус</button>
+
+      <div class="card">
+        <h3>Как это работает</h3>
+        <ol class="steps">
+          <li><span>Нажмите <b>«Открыть банку»</b> и переведите ровно <b>${esc(amountText)}</b>.</span></li>
+          <li><span>В комментарии к переводу укажите <b>${esc(bank.comment)}</b> (кнопка копирования выше).</span></li>
+          <li><span>Вернитесь сюда и нажмите <b>«Я оплатил(а)»</b> - заявка уйдёт администраторам в бот.</span></li>
+          <li><span><b>Ожидайте выдачи.</b> Premium выдаётся администрацией <b>вручную</b> после сверки перевода, поэтому это занимает время, в отличие от Stars. Когда его выдадут, бот пришлёт сообщение, а у логотипа появится корона.</span></li>
+          <li><span>Если сумма или комментарий не совпали, администратор может написать вам в бот с вопросом или отклонить заявку - на его сообщение можно ответить кнопкой прямо в чате.</span></li>
+        </ol>
+        <p class="note">Premium по этому способу действует ${info.price.days} дней без автопродления: чтобы продлить, переведите ещё раз. Перевод на банку добровольный, возврат решает администрация.</p>
+      </div>`;
+
+    $$('[data-copy]', content).forEach((btn) => {
+      btn.onclick = () => {
+        copyText(btn.dataset.copy === 'amount' ? String(bank.amount) : bank.comment);
+        haptic('light');
+        toast('Скопировано');
+      };
+    });
+    $('#bank-open', content).onclick = () => openExternal(bank.url);
+    $('#bank-refresh', content).onclick = () => renderBank(content);
+
+    const paid = $('#bank-paid', content);
+    if (paid) {
+      paid.onclick = async () => {
+        const yes = await confirmSheet({
+          title: 'Вы уже перевели деньги?',
+          text: `Заявка уйдёт администраторам: они сверят перевод ${amountText} с комментарием «${bank.comment}» и выдадут Premium вручную.`,
+          confirmLabel: 'Да, я оплатил(а)',
+        });
+        if (!yes) return;
+        paid.disabled = true;
+        try {
+          await api.premium.bankClaim();
+          haptic('success');
+          toast('Заявка отправлена. Ожидайте выдачи.');
+          if (content.isConnected) renderBank(content);
+        } catch (err) {
+          toast(err.message);
+          paid.disabled = false;
+        }
+      };
+    }
   }).catch((err) => {
     if (!content.isConnected) return;
     content.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(err.message)}</span></div>`;

@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { state } from './state.js';
-import { $, $$, esc, ic, fmtNum, fmtDuration, avatarHtml, bindAvatars, crownHtml } from './util.js';
+import { $, $$, esc, ic, fmtNum, fmtDuration, avatarHtml, bindAvatars, crownHtml, adminBadgeHtml, statusBadgeHtml } from './util.js';
 import { applyTheme, pushScreen, popScreen, navigate, refreshMain, toast } from './ui.js';
 import { openExternal } from './links.js';
 import { openAdminPanel } from './admin.js';
@@ -23,7 +23,8 @@ export async function reloadMe() {
   return before !== snapshot();
 }
 
-const roleTag = (role) => `<span class="tag big ${ROLE_TAG[role] || 'role-default'}">${ROLE_LABEL[role] || role}</span>`;
+const ROLE_ICON = { admin: adminBadgeHtml, premium: crownHtml };
+const roleTag = (role) => `<span class="tag big ${ROLE_TAG[role] || 'role-default'}">${ROLE_ICON[role] ? ROLE_ICON[role]('tag-ico') : ''}${ROLE_LABEL[role] || role}</span>`;
 
 function accrualText() {
   const acc = state.me?.accrual;
@@ -33,9 +34,11 @@ function accrualText() {
 }
 
 function premiumHint(me) {
-  if (!me.premium?.active) return 'Больше лимит файлов и баланса';
-  if (me.premium.until) return `Активен до ${new Date(me.premium.until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}`;
-  return 'Активен';
+  if (me.premium?.forever) return 'Активен бессрочно';
+  if (me.premium?.active && me.premium.until) return `Активен до ${new Date(me.premium.until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}`;
+  if (me.premium?.active) return 'Активен';
+  if (me.role === 'admin') return 'Лимиты Premium включены для администратора';
+  return 'Больше лимит файлов и баланса';
 }
 
 export function renderProfile() {
@@ -48,7 +51,7 @@ export function renderProfile() {
     <div class="profile-card" id="profile-card">
       ${avatarHtml(me, 64)}
       <div class="gr">
-        <b>${esc(me.name)}</b>
+        <b>${esc(me.name)}${statusBadgeHtml(me, 'name-badge')}</b>
         <small>${esc(me.username || '-')}</small>
         <span class="bal">💰 Баланс: ${fmtNum(me.balance)}</span>
       </div>
@@ -70,7 +73,7 @@ export function renderProfile() {
     <h2>Premium и поддержка</h2>
     <div class="list">
       <button class="li" data-premium>
-        ${me.premium?.active ? crownHtml() : ic('crown')}
+        ${me.role === 'admin' ? adminBadgeHtml() : (me.premium?.active ? crownHtml() : ic('crown'))}
         <span class="gr"><b>Premium</b><small>${premiumHint(me)}</small></span>
         ${ic('next')}
       </button>
@@ -93,7 +96,7 @@ export function renderProfile() {
 
     <h2>Информация</h2>
     <div class="card">
-      <p>Максимальный размер файла: <b>${cfg.maxUploadMb || 100} МБ</b> <span class="prem-limit${me.premium?.active ? ' on' : ''}">(Premium ${cfg.premiumMaxUploadMb || cfg.maxUploadMb || 100} МБ)</span></p>
+      <p>Максимальный размер файла: <b>${cfg.maxUploadMb || 100} МБ</b> <span class="prem-limit${me.premium?.active || me.role === 'admin' ? ' on' : ''}">(Premium ${cfg.premiumMaxUploadMb || cfg.maxUploadMb || 100} МБ)</span></p>
       <p>Результаты хранятся: <b>${cfg.storageMinutes || 15} минут</b></p>
       <p>Версия: <b>${esc(cfg.version || '-')}</b></p>
     </div>

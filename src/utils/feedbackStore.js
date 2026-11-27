@@ -83,6 +83,26 @@ function addAdminReply(id, text) {
   return hydrate(db.prepare('SELECT * FROM feedback WHERE id = ?').get(entry.id));
 }
 
+/**
+ * Переписка, которую первым начинает администратор (например, по платежу): первое сообщение - от админа,
+ * статус сразу 'answered'. Когда пользователь ответит кнопкой «Ответить», она станет «новой» как обычный отзыв.
+ */
+function startAdminThread({ userId, username, firstName, text }) {
+  const db = getDb();
+  const now = new Date().toISOString();
+  return db.transaction(() => {
+    const info = db.prepare('INSERT INTO feedback (user_id, username, first_name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(String(userId), username || null, firstName || null, STATUS_ANSWERED, now, now);
+    db.prepare('INSERT INTO feedback_messages (feedback_id, author, text, at) VALUES (?, ?, ?, ?)').run(info.lastInsertRowid, 'admin', text, now);
+    return hydrate(db.prepare('SELECT * FROM feedback WHERE id = ?').get(info.lastInsertRowid));
+  })();
+}
+
+/** Удаляет переписку целиком (сообщения уходят каскадом). Нужна, если первое сообщение не удалось доставить. */
+function deleteFeedback(id) {
+  return getDb().prepare('DELETE FROM feedback WHERE id = ?').run(Number(id)).changes > 0;
+}
+
 function getFeedbackById(id) {
   return hydrate(getDb().prepare('SELECT * FROM feedback WHERE id = ?').get(Number(id)));
 }
@@ -107,6 +127,8 @@ module.exports = {
   STATUS_ANSWERED,
   addFeedback,
   addAdminReply,
+  startAdminThread,
+  deleteFeedback,
   getFeedbackById,
   listFeedback,
   getFeedbackCount,

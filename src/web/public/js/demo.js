@@ -9,8 +9,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => Date.now();
 const MIN = 60000;
 
+// ?demo=1&role=user - посмотреть интерфейс глазами обычного пользователя (без админских разделов).
+const asUser = new URLSearchParams(window.location.search).get('role') === 'user';
 const me = {
-  id: 786419802, name: 'Демо-пользователь', username: '@demo', photoUrl: null, lang: 'ru', role: 'admin', isAdmin: true, balance: 5500,
+  id: 786419802, name: 'Демо-пользователь', username: '@demo', photoUrl: null, lang: 'ru', role: asUser ? 'default' : 'admin', isAdmin: !asUser, balance: 5500,
   accrual: { amount: 500, msUntilNext: 3 * 60 * MIN + 12 * MIN }, stats: { actions: 214, operations: 63 },
   premium: { active: false, until: null, manual: false }, limits: { maxUploadMb: 500, baseMaxUploadMb: 100, premiumMaxUploadMb: 500 },
 };
@@ -35,11 +37,22 @@ const feedback = [
   { id: 1, userId: 111222333, username: '@premium1', name: 'Premium User', status: 'answered', createdAt: new Date(now() - 30 * 36e5).toISOString(), updatedAt: new Date(now() - 20 * 36e5).toISOString(), messages: [{ from: 'user', text: 'Не работает кнопка скачивания в сжатии PDF.', at: new Date(now() - 30 * 36e5).toISOString() }, { from: 'admin', text: 'Спасибо, уже исправили!', at: new Date(now() - 20 * 36e5).toISOString() }] },
 ];
 
+const demoTools = (names) => names.map((name, i) => ({ id: `${name}${i}`, name, enabled: true }));
 const sections = [
-  { id: 'developer', label: '💻 Разработчикам', enabled: true }, { id: 'documents', label: '📄 Документы', enabled: true },
-  { id: 'video', label: '🎥 Видео', enabled: true }, { id: 'audio', label: '🎵 Аудио', enabled: true },
-  { id: 'images', label: '🖼 Изображения', enabled: true }, { id: 'network', label: '🌐 Сеть', enabled: true },
-  { id: 'fun', label: '🎉 Развлечения', enabled: true }, { id: 'utilities', label: '🧮 Утилиты', enabled: true },
+  { id: 'developer', label: '💻 Разработчикам', enabled: true, tools: demoTools(['Хеш', 'UUID', 'Base64', 'Шифр Цезаря']) },
+  { id: 'documents', label: '📄 Документы', enabled: true, tools: demoTools(['PDF: объединить', 'PDF: сжать', 'Word в PDF', 'В Markdown']) },
+  { id: 'video', label: '🎥 Видео', enabled: true, tools: demoTools(['Видео в кружок', 'Видео в GIF', 'Сжать видео']) },
+  { id: 'audio', label: '🎵 Аудио', enabled: true, tools: demoTools(['Аудио в текст', 'Обрезать аудио']) },
+  { id: 'images', label: '🖼 Изображения', enabled: true, tools: demoTools(['Убрать фон', 'Сжать фото', 'Фото в стикер']) },
+  { id: 'network', label: '🌐 Сеть', enabled: true, tools: demoTools(['Ping', 'DNS', 'WHOIS']) },
+  { id: 'fun', label: '🎉 Развлечения', enabled: true, tools: demoTools(['Случайный кот', 'Отмазка']) },
+  { id: 'utilities', label: '🧮 Утилиты', enabled: true, tools: demoTools(['QR-код', 'Штрихкод', 'TikTok', 'Steam']) },
+];
+
+let demoPayments = [
+  { id: 3, userId: 123456789, username: '@testuser', name: 'Test User', method: 'bank', kind: 'premium', amount: 100, currency: 'UAH', comment: 'Прем для @testuser', status: 'pending', recurring: false, threadId: null, createdAt: now() - 25 * 60000, resolvedAt: null, resolvedBy: null },
+  { id: 2, userId: 111222333, username: '@premium1', name: 'Premium User', method: 'stars', kind: 'premium', amount: 150, currency: 'XTR', comment: null, status: 'paid', recurring: true, threadId: null, createdAt: now() - 3 * 864e5, resolvedAt: null, resolvedBy: null },
+  { id: 1, userId: 555000111, username: null, name: 'Анна', method: 'bank', kind: 'premium', amount: 100, currency: 'UAH', comment: 'Прем для ID 555000111', status: 'approved', recurring: false, threadId: null, createdAt: now() - 9 * 864e5, resolvedAt: now() - 9 * 864e5 + 3600000, resolvedBy: 786419802 },
 ];
 
 const content = {
@@ -209,10 +222,20 @@ export const demoApi = {
   premium: {
     async info() {
       await wait(200);
-      return { active: me.premium.active, until: me.premium.until, manual: false, price: { stars: 150, days: 30 }, payAvailable: true,
+      const pending = demoPayments.find((p) => p.method === 'bank' && p.status === 'pending' && p.userId === me.id);
+      return { active: me.premium.active, until: me.premium.until, manual: Boolean(me.premium.manual), forever: Boolean(me.premium.forever), admin: me.role === 'admin',
+        price: { stars: 150, days: 30 }, payAvailable: true,
+        bank: { url: 'https://example.com/jar', amount: 100, currency: 'UAH', comment: `Прем для ${me.username || `ID ${me.id}`}`, pending: pending ? { id: pending.id, createdAt: pending.createdAt } : null },
         limits: { default: { maxUploadMb: 100, accrualAmount: 500, accrualHours: 4 }, premium: { maxUploadMb: 500, accrualAmount: 1000, accrualHours: 4 } } };
     },
     async invoice() { await wait(300); return { link: 'https://t.me/$demo' }; },
+    async bankClaim() {
+      await wait(300);
+      if (!demoPayments.some((p) => p.method === 'bank' && p.status === 'pending' && p.userId === me.id)) {
+        demoPayments.unshift({ id: Math.max(0, ...demoPayments.map((p) => p.id)) + 1, userId: me.id, username: me.username, name: me.name, method: 'bank', kind: 'premium', amount: 100, currency: 'UAH', comment: `Прем для ${me.username}`, status: 'pending', recurring: false, threadId: null, createdAt: now(), resolvedAt: null, resolvedBy: null });
+      }
+      return { ok: true };
+    },
   },
   donate: {
     async info() { await wait(200); return { amounts: [50, 100, 250, 500], min: 1, max: 10000, links: [{ title: 'Monobank (демо)', url: 'https://example.com/donate' }], starsAvailable: true }; },
@@ -235,7 +258,7 @@ export const demoApi = {
       return { ok: true };
     },
     async resetProviders() { adminOnly(); return { providers: [] }; },
-    async overview() { adminOnly(); return { users: users.length, active24h: 2, premium: 1, blocked: 1, errorsNew: 4, feedbackNew: 1, tasks24h: tasks.length, tasksActive: tasks.filter((t) => ['queued', 'processing'].includes(t.status)).length }; },
+    async overview() { adminOnly(); return { users: users.length, active24h: 2, premium: 1, blocked: 1, errorsNew: 4, feedbackNew: 1, paymentsPending: demoPayments.filter((p) => p.status === 'pending').length, tasks24h: tasks.length, tasksActive: tasks.filter((t) => ['queued', 'processing'].includes(t.status)).length }; },
     async users(p = {}) {
       adminOnly();
       let list = users.slice();
@@ -256,6 +279,17 @@ export const demoApi = {
         u.roleOverride = body.role === 'auto' ? null : body.role;
         u.role = body.role === 'auto' ? 'default' : body.role;
       }
+      if (body.premium !== undefined) {
+        const { mode, until } = body.premium;
+        if (mode === 'until' && !(Number(until) > now())) throw new ApiError('Дата окончания должна быть в будущем.', 400);
+        u.premiumForever = mode === 'forever';
+        u.premiumGrantUntil = mode === 'until' ? Number(until) : null;
+        if (u.id === me.id) {
+          me.premium = { active: mode !== 'none', until: u.premiumGrantUntil, manual: mode !== 'none', forever: u.premiumForever };
+        } else if (!u.isAdmin) {
+          u.role = mode === 'none' ? 'default' : 'premium';
+        }
+      }
       return { ...u };
     },
     async errorMeta() { adminOnly(); return { modules: ['Media', 'Network', 'Fun', 'Documents', 'Bot'], retentionDays: 20, newCount: 4 }; },
@@ -271,8 +305,30 @@ export const demoApi = {
     async setErrorStatus() { adminOnly(); return { ok: true }; },
     async deleteError() { adminOnly(); return { ok: true }; },
     async clearErrors() { adminOnly(); errors.length = 0; return { ok: true }; },
-    async availability() { adminOnly(); return sections.map((s) => ({ ...s })); },
+    async availability() { adminOnly(); return JSON.parse(JSON.stringify(sections)); },
     async setAvailability(id, enabled) { adminOnly(); sections.find((s) => s.id === id).enabled = enabled; return { id, enabled }; },
+    async setToolAvailability(toolId, enabled) { adminOnly(); sections.flatMap((s) => s.tools).find((t) => t.id === toolId).enabled = enabled; return { id: toolId, enabled }; },
+    async payments(p = {}) {
+      adminOnly();
+      const list = demoPayments.filter((x) => (!p.method || x.method === p.method) && (!p.status || x.status === p.status));
+      return { ...pageOf(list, p), pending: demoPayments.filter((x) => x.status === 'pending').length };
+    },
+    async payment(id) { adminOnly(); return { ...demoPayments.find((x) => String(x.id) === String(id)) }; },
+    async approvePayment(id) {
+      adminOnly();
+      const x = demoPayments.find((y) => String(y.id) === String(id));
+      if (x.status !== 'pending') throw new ApiError('Заявка уже обработана (возможно, другим администратором).', 409);
+      Object.assign(x, { status: 'approved', resolvedAt: now(), resolvedBy: me.id });
+      return { ...x, delivered: true };
+    },
+    async rejectPayment(id) {
+      adminOnly();
+      const x = demoPayments.find((y) => String(y.id) === String(id));
+      if (x.status !== 'pending') throw new ApiError('Заявка уже обработана (возможно, другим администратором).', 409);
+      Object.assign(x, { status: 'rejected', resolvedAt: now(), resolvedBy: me.id });
+      return { ...x, delivered: true };
+    },
+    async messagePayment(id) { adminOnly(); const x = demoPayments.find((y) => String(y.id) === String(id)); x.threadId = x.threadId || 1; return { ...x }; },
     async feedback(p = {}) { adminOnly(); return pageOf(feedback.filter((f) => !p.status || f.status === p.status), p); },
     async feedbackItem(id) { adminOnly(); return { ...feedback.find((f) => String(f.id) === String(id)) }; },
     async reply(id, text) { adminOnly(); const f = feedback.find((x) => String(x.id) === String(id)); f.messages.push({ from: 'admin', text, at: new Date().toISOString() }); f.status = 'answered'; return { ...f }; },

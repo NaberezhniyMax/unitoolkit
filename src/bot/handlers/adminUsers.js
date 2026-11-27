@@ -25,7 +25,9 @@ const ROLES = {
 
 function roleOf(user) {
   if (isAdminId(user.id)) return ROLES.admin;
-  if (user.roleOverride === 'premium') return ROLES.premium;
+  // Premium - выдан вручную (бессрочно / до даты) ИЛИ оплачен (Stars-подписка / подтверждённая заявка на банку).
+  const now = Date.now();
+  if (user.roleOverride === 'premium' || (user.premiumUntil > now) || (user.premiumGrantUntil > now)) return ROLES.premium;
   return ROLES.default;
 }
 

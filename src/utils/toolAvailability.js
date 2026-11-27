@@ -1,10 +1,11 @@
 const { getDb } = require('./db');
 
 const KEY = 'toolAvailability';
+const TOOLS_KEY = 'toolAvailabilityTools';
 
-// Управление доступностью реализовано на уровне РАЗДЕЛОВ главного меню (а не каждого
-// инструмента по отдельности) — иначе админ-панели пришлось бы показывать переключатели
-// для ~90 отдельных инструментов, что неудобно и мало кто использует так гранулярно.
+// Доступность двух уровней: РАЗДЕЛ главного меню (ключ 'toolAvailability') и отдельная ФУНКЦИЯ
+// (ключ 'toolAvailabilityTools': храним только отключённые, { [toolId]: false }). Функция доступна,
+// только если включены и она сама, и её раздел - решение о комбинации принимает web/catalog.js.
 const MANAGEABLE_SECTIONS = [
   { id: 'developer', label: '💻 Разработчикам' },
   { id: 'documents', label: '📄 Документы' },
@@ -44,8 +45,48 @@ function toggleSection(sectionId) {
   return enabled;
 }
 
+function loadToolMap() {
+  const row = getDb().prepare('SELECT value FROM kv WHERE key = ?').get(TOOLS_KEY);
+  if (!row) return {};
+  try {
+    const parsed = JSON.parse(row.value);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+/** По умолчанию функция включена. */
+function isToolIdEnabled(toolId) {
+  return loadToolMap()[toolId] !== false;
+}
+
+function setToolEnabled(toolId, enabled) {
+  const map = loadToolMap();
+  if (enabled) delete map[toolId]; // включённые не храним - запись не растёт
+  else map[toolId] = false;
+  getDb().prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run(TOOLS_KEY, JSON.stringify(map));
+}
+
+function toggleToolId(toolId) {
+  const enabled = !isToolIdEnabled(toolId);
+  setToolEnabled(toolId, enabled);
+  return enabled;
+}
+
+/** Множество id отключённых функций (одним чтением). */
+function disabledToolIdSet() {
+  const map = loadToolMap();
+  return new Set(Object.keys(map).filter((id) => map[id] === false));
+}
+
 module.exports = {
   MANAGEABLE_SECTIONS,
+  isToolIdEnabled,
+  setToolEnabled,
+  toggleToolId,
+  disabledToolIdSet,
   isSectionEnabled,
   setSectionEnabled,
   toggleSection,

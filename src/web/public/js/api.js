@@ -134,6 +134,7 @@ export const realApi = {
   premium: {
     info: () => request('GET', '/premium'),
     invoice: () => request('POST', '/premium/invoice', {}),
+    bankClaim: () => request('POST', '/premium/bank/claim', {}),
   },
   donate: {
     info: () => request('GET', '/donate'),
@@ -157,6 +158,12 @@ export const realApi = {
     clearErrors: () => request('DELETE', '/admin/errors', { confirm: true }),
     availability: () => request('GET', '/admin/availability'),
     setAvailability: (id, enabled) => request('PUT', `/admin/availability/${id}`, { enabled }),
+    setToolAvailability: (toolId, enabled) => request('PUT', `/admin/availability/tool/${toolId}`, { enabled }),
+    payments: (p) => request('GET', `/admin/payments${query(p)}`),
+    payment: (id) => request('GET', `/admin/payments/${id}`),
+    approvePayment: (id) => request('POST', `/admin/payments/${id}/approve`, {}),
+    rejectPayment: (id) => request('POST', `/admin/payments/${id}/reject`, {}),
+    messagePayment: (id, text) => request('POST', `/admin/payments/${id}/message`, { text }),
     feedback: (p) => request('GET', `/admin/feedback${query(p)}`),
     feedbackItem: (id) => request('GET', `/admin/feedback/${id}`),
     reply: (id, text) => request('POST', `/admin/feedback/${id}/reply`, { text }),

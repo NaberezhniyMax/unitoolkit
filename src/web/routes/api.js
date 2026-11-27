@@ -8,10 +8,12 @@ const { verifyDownload } = require('../auth');
 const { trackUser, getUserById } = require('../../utils/userStore');
 const { touchActivity, getAccrualStatus } = require('../../utils/economyStore');
 const { isAdminId } = require('../../utils/admins');
-const { premiumInfo, tierOf, SUBSCRIPTION_DAYS } = require('../../utils/premium');
+const { premiumInfo, publicPremium, tierOf, SUBSCRIPTION_DAYS } = require('../../utils/premium');
 const { uploadLimitMb, accrualFor } = require('../../utils/limitsStore');
 const { requiredRequestMb } = require('../nginxSync');
 const { createPremiumInvoice, createDonateInvoice, validDonateAmount, DONATE_MIN, DONATE_MAX } = require('../payments');
+const paymentStore = require('../../utils/paymentStore');
+const { submitBankClaim, bankComment } = require('../../utils/paymentFlow');
 const { getDb } = require('../../utils/db');
 const { loadCatalog, isToolEnabled, disabledToolIds, serverToolIds } = require('../catalog');
 const { sanitizeParams } = require('../params');
@@ -75,6 +77,20 @@ function limitsFor(userId) {
   return { tier, maxUploadMb: uploadLimitMb(tier), baseMaxUploadMb: uploadLimitMb('default'), premiumMaxUploadMb: uploadLimitMb('premium') };
 }
 
+/** Данные для экрана «Оплата на банку» (null, если ссылка на банку не настроена - способ скрывается). */
+function bankInfo(telegramUser) {
+  const cfg = getConfig();
+  if (!cfg.bankJarUrl) return null;
+  const pending = paymentStore.pendingForUser(telegramUser.id);
+  return {
+    url: cfg.bankJarUrl,
+    amount: cfg.bankPrice,
+    currency: cfg.bankCurrency,
+    comment: bankComment(telegramUser),
+    pending: pending ? { id: pending.id, createdAt: pending.createdAt } : null,
+  };
+}
+
 function parseJsonField(value, fallback) {
   try { const parsed = JSON.parse(value); return parsed ?? fallback; } catch (err) { return fallback; }
 }
@@ -114,7 +130,7 @@ function createApiRouter(bot) {
       photoUrl: /^https:\/\/[^\s"'<>]+$/.test(String(user.photo_url || '')) ? user.photo_url : null,
       lang: user.language_code || 'ru',
       role: roleOf(row, user),
-      premium: { active: premium.active, until: premium.until, manual: premium.granted && !premium.subscription },
+      premium: publicPremium(premium),
       limits: { maxUploadMb: limits.maxUploadMb, baseMaxUploadMb: limits.baseMaxUploadMb, premiumMaxUploadMb: limits.premiumMaxUploadMb },
       isAdmin: req.auth.isAdmin,
       balance: balance.balance,
@@ -149,16 +165,30 @@ function createApiRouter(bot) {
     const cfg = getConfig();
     const info = premiumInfo(req.auth.user.id);
     res.json({
-      active: info.active,
-      until: info.until,
-      manual: info.granted && !info.subscription,
+      ...publicPremium(info),
       price: { stars: cfg.premiumStars, days: SUBSCRIPTION_DAYS },
       limits: {
         default: { maxUploadMb: uploadLimitMb('default'), accrualAmount: accrualFor('default').amount, accrualHours: accrualFor('default').intervalMs / 3600000 },
         premium: { maxUploadMb: uploadLimitMb('premium'), accrualAmount: accrualFor('premium').amount, accrualHours: accrualFor('premium').intervalMs / 3600000 },
       },
       payAvailable: Boolean(bot),
+      admin: isAdminId(req.auth.user.id), // администратору Premium-лимиты положены по роли: покупать нечего
+      bank: bankInfo(req.auth.user),
     });
+  });
+
+  // «Я оплатил(а)» на банку: заявка уходит администраторам в бот, Premium выдаётся вручную после сверки перевода.
+  router.post('/premium/bank/claim', payLimiter, async (req, res) => {
+    const cfg = getConfig();
+    if (!bot || !cfg.bankJarUrl) return fail(res, 503, 'Оплата на банку сейчас недоступна.', 'unavailable');
+    try {
+      const { payment, created, tooMany } = await submitBankClaim(bot.telegram, req.auth.user, { amount: cfg.bankPrice, currency: cfg.bankCurrency });
+      if (tooMany) return fail(res, 429, `Слишком много заявок за сутки (не более ${paymentStore.MAX_CLAIMS_PER_DAY}). Если оплата не дошла, напишите в боте: Настройки → Feedback.`, 'too_many');
+      return res.json({ id: payment.id, created, status: payment.status, comment: payment.comment, createdAt: payment.createdAt });
+    } catch (err) {
+      console.error('bank claim:', err);
+      return fail(res, 502, 'Не удалось отправить заявку. Попробуйте позже.', 'claim_failed');
+    }
   });
 
   router.post('/premium/invoice', payLimiter, async (req, res) => {

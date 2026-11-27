@@ -49,11 +49,21 @@ const IC = {
   star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
   crown: '<path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  bank: '<path d="M3 10 12 4l9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>',
   md: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l3 3.5L12 9v6M16 9v6M14 13l2 2 2-2"/>',
 };
 
 /** Розово-фиолетовая корона Premium. Градиент #crownGrad объявлен в index.html (скрытый svg с defs). */
 export const crownHtml = (cls = '') => `<svg class="crown ${cls}" viewBox="0 0 24 24" role="img" aria-label="Premium"><title>Premium</title><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="url(#crownGrad)" stroke="url(#crownGrad)" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+
+/** Значок администратора: щит с белой звездой, градиент #adminGrad (объявлен в index.html). Стоит там же, где корона Premium. */
+export const adminBadgeHtml = (cls = '') => `<svg class="admin-badge ${cls}" viewBox="0 0 24 24" role="img" aria-label="Администратор"><title>Администратор</title><path d="M12 2.6 4.6 5.5v5.9c0 4.6 3.1 8.3 7.4 10 4.3-1.7 7.4-5.4 7.4-10V5.5z" fill="url(#adminGrad)" stroke="url(#adminGrad)" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 7.1 13.12 10.06 16.28 10.21 13.81 12.19 14.65 15.24 12 13.5 9.35 15.24 10.19 12.19 7.72 10.21 10.88 10.06z" fill="#fff" stroke="#fff" stroke-width=".6" stroke-linejoin="round"/></svg>`;
+
+/** Значок статуса рядом с именем/логотипом: щит - администратору, корона - Premium (у админа с выданным Premium - оба), иначе пусто. */
+export const statusBadgeHtml = (me, cls = '') => {
+  const crown = me?.premium?.active ? crownHtml(cls) : '';
+  return me?.role === 'admin' ? `${adminBadgeHtml(cls)}${crown}` : crown; // админу с выданным Premium - оба значка
+};
 
 export const ic = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[name] || ''}</svg>`;
 

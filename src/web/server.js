@@ -83,8 +83,8 @@ function createApp(bot) {
 /** Запускает HTTP-сервер Mini App рядом с ботом. Возвращает http.Server. */
 async function startWebServer(bot) {
   const cfg = getConfig();
-  if (!cfg.botToken) console.warn('⚠️ Mini App: BOT_TOKEN не задан - проверка подписи initData работать не будет.');
-  if (cfg.devUserId) console.warn(`⚠️ Mini App: включён режим разработки (WEBAPP_DEV_USER_ID=${cfg.devUserId}) - вход без Telegram разрешён!`);
+  if (!cfg.botToken) console.warn('⚠️ Mini App: BOT_TOKEN не задан.');
+  if (cfg.devUserId) console.warn(`⚠️ Mini App: включён режим разработки`);
 
   await startTaskSystem(bot);
   const app = createApp(bot);

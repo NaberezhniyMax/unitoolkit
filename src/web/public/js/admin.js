@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { state, isAdmin } from './state.js';
-import { $, $$, esc, ic, fmtNum, fmtDate, fmtShortDate, debounce } from './util.js';
-import { toast, pushScreen, popScreen, refreshTop, confirmSheet } from './ui.js';
+import { $, $$, esc, ic, fmtNum, fmtDate, fmtShortDate, debounce, adminBadgeHtml, crownHtml } from './util.js';
+import { toast, pushScreen, popScreen, refreshTop, refreshMain, confirmSheet } from './ui.js';
 import { haptic } from './tg.js';
 
 /* Админ-панель Mini App. Доступ только администраторам (ADMIN_ID в .env):
@@ -11,7 +11,8 @@ const ROLE_TAG = { admin: 'role-admin', premium: 'role-premium', default: 'role-
 const ROLE_LABEL = { admin: 'admin', premium: 'premium', default: 'default' };
 const ACTION_LABEL = {
   'user.update': 'Изменён пользователь', 'error.status': 'Статус ошибки', 'error.delete': 'Удалена ошибка', 'error.clear': 'Очищен журнал ошибок',
-  'error.group.status': 'Статус группы ошибок', 'error.group.delete': 'Удалена группа ошибок', 'availability.set': 'Доступность раздела',
+  'error.group.status': 'Статус группы ошибок', 'error.group.delete': 'Удалена группа ошибок', 'availability.set': 'Доступность раздела', 'availability.tool': 'Доступность функции',
+  'payment.approve': 'Выдан Premium по заявке', 'payment.reject': 'Отклонена заявка на оплату', 'payment.message': 'Сообщение по оплате',
   'feedback.reply': 'Ответ на отзыв', 'broadcast.start': 'Запущена рассылка', 'content.set': 'Обновлён список игр',
   'limits.set': 'Изменены лимиты', 'providers.reset': 'Сброшена пауза провайдеров',
 };
@@ -33,7 +34,8 @@ async function loadInto(container, load, render) {
   }
 }
 
-const roleBadge = (role) => `<span class="role-badge tag ${ROLE_TAG[role] || 'role-default'}">${ROLE_LABEL[role] || esc(role)}</span>`;
+const ROLE_ICON = { admin: adminBadgeHtml, premium: crownHtml };
+const roleBadge = (role) => `<span class="role-badge tag ${ROLE_TAG[role] || 'role-default'}">${ROLE_ICON[role] ? ROLE_ICON[role]('tag-ico') : ''}${ROLE_LABEL[role] || esc(role)}</span>`;
 const chips = (items, current, attr) => `<div class="opts">${items.map(([v, label]) => `<button class="ch" data-${attr}="${esc(v)}" aria-pressed="${String(current) === String(v)}">${esc(label)}</button>`).join('')}</div>`;
 
 /* ------------------------------------------------------------------ главная панели */
@@ -66,15 +68,16 @@ function renderAdminPanel(content) {
       <div class="list">
         ${row('users', 'user', 'Пользователи', 'Роли, балансы, блокировки')}
         ${row('errors', 'error', 'Журнал ошибок', 'Группы, стектрейс, статусы', o.errorsNew)}
-        ${row('avail', 'tools', 'Доступность разделов', 'Включение и отключение разделов')}
+        ${row('avail', 'tools', 'Доступность', 'Разделы и отдельные функции')}
         ${row('limits', 'tools', 'Лимиты и конвертация', 'Размер файлов, хранение, баланс, облачные провайдеры')}
+        ${row('payments', 'bank', 'Оплаты', 'Stars и переводы на банку, выдача Premium', o.paymentsPending)}
         ${row('feedback', 'msg', 'Отзывы', 'Переписка с пользователями', o.feedbackNew)}
         ${row('broadcast', 'send', 'Рассылка', 'Сообщение пользователям бота')}
         ${row('content', 'game', 'Контент игр', 'Словари для игр бота')}
         ${row('audit', 'list', 'Журнал действий', 'Кто и что менял в панели')}
       </div>`;
     const screens = {
-      users: ['Пользователи', renderUsers], errors: ['Журнал ошибок', renderErrors], avail: ['Доступность разделов', renderAvailability], limits: ['Лимиты и конвертация', renderLimits],
+      users: ['Пользователи', renderUsers], errors: ['Журнал ошибок', renderErrors], avail: ['Доступность разделов и функций', renderAvailability], payments: ['Оплаты', renderPayments], limits: ['Лимиты и конвертация', renderLimits],
       feedback: ['Отзывы', renderFeedback], broadcast: ['Рассылка', renderBroadcast], content: ['Контент игр', renderContent], audit: ['Журнал действий', renderAudit],
     };
     $$('[data-section]', holder).forEach((b) => { b.onclick = () => pushScreen(...screens[b.dataset.section], b.dataset.section === 'users' ? 'admin-users' : null); });
@@ -146,7 +149,7 @@ function renderUsers(content) {
   fetchPage(true);
 }
 
-function openUserEdit(id) {
+export function openUserEdit(id) {
   pushScreen('Пользователь', (content) => {
     const holder = document.createElement('div');
     holder.className = 'stack';
@@ -161,20 +164,48 @@ function openUserEdit(id) {
   });
 }
 
+const pad2 = (n) => String(n).padStart(2, '0');
+/** Дата для <input type="date"> по локальному времени (toISOString дал бы UTC и сдвиг на день). */
+const toDateInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+/** Конец выбранного дня по локальному времени: «до 12 декабря» включает весь этот день. */
+const endOfDay = (value) => { const [y, m, d] = value.split('-').map(Number); return new Date(y, m - 1, d, 23, 59, 59).getTime(); };
+const DAY_MS = 86400000;
+
+function premiumNow(user) {
+  const parts = [];
+  if (user.premiumForever) parts.push('выдан бессрочно');
+  else if (user.premiumGrantUntil) parts.push(`выдан до ${fmtDate(user.premiumGrantUntil)}`);
+  if (user.premiumUntil) parts.push(`оплаченная подписка до ${fmtDate(user.premiumUntil)}`);
+  return parts.length ? parts.join(' · ') : 'не выдан';
+}
+
 function renderUserEdit(content, user) {
-  let role = user.role === 'premium' ? 'premium' : 'default';
+  const original = user.premiumForever ? 'forever' : (user.premiumGrantUntil ? 'until' : 'none');
+  let mode = original;
+  const defaultDate = toDateInput(user.premiumGrantUntil || Date.now() + 30 * DAY_MS);
+
   content.innerHTML = `
     <div class="card">
       <h3>${esc(user.name)}</h3>
       <p>ID: ${user.id}${user.username ? ` · ${esc(user.username)}` : ''}</p>
-      <div>${roleBadge(user.role)} ${user.blockedBot ? '<span class="tag err">🚫 заблокировал бота</span>' : ''}</div>
+      <div>${roleBadge(user.role)} ${user.premiumForever || user.premiumGrantUntil ? '<span class="tag acc">Premium выдан</span>' : ''} ${user.blockedBot ? '<span class="tag err">🚫 заблокировал бота</span>' : ''}</div>
 
-      <div class="param-group" style="margin-top:12px">
-        <div class="param-label">Роль</div>
+      <div class="param-group prem-grant" style="margin-top:12px">
+        <div class="param-label">Premium от администратора</div>
+        <p class="note">Сейчас: ${esc(premiumNow(user))}</p>
+        ${chips([['none', 'Нет'], ['until', 'До даты'], ['forever', 'Бессрочно']], mode, 'pmode')}
+        <div id="grant-date" class="grant-date" ${mode === 'until' ? '' : 'hidden'}>
+          <input type="date" id="edit-until" min="${toDateInput(Date.now() + DAY_MS)}" max="${toDateInput(Date.now() + 3650 * DAY_MS)}" value="${defaultDate}">
+          <div class="row">
+            <button class="btn small alt" data-add="30">+30 дней</button>
+            <button class="btn small alt" data-add="90">+90 дней</button>
+            <button class="btn small alt" data-add="365">+1 год</button>
+          </div>
+        </div>
         ${user.isAdmin
-          ? '<p class="note">Роль администратора задаётся переменной ADMIN_ID в .env сервера и из приложения не меняется.</p>'
-          : `${chips([['default', 'Default'], ['premium', 'Premium']], role, 'role')}
-             <p class="note">Выдать роль admin из интерфейса нельзя - это защита от повышения привилегий.</p>`}
+          ? '<p class="note">Роль администратора задаётся переменной ADMIN_ID в .env и из приложения не меняется. Лимиты Premium у админа включены всегда: выдача нужна, чтобы видеть корону и экран Premium как у обычного пользователя.</p>'
+          : '<p class="note">Выдать роль admin из интерфейса нельзя - это защита от повышения привилегий.</p>'}
+        <p class="note">Выдача не трогает оплаченную подписку Stars и не продлевает её. «До даты» действует до конца выбранного дня.</p>
       </div>
 
       <div class="param-group" style="margin-top:12px">
@@ -191,8 +222,17 @@ function renderUserEdit(content, user) {
     </div>
     <button class="btn" id="save-user">Сохранить</button>`;
 
-  $$('[data-role]', content).forEach((b) => {
-    b.onclick = () => { role = b.dataset.role; $$('[data-role]', content).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+  const dateBox = $('#grant-date', content);
+  const dateInput = $('#edit-until', content);
+  $$('[data-pmode]', content).forEach((b) => {
+    b.onclick = () => {
+      mode = b.dataset.pmode;
+      $$('[data-pmode]', content).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      dateBox.hidden = mode !== 'until';
+    };
+  });
+  $$('[data-add]', content).forEach((b) => {
+    b.onclick = () => { dateInput.value = toDateInput(Date.now() + Number(b.dataset.add) * DAY_MS); };
   });
 
   $('#save-user', content).onclick = async (e) => {
@@ -200,20 +240,30 @@ function renderUserEdit(content, user) {
     if (!Number.isFinite(balance) || balance < 0 || balance > 1e9) return toast('Баланс - число от 0 до 1 000 000 000');
     const body = {};
     if (Math.round(balance) !== user.balance) body.balance = Math.round(balance);
-    if (!user.isAdmin && role !== (user.role === 'premium' ? 'premium' : 'default')) body.role = role;
+
+    const until = mode === 'until' ? endOfDay(dateInput.value || '') : null;
+    if (mode === 'until' && (!dateInput.value || !(until > Date.now()))) return toast('Выберите дату в будущем');
+    const sameDate = mode === 'until' && user.premiumGrantUntil && toDateInput(user.premiumGrantUntil) === dateInput.value;
+    if (mode !== original || (mode === 'until' && !sameDate)) body.premium = mode === 'until' ? { mode, until } : { mode };
     if (!Object.keys(body).length) return toast('Изменений нет');
 
-    e.currentTarget.disabled = true;
+    const button = e.currentTarget;
+    button.disabled = true;
     try {
       await api.admin.patchUser(user.id, body);
       haptic('success');
       toast('Сохранено');
+      // Если изменили самого себя - значки и статус Premium на экранах должны обновиться сразу.
+      if (body.premium && String(user.id) === String(state.me?.id)) {
+        state.me = await api.me();
+        if (state.tab === 'home' || state.tab === 'profile') refreshMain();
+      }
       popScreen();
       if (state.stack[state.stack.length - 1]?.kind === 'admin-users') refreshTop();
     } catch (err) {
       toast(err.message);
       haptic('error');
-      e.currentTarget.disabled = false;
+      button.disabled = false;
     }
   };
 }
@@ -324,30 +374,80 @@ function renderAvailability(content) {
   content.appendChild(holder);
   loadInto(holder, () => api.admin.availability(), (sections) => {
     holder.innerHTML = `
-      <div class="card"><p>Отключённый раздел недоступен обычным пользователям в боте и в приложении. Администратор видит всё всегда, чтобы случайно не закрыть доступ самому себе.</p></div>
-      <div class="card" id="avail-list"></div>`;
+      <div class="card"><p>Отключить можно целый раздел или отдельную функцию внутри него. Отключённое недоступно обычным пользователям в боте и в приложении (кнопки, слэш-команды, загрузки). Функция работает, только когда включены и она, и её раздел. Администратор видит всё всегда, чтобы случайно не закрыть доступ самому себе.</p></div>
+      <div id="avail-list" class="stack"></div>`;
     const list = $('#avail-list', holder);
-    list.innerHTML = sections.map((s) => `
-      <div class="switch-row" role="switch" aria-checked="${s.enabled}" tabindex="0" data-section="${s.id}">
-        <span class="lab"><b>${esc(s.label)}</b><small>${s.enabled ? 'Включён' : 'Отключён'}</small></span>
+
+    const switchRow = (attrs, label, enabled, hint) => `
+      <div class="switch-row" role="switch" aria-checked="${enabled}" tabindex="0" ${attrs}>
+        <span class="lab"><b>${label}</b><small>${hint}</small></span>
         <span class="sw"></span>
+      </div>`;
+    const sectionHint = (on) => (on ? 'Включён' : 'Отключён');
+    const toolHint = (on, sectionOn) => (on ? (sectionOn ? 'Включена' : 'Включена, но раздел отключён') : 'Отключена');
+    const counter = (s) => {
+      const off = s.tools.filter((t) => !t.enabled).length;
+      return `Функции: ${s.tools.length}${off ? ` · отключено ${off}` : ''}`;
+    };
+
+    list.innerHTML = sections.map((s) => `
+      <div class="card avail-section" data-sec="${s.id}">
+        ${switchRow(`data-section="${s.id}"`, esc(s.label), s.enabled, sectionHint(s.enabled))}
+        ${s.tools.length ? `
+        <details class="avail-tools">
+          <summary><span data-counter>${counter(s)}</span></summary>
+          ${s.tools.map((t) => switchRow(`data-tool="${esc(t.id)}"`, esc(t.name), t.enabled, toolHint(t.enabled, s.enabled))).join('')}
+        </details>` : ''}
       </div>`).join('');
-    $$('[data-section]', list).forEach((row) => {
+
+    const byId = Object.fromEntries(sections.map((s) => [s.id, s]));
+
+    // Общий механизм: оптимистичное переключение, откат при ошибке сервера.
+    const bind = (row, save, apply) => {
       const toggle = async () => {
         const enabled = row.getAttribute('aria-checked') !== 'true';
-        row.setAttribute('aria-checked', String(enabled)); // оптимистично
-        row.querySelector('small').textContent = enabled ? 'Включён' : 'Отключён';
+        row.setAttribute('aria-checked', String(enabled));
+        apply(enabled);
         try {
-          await api.admin.setAvailability(row.dataset.section, enabled);
+          await save(enabled);
           haptic('light');
         } catch (err) {
           row.setAttribute('aria-checked', String(!enabled));
-          row.querySelector('small').textContent = !enabled ? 'Включён' : 'Отключён';
+          apply(!enabled);
           toast(err.message);
         }
       };
       row.onclick = toggle;
       row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+    };
+
+    const refreshTools = (card, section) => {
+      $$('[data-tool]', card).forEach((row) => {
+        const tool = section.tools.find((t) => t.id === row.dataset.tool);
+        row.querySelector('small').textContent = toolHint(tool.enabled, section.enabled);
+      });
+      const c = card.querySelector('[data-counter]');
+      if (c) c.textContent = counter(section);
+    };
+
+    $$('[data-section]', list).forEach((row) => {
+      const section = byId[row.dataset.section];
+      const card = row.closest('.avail-section');
+      bind(row, (enabled) => api.admin.setAvailability(section.id, enabled), (enabled) => {
+        section.enabled = enabled;
+        row.querySelector('small').textContent = sectionHint(enabled);
+        refreshTools(card, section);
+      });
+    });
+
+    $$('[data-tool]', list).forEach((row) => {
+      const card = row.closest('.avail-section');
+      const section = byId[card.dataset.sec];
+      const tool = section.tools.find((t) => t.id === row.dataset.tool);
+      bind(row, (enabled) => api.admin.setToolAvailability(tool.id, enabled), (enabled) => {
+        tool.enabled = enabled;
+        refreshTools(card, section);
+      });
     });
   });
 }
@@ -507,6 +607,163 @@ function renderFeedbackThread(content, f) {
       haptic('error');
       toast(err.message, 6000);
       e.currentTarget.disabled = false;
+    }
+  };
+}
+
+/* ------------------------------------------------------------------ оплаты */
+
+const payFilter = { key: '' };
+const PAY_FILTERS = [['', 'Все'], ['pending', 'Ждут проверки'], ['bank', 'Банка'], ['stars', 'Stars']];
+const PAY_QUERY = { '': {}, pending: { status: 'pending' }, bank: { method: 'bank' }, stars: { method: 'stars' } };
+const PAY_STATUS = { paid: ['ok', 'Оплачено'], pending: ['warn', 'Ждёт проверки'], approved: ['ok', 'Premium выдан'], rejected: ['err', 'Отклонена'] };
+const PAY_METHOD = { stars: 'Telegram Stars', bank: 'Банка' };
+const PAY_KIND = { premium: 'Premium', donate: 'Донат' };
+const payMoney = (p) => (p.currency === 'XTR' ? `${fmtNum(p.amount)} ⭐` : `${fmtNum(p.amount)} ${esc(p.currency)}`);
+const payStatusTag = (p) => { const [cls, label] = PAY_STATUS[p.status] || ['', esc(p.status)]; return `<span class="tag ${cls}">${label}</span>`; };
+
+function renderPayments(content) {
+  content.innerHTML = `
+    ${chips(PAY_FILTERS, payFilter.key, 'payf')}
+    <div id="pay-count" class="note"></div>
+    <div class="list" id="pay-list"></div>
+    <div class="pager" id="pay-pager"></div>`;
+
+  const list = $('#pay-list', content);
+  const pager = $('#pay-pager', content);
+  let offset = 0;
+
+  const card = (p) => `
+    <button class="user-crm-card" data-pay="${p.id}">
+      <div class="header">
+        <div class="name">#${p.id} ${esc(p.name)} <span class="hint">${esc(p.username || '')}</span></div>
+        ${payStatusTag(p)}
+      </div>
+      <div class="info-row"><span>${PAY_KIND[p.kind] || esc(p.kind)} · ${PAY_METHOD[p.method] || esc(p.method)}</span><span><b>${payMoney(p)}</b></span></div>
+      <div class="info-row"><span>${fmtDate(p.createdAt)}</span>${p.comment ? `<span>${esc(p.comment)}</span>` : ''}</div>
+    </button>`;
+
+  const fetchPage = async (reset) => {
+    if (reset) { offset = 0; list.innerHTML = ''; }
+    pager.innerHTML = '<div class="spinner"></div>';
+    try {
+      const res = await api.admin.payments({ ...PAY_QUERY[payFilter.key], limit: PAGE, offset });
+      if (!content.isConnected) return;
+      list.insertAdjacentHTML('beforeend', res.items.map(card).join(''));
+      offset += res.items.length;
+      $('#pay-count', content).textContent = `Найдено: ${fmtNum(res.total)} · ждут проверки: ${fmtNum(res.pending)}`;
+      if (!res.items.length && reset) list.innerHTML = '<div class="empty">Платежей пока нет.</div>';
+      pager.innerHTML = offset < res.total ? '<button class="btn small alt" id="pay-more">Показать ещё</button>' : '';
+      $('#pay-more', content)?.addEventListener('click', () => fetchPage(false));
+    } catch (err) {
+      pager.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(err.message)}</span></div>`;
+    }
+  };
+
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pay]');
+    if (b) openPayment(b.dataset.pay);
+  });
+  $$('[data-payf]', content).forEach((b) => {
+    b.onclick = () => {
+      payFilter.key = b.dataset.payf;
+      $$('[data-payf]', content).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      fetchPage(true);
+    };
+  });
+  fetchPage(true);
+}
+
+function openPayment(id) {
+  pushScreen(`Оплата #${id}`, (content) => {
+    const holder = document.createElement('div');
+    holder.className = 'stack';
+    content.appendChild(holder);
+    loadInto(holder, () => api.admin.payment(id), (p) => renderPaymentDetail(holder, p));
+  });
+}
+
+function renderPaymentDetail(content, p) {
+  const pending = p.method === 'bank' && p.status === 'pending';
+  content.innerHTML = `
+    <div class="card pay-card">
+      <div class="top-line"><h3>Оплата #${p.id}</h3>${payStatusTag(p)}</div>
+      <div class="kv"><span>Пользователь</span><span>${esc(p.name)}${p.username ? ` · ${esc(p.username)}` : ''}</span></div>
+      <div class="kv"><span>ID</span><span>${p.userId}</span></div>
+      <div class="kv"><span>Что оплачено</span><span>${PAY_KIND[p.kind] || esc(p.kind)}${p.recurring ? ' (автопродление)' : ''}</span></div>
+      <div class="kv"><span>Способ</span><span>${PAY_METHOD[p.method] || esc(p.method)}</span></div>
+      <div class="kv"><span>Сумма</span><span><b>${payMoney(p)}</b></span></div>
+      ${p.comment ? `<div class="kv"><span>Комментарий</span><span><code>${esc(p.comment)}</code></span></div>` : ''}
+      <div class="kv"><span>Создана</span><span>${fmtDate(p.createdAt)}</span></div>
+      ${p.resolvedAt ? `<div class="kv"><span>Обработана</span><span>${fmtDate(p.resolvedAt)} · админ ${p.resolvedBy}</span></div>` : ''}
+      ${pending ? '<p class="note">Сверьте поступление на банку: сумма и комментарий должны совпасть. Premium выдаётся на 30 дней.</p>' : ''}
+    </div>
+    ${pending ? `
+      <button class="btn" id="pay-ok">✅ Выдать Premium</button>
+      <button class="btn danger" id="pay-no">❌ Отклонить</button>` : ''}
+    <button class="btn alt" id="pay-user">${ic('user')}Открыть пользователя</button>
+    <div class="card">
+      <div class="param-group">
+        <label class="param-label" for="pay-text">Написать пользователю</label>
+        <textarea id="pay-text" rows="3" maxlength="3000" placeholder="Сообщение придёт в чат с ботом, ответить можно кнопкой…"></textarea>
+      </div>
+      <button class="btn" id="pay-send">${ic('send')} Отправить</button>
+    </div>`;
+
+  const reload = async () => {
+    try {
+      const fresh = await api.admin.payment(p.id);
+      if (content.isConnected) renderPaymentDetail(content, fresh);
+    } catch (err) { toast(err.message); }
+  };
+
+  const act = async (button, call, okText, confirm) => {
+    const yes = await confirmSheet(confirm);
+    if (!yes) return;
+    button.disabled = true;
+    try {
+      const res = await call();
+      haptic('success');
+      toast(res.delivered === false ? `${okText} Пользователю сообщение не доставлено (заблокировал бота?).` : okText, 5000);
+      refreshTop();
+      reload();
+    } catch (err) {
+      haptic('error');
+      toast(err.message, 6000);
+      button.disabled = false;
+      if (err.status === 409) reload();
+    }
+  };
+
+  const ok = $('#pay-ok', content);
+  if (ok) {
+    ok.onclick = () => act(ok, () => api.admin.approvePayment(p.id), 'Premium выдан.', {
+      title: 'Выдать Premium?', text: `Пользователь ${p.name}, ${PAY_KIND[p.kind]} на 30 дней. Убедитесь, что перевод ${p.amount} ${p.currency} с комментарием «${p.comment || ''}» поступил на банку.`, confirmLabel: 'Выдать',
+    });
+  }
+  const no = $('#pay-no', content);
+  if (no) {
+    no.onclick = () => act(no, () => api.admin.rejectPayment(p.id), 'Заявка отклонена.', {
+      title: 'Отклонить заявку?', text: 'Пользователь получит сообщение, что перевод не найден, и сможет на него ответить.', confirmLabel: 'Отклонить', danger: true,
+    });
+  }
+
+  $('#pay-user', content).onclick = () => openUserEdit(p.userId);
+  $('#pay-send', content).onclick = async (e) => {
+    const text = $('#pay-text', content).value.trim();
+    if (!text) return toast('Введите текст сообщения');
+    const button = e.currentTarget;
+    button.disabled = true;
+    try {
+      await api.admin.messagePayment(p.id, text);
+      haptic('success');
+      toast('Сообщение отправлено в чат бота');
+      $('#pay-text', content).value = '';
+    } catch (err) {
+      haptic('error');
+      toast(err.message, 6000);
+    } finally {
+      button.disabled = false;
     }
   };
 }

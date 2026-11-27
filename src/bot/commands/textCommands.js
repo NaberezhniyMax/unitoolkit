@@ -1,6 +1,8 @@
 const { clearAwaitingInput } = require('../../utils/session');
 const { isAdminCtx } = require('../../utils/admins');
 const { isSectionEnabled } = require('../../utils/toolAvailability');
+const { loadCatalog, isToolEnabled } = require('../../web/catalog');
+const { disabledMessage } = require('../../web/toolGate');
 const { countOperation } = require('../../utils/operations');
 const caesar = require('../../utils/caesar');
 const { formatResult } = require('../tools/documents/textTools');
@@ -42,11 +44,23 @@ function replyText(ctx) {
   return String(reply?.text || reply?.caption || '').trim();
 }
 
+// Команда -> id функции в каталоге (для отключения отдельной функции, а не всего раздела).
+const TOOL_BY_COMMAND = {
+  toupper: 'tupper', tolower: 'tlower', howmanywords: 'twc', caesar: 'caesar', uncaesar: 'caesar', cat: 'cat', fact: 'fact', excuse: 'excuse',
+};
+
 async function ensureAvailable(ctx, command) {
-  const section = SECTION_BY_COMMAND[command];
-  if (isAdminCtx(ctx) || isSectionEnabled(section)) return true;
-  await ctx.reply('🚫 Раздел временно отключён администратором');
-  return false;
+  if (isAdminCtx(ctx)) return true;
+  if (!isSectionEnabled(SECTION_BY_COMMAND[command])) {
+    await ctx.reply('🚫 Раздел временно отключён администратором');
+    return false;
+  }
+  const tool = loadCatalog().byId.get(TOOL_BY_COMMAND[command]);
+  if (tool && !isToolEnabled(tool)) {
+    await ctx.reply(disabledMessage(tool));
+    return false;
+  }
+  return true;
 }
 
 function command(bot, name, handler) {
