@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const engine = require('./engine');
+const stakes = require('../stakes');
+const { peekBalance } = require('../../utils/economyStore');
 
 /* Комнаты "Дурака": лобби по ссылке-приглашению, боты, таймер хода, переподключение.
    Состояние живёт в памяти процесса: перезапуск бота завершает активные партии (комнаты недолговечны).
@@ -84,8 +86,35 @@ function touch(room) {
 
 function applyAndTouch(room, seatIdx, action) {
   engine.apply(room.game, seatIdx, action);
-  if (room.game.finished) { room.status = 'finished'; clearTimers(room); }
+  if (room.game.finished) { room.status = 'finished'; clearTimers(room); settleBets(room); }
   touch(room);
+}
+
+/* ------------------------------------------------------------- ставки */
+
+const stakeKey = (room) => `durak:${room.code}`;
+
+function betError(err) { return new RoomError(err.message, 409, 'bet'); }
+
+/** Партия окончена: банк делят поровну все оставшиеся в комнате, кроме дурака. Ушедшие посреди партии ставку теряют. */
+function settleBets(room) {
+  if (!room.stakers) return;
+  const stakers = room.stakers;
+  room.stakers = null;
+  const bet = room.settings.bet;
+  const loserId = room.game.loser;
+  const present = room.seats.filter((s) => !s.bot && s.userId);
+  let winners = loserId === null ? present : present.filter((s) => s.id !== loserId);
+  if (!winners.length) winners = present;
+  const payouts = {};
+  if (winners.length) {
+    const pot = bet * stakers.length;
+    const share = Math.floor(pot / winners.length);
+    winners.forEach((s, i) => { payouts[s.userId] = share + (i === 0 ? pot - share * winners.length : 0); });
+  }
+  stakes.settle(stakeKey(room), payouts);
+  room.results = {};
+  stakers.forEach((st) => { room.results[st.userId] = (payouts[st.userId] || 0) - bet; });
 }
 
 function schedule(room) {
@@ -138,11 +167,14 @@ function viewOf(room, userId) {
       status: room.status,
       max: room.settings.max,
       turnSec: room.settings.turnSec,
+      bet: room.settings.bet || 0,
+      myDelta: room.results && room.results[userId] !== undefined ? room.results[userId] : null,
       seats,
       mySeat,
       isHost: mySeat === 0,
     },
     game: null,
+    balance: userId ? peekBalance(userId) : null,
   };
   if (room.game) {
     const view = engine.viewFor(room.game, mySeat);
@@ -170,12 +202,14 @@ function leaveCurrent(userId) {
   userRoom.delete(userId);
 }
 
-function createRoom(user, { max = 2, turnSec = 60 } = {}) {
+function createRoom(user, { max = 2, turnSec = 60, bet = 0 } = {}) {
+  let stake = 0;
+  try { stake = stakes.parseBet(bet); } catch (err) { throw betError(err); }
   const size = Math.min(4, Math.max(2, Number(max) || 2));
   const seconds = TURN_SECONDS.includes(Number(turnSec)) ? Number(turnSec) : 60;
   leaveCurrent(user.id);
   const room = {
-    code: newCode(), status: 'lobby', settings: { max: size, turnSec: seconds },
+    code: newCode(), status: 'lobby', settings: { max: size, turnSec: seconds, bet: stake },
     seats: [{ userId: user.id, id: `u${user.id}`, name: cleanName(user.name), bot: false, lastSeen: Date.now() }],
     game: null, version: 1, updated: Date.now(), created: Date.now(), waiters: [], deadline: null, turnTimer: null, botTimer: null, botCounter: 0,
   };
@@ -198,6 +232,7 @@ function join(room, user) {
 
 function dropRoom(room) {
   clearTimers(room);
+  stakes.refund(stakeKey(room));
   room.waiters.splice(0).forEach((w) => { clearTimeout(w.timer); w.send({ closed: true }); });
   room.seats.forEach((s) => { if (!s.bot && userRoom.get(s.userId) === room.code) userRoom.delete(s.userId); });
   rooms.delete(room.code);
@@ -213,6 +248,7 @@ function leave(room, userId) {
     const seat = room.seats[idx];
     seat.bot = true;
     seat.userId = null;
+    seat.forfeit = true;
     seat.name = `${seat.name} 🤖`;
     if (!humans(room).length) { dropRoom(room); return; }
     touch(room);
@@ -247,7 +283,7 @@ function kick(room, userId, seat) {
   touch(room);
 }
 
-function configure(room, userId, { max, turnSec }) {
+function configure(room, userId, { max, turnSec, bet }) {
   if (!isHost(room, userId)) throw new RoomError('Настройки меняет хозяин комнаты.', 403, 'forbidden');
   if (room.status !== 'lobby') throw new RoomError('Настройки меняются до начала партии.', 409, 'in_progress');
   if (max !== undefined) {
@@ -256,10 +292,22 @@ function configure(room, userId, { max, turnSec }) {
     room.settings.max = size;
   }
   if (turnSec !== undefined && TURN_SECONDS.includes(Number(turnSec))) room.settings.turnSec = Number(turnSec);
+  if (bet !== undefined) {
+    try { room.settings.bet = stakes.parseBet(bet); } catch (err) { throw betError(err); }
+  }
   touch(room);
 }
 
 function startGame(room) {
+  const bet = room.settings.bet || 0;
+  room.results = null;
+  room.stakers = null;
+  if (bet > 0) {
+    if (room.seats.some((s) => s.bot)) throw new RoomError('Со ставкой играют только люди: уберите ботов или отключите ставку.', 409, 'bet');
+    const players = room.seats.map((s) => ({ userId: s.userId, id: s.id, name: s.name }));
+    try { stakes.hold(stakeKey(room), players, bet); } catch (err) { throw betError(err); }
+    room.stakers = players;
+  }
   room.game = engine.createGame(room.seats.map((s) => s.id), cryptoRng);
   room.status = 'playing';
   touch(room);

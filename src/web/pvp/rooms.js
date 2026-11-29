@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+const stakes = require('../stakes');
+const { peekBalance } = require('../../utils/economyStore');
 const ttt = require('./ttt');
 const battleship = require('./battleship');
 const { RuleError: EngineRuleError } = require('./common');
@@ -83,6 +85,21 @@ function finishIfOver(room) {
   room.rematch = [false, false];
   room.seats.forEach((s, i) => { if (s.bot) room.rematch[i] = true; });
   clearTimers(room);
+  settleBets(room);
+}
+
+const stakeKey = (room) => `pvp:${room.code}`;
+
+/** Победитель забирает весь банк, при ничьей ставки возвращаются. */
+function settleBets(room) {
+  if (!room.stakers) return;
+  const [a, b] = room.stakers;
+  room.stakers = null;
+  const w = room.game.winner;
+  const pot = room.bet * 2;
+  const payouts = w === 0 || w === 1 ? { [(w === 0 ? a : b)]: pot } : { [a]: room.bet, [b]: room.bet };
+  stakes.settle(stakeKey(room), payouts);
+  room.results = { [a]: (payouts[a] || 0) - room.bet, [b]: (payouts[b] || 0) - room.bet };
 }
 
 function applyAndTouch(room, seat, action) {
@@ -143,8 +160,10 @@ function viewOf(room, userId) {
     online: s.bot || (!s.left && now - (s.lastSeen || 0) < ONLINE_WINDOW_MS),
   }));
   return {
+    balance: userId ? peekBalance(userId) : null,
     room: {
       code: room.code, type: room.type, status: room.status, seats, mySeat, isHost: mySeat === 0,
+      bet: room.bet || 0, myDelta: room.results && room.results[userId] !== undefined ? room.results[userId] : null,
       vsBot: room.seats.some((s) => s.bot), score: room.score.slice(), rematch: room.rematch.slice(), first: room.first,
     },
     game: room.game ? {
@@ -164,7 +183,11 @@ function leaveCurrent(userId) {
   userRoom.delete(userId);
 }
 
-function createRoom(user, type, { vsBot = false, skill = 'hard' } = {}) {
+function createRoom(user, type, { vsBot = false, skill = 'hard', bet = 0 } = {}) {
+  let stake = 0;
+  if (!vsBot) {
+    try { stake = stakes.parseBet(bet); } catch (err) { throw new RoomError(err.message, 409, 'bet'); }
+  }
   if (!TYPES.includes(type)) throw new RoomError('Неизвестная игра.', 400, 'bad_type');
   if (vsBot && !ENGINES[type].botMove) throw new RoomError('В эту игру с ботом играют в самом приложении.', 400, 'no_bot');
   leaveCurrent(user.id);
@@ -172,7 +195,7 @@ function createRoom(user, type, { vsBot = false, skill = 'hard' } = {}) {
     code: newCode(), type, status: 'lobby',
     seats: [{ userId: user.id, name: cleanName(user.name), bot: false, lastSeen: Date.now(), afk: 0 }],
     game: null, version: 1, updated: Date.now(), created: Date.now(), waiters: [], deadline: null, turnTimer: null, botTimer: null,
-    score: [0, 0, 0], rematch: [false, false], first: 0, skill: skill === 'easy' ? 'easy' : 'hard',
+    score: [0, 0, 0], rematch: [false, false], first: 0, bet: stake, stakers: null, results: null, skill: skill === 'easy' ? 'easy' : 'hard',
   };
   rooms.set(room.code, room);
   userRoom.set(user.id, room.code);
@@ -185,6 +208,13 @@ function createRoom(user, type, { vsBot = false, skill = 'hard' } = {}) {
 
 function startGame(room) {
   const engine = engineOf(room);
+  room.results = null;
+  room.stakers = null;
+  if (room.bet > 0 && !room.seats.some((s) => s.bot)) {
+    const players = room.seats.map((s) => ({ userId: s.userId, name: s.name }));
+    try { stakes.hold(stakeKey(room), players, room.bet); } catch (err) { throw new RoomError(err.message, 409, 'bet'); }
+    room.stakers = players.map((p) => p.userId);
+  }
   room.game = engine.create(2, cryptoRng, { first: room.first, bots: room.seats.map((s, i) => (s.bot ? i : -1)).filter((i) => i >= 0) });
   if (room.game.skill !== undefined) room.game.skill = room.skill;
   room.status = 'playing';
@@ -200,12 +230,20 @@ function join(room, user) {
   leaveCurrent(user.id);
   room.seats.push({ userId: user.id, name: cleanName(user.name), bot: false, lastSeen: Date.now(), afk: 0 });
   userRoom.set(user.id, room.code);
-  startGame(room); // двое в комнате - начинаем сразу
+  try {
+    startGame(room); // двое в комнате - начинаем сразу
+  } catch (err) {
+    // ставка не прошла (не хватает баланса) - гость не садится
+    room.seats.pop();
+    userRoom.delete(user.id);
+    throw err;
+  }
   return room;
 }
 
 function dropRoom(room) {
   clearTimers(room);
+  stakes.refund(stakeKey(room));
   room.waiters.splice(0).forEach((w) => { clearTimeout(w.timer); w.send({ closed: true }); });
   room.seats.forEach((s) => { if (!s.bot && s.userId && userRoom.get(s.userId) === room.code) userRoom.delete(s.userId); });
   rooms.delete(room.code);
@@ -251,7 +289,14 @@ function rematch(room, userId) {
   room.rematch[idx] = true;
   if (room.rematch[0] && room.rematch[1]) {
     room.first = 1 - room.first; // очерёдность первого хода меняется
-    startGame(room);
+    try {
+      startGame(room);
+    } catch (err) {
+      room.first = 1 - room.first;
+      room.rematch = [false, false];
+      touch(room);
+      throw err;
+    }
     return;
   }
   touch(room);

@@ -253,7 +253,9 @@ const reelsRunner = {
     const kind = found.kind === 'youtube' && input.params.mode === 'audio' ? 'music' : found.kind;
     let result;
     try {
-      result = await reels().downloadForMiniApp(kind, found.url);
+      // Качество (только обычные видео YouTube): auto - лучшее из помещающихся в лимит, иначе не выше выбранной высоты.
+      const quality = kind === 'youtube' && /^\d{3,4}$/.test(String(input.params.quality)) ? Number(input.params.quality) : 0;
+      result = await reels().downloadForMiniApp(kind, found.url, kind === 'youtube' ? { maxHeight: quality, limitMb: reels().MINI_VIDEO_MB } : {});
     } catch (err) {
       if (err instanceof reels().DownloaderError) throw new UserFacingError(err.message);
       throw err;
@@ -267,7 +269,7 @@ const reelsRunner = {
     } else {
       await ctx.replyWithVideo(
         { source: result.buffer, filename: reels().safeFileName(result.title, 'mp4') },
-        { caption: (result.title || '').slice(0, 300) || undefined },
+        { caption: [(result.title || '').slice(0, 280), kind === 'youtube' && result.height ? `${result.height}p` : ''].filter(Boolean).join(' · ') || undefined },
       );
     }
   },

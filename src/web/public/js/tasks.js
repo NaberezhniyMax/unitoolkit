@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { state, byId } from './state.js';
 import { esc, ic, fmtSize, fmtDate, fmtDuration, markdownLite, copyText } from './util.js';
 import { toast, pushScreen, popScreen, refreshMain, refreshTop, confirmSheet } from './ui.js';
-import { downloadFile, haptic } from './tg.js';
+import { downloadFile, openInBrowser, haptic } from './tg.js';
 
 /* Задачи: создание (загрузка с прогрессом), опрос статуса, карточки, экран деталей, скачивание. */
 
@@ -185,7 +185,9 @@ export function renderTaskDetail(content, t) {
       ${t.status === 'completed' && t.filesExpired ? '<p class="note">Выполнено. Файлы уже удалены с сервера - запустите задачу заново.</p>' : ''}
     </div>
 
-    ${hasFiles ? `<button class="btn alt" id="detail-send">${ic('send')} Отправить в чат с ботом</button>` : ''}
+    ${hasFiles ? `<button class="btn alt" id="detail-send">${ic('send')} Отправить в чат с ботом</button>
+    <label class="check-row"><input type="checkbox" id="detail-asfile" ${localStorage.getItem('sendAsFile') === '1' ? 'checked' : ''}><span>Отправить как файл</span></label>
+    <button class="link-btn" id="detail-browser" style="align-self:flex-start">Не скачивается? Открыть в браузере</button>` : ''}
 
     <div class="card">
       <h3>Параметры</h3>
@@ -207,8 +209,13 @@ export function renderTaskDetail(content, t) {
   content.querySelector('#detail-send')?.addEventListener('click', async (e) => {
     const button = e.currentTarget;
     button.disabled = true;
-    try { await api.sendTask(t.id); toast('Отправлено в чат с ботом'); haptic('success'); } catch (err) { toast(err.message); haptic('error'); }
+    try { await api.sendTask(t.id, Boolean(content.querySelector('#detail-asfile')?.checked)); toast('Отправлено в чат с ботом'); haptic('success'); } catch (err) { toast(err.message); haptic('error'); }
     button.disabled = false;
+  });
+  content.querySelector('#detail-asfile')?.addEventListener('change', (e) => { try { localStorage.setItem('sendAsFile', e.currentTarget.checked ? '1' : '0'); } catch (err) { /* без запоминания */ } });
+  content.querySelector('#detail-browser')?.addEventListener('click', () => {
+    const f = t.result.files[0];
+    openInBrowser(t.result.files.length > 1 && t.result.zipUrl ? t.result.zipUrl : f.url);
   });
   content.querySelectorAll('[data-dl-file]').forEach((b) => {
     b.onclick = () => { const f = t.result.files[Number(b.dataset.dlFile)]; downloadFile(f.url, f.name); };

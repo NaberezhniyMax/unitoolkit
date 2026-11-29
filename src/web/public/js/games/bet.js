@@ -18,6 +18,13 @@ export function setBalanceText(root, balance) {
   syncBalance(balance);
 }
 
+/* Ставка в играх с друзьями: 0 - без ставки. Списывается со всех в начале партии, банк достаётся победителю. */
+export const STAKE_PRESETS = [0, 50, 100, 500, 1000];
+export const stakeLabel = (v) => (v ? fmtNum(v) : 'Без ставки');
+export const stakeChips = (key, current) => `<div class="opts" role="group">${STAKE_PRESETS.map((v) => `<button class="ch" data-opt="${key}" data-v="${v}" aria-pressed="${current === v}">${stakeLabel(v)}</button>`).join('')}</div>`;
+export const deltaHtml = (delta) => (Number.isFinite(delta) && delta !== 0
+  ? `<span>${delta > 0 ? `+${fmtNum(delta)}` : `−${fmtNum(-delta)}`} 💰 ${delta > 0 ? 'в банк' : 'ставка проиграна'}</span>` : '');
+
 /** Блок выбора ставки. Возвращает { html, bind(root, onChange) , get() }. */
 export function betPicker(initial = 50) {
   let bet = initial;

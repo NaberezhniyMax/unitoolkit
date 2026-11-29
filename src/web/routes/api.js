@@ -9,7 +9,7 @@ const { trackUser, getUserById } = require('../../utils/userStore');
 const { touchActivity, getAccrualStatus } = require('../../utils/economyStore');
 const { isAdminId } = require('../../utils/admins');
 const { premiumInfo, publicPremium, tierOf, SUBSCRIPTION_DAYS } = require('../../utils/premium');
-const { uploadLimitMb, accrualFor } = require('../../utils/limitsStore');
+const { uploadLimitMb, filesLimit, storageMinutesFor, accrualFor } = require('../../utils/limitsStore');
 const { requiredRequestMb } = require('../nginxSync');
 const { createPremiumInvoice, createDonateInvoice, validDonateAmount, DONATE_MIN, DONATE_MAX } = require('../payments');
 const paymentStore = require('../../utils/paymentStore');
@@ -29,6 +29,15 @@ const { rateLimit } = require('../rateLimit');
 
 const MB = 1024 * 1024;
 const CHAT_FILE_TTL_MS = 15 * 60 * 1000;
+
+// Для скачивания (не предпросмотра) нужен настоящий тип файла: часть клиентов Telegram хуже справляется с application/octet-stream.
+const DOWNLOAD_MIME = {
+  pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', json: 'application/json',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  csv: 'text/csv; charset=utf-8',
+};
 
 const MIME_BY_EXT = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
@@ -54,17 +63,17 @@ function fail(res, status, message, code = 'bad_request') {
 // Лимиты меняются из админ-панели и зависят от тарифа пользователя, а multer фиксирует их при создании,
 // поэтому загрузчики создаются под конкретную пару (размер файла, число файлов) и кэшируются.
 const uploaders = new Map();
-function uploaderFor(cfg, maxMb) {
-  const key = `${maxMb}:${cfg.maxFilesPerTask}`;
+function uploaderFor(maxMb, maxFiles) {
+  const key = `${maxMb}:${maxFiles}`;
   if (!uploaders.has(key)) {
-    const incoming = path.join(cfg.tasksDir, '_incoming');
+    const incoming = path.join(getConfig().tasksDir, '_incoming');
     const storage = multer.diskStorage({
       destination: (req, file, cb) => fs.mkdir(incoming, { recursive: true }).then(() => cb(null, incoming), cb),
       filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex')),
     });
     uploaders.set(key, multer({
       storage,
-      limits: { fileSize: maxMb * MB, files: cfg.maxFilesPerTask, fields: 12, fieldSize: 64 * 1024, parts: cfg.maxFilesPerTask + 14 },
+      limits: { fileSize: maxMb * MB, files: maxFiles, fields: 12, fieldSize: 64 * 1024, parts: maxFiles + 14 },
     }));
     if (uploaders.size > 20) uploaders.delete(uploaders.keys().next().value);
   }
@@ -74,7 +83,18 @@ function uploaderFor(cfg, maxMb) {
 /** Лимиты текущего пользователя для /me и проверок загрузки. */
 function limitsFor(userId) {
   const tier = tierOf(userId);
-  return { tier, maxUploadMb: uploadLimitMb(tier), baseMaxUploadMb: uploadLimitMb('default'), premiumMaxUploadMb: uploadLimitMb('premium') };
+  return {
+    tier,
+    maxUploadMb: uploadLimitMb(tier),
+    baseMaxUploadMb: uploadLimitMb('default'),
+    premiumMaxUploadMb: uploadLimitMb('premium'),
+    maxFiles: filesLimit(tier),
+    baseMaxFiles: filesLimit('default'),
+    premiumMaxFiles: filesLimit('premium'),
+    storageMinutes: storageMinutesFor(tier),
+    baseStorageMinutes: storageMinutesFor('default'),
+    premiumStorageMinutes: storageMinutesFor('premium'),
+  };
 }
 
 /** Данные для экрана «Оплата на банку» (null, если ссылка на банку не настроена - способ скрывается). */
@@ -131,7 +151,11 @@ function createApiRouter(bot) {
       lang: user.language_code || 'ru',
       role: roleOf(row, user),
       premium: publicPremium(premium),
-      limits: { maxUploadMb: limits.maxUploadMb, baseMaxUploadMb: limits.baseMaxUploadMb, premiumMaxUploadMb: limits.premiumMaxUploadMb },
+      limits: {
+        maxUploadMb: limits.maxUploadMb, baseMaxUploadMb: limits.baseMaxUploadMb, premiumMaxUploadMb: limits.premiumMaxUploadMb,
+        maxFiles: limits.maxFiles, baseMaxFiles: limits.baseMaxFiles, premiumMaxFiles: limits.premiumMaxFiles,
+        storageMinutes: limits.storageMinutes, baseStorageMinutes: limits.baseStorageMinutes, premiumStorageMinutes: limits.premiumStorageMinutes,
+      },
       isAdmin: req.auth.isAdmin,
       balance: balance.balance,
       accrual: { amount: balance.amount, msUntilNext: balance.msUntilNext },
@@ -146,8 +170,10 @@ function createApiRouter(bot) {
       bot: bot?.botInfo?.username || process.env.BOT_USERNAME || 'toolkit_tgbot',
       maxUploadMb: cfg.maxUploadMb,
       premiumMaxUploadMb: Math.max(cfg.maxUploadMb, cfg.premiumMaxUploadMb),
-      storageMinutes: cfg.storageMinutes,
-      maxFilesPerTask: cfg.maxFilesPerTask,
+      storageMinutes: storageMinutesFor('default'),
+      premiumStorageMinutes: storageMinutesFor('premium'),
+      maxFilesPerTask: filesLimit('default'),
+      premiumMaxFilesPerTask: filesLimit('premium'),
       links: cfg.links,
       serverTools: serverToolIds(),
       // Администратору доступно всё, даже отключённое для остальных.
@@ -168,12 +194,13 @@ function createApiRouter(bot) {
       ...publicPremium(info),
       price: { stars: cfg.premiumStars, days: SUBSCRIPTION_DAYS },
       limits: {
-        default: { maxUploadMb: uploadLimitMb('default'), accrualAmount: accrualFor('default').amount, accrualHours: accrualFor('default').intervalMs / 3600000 },
-        premium: { maxUploadMb: uploadLimitMb('premium'), accrualAmount: accrualFor('premium').amount, accrualHours: accrualFor('premium').intervalMs / 3600000 },
+        default: { maxUploadMb: uploadLimitMb('default'), maxFiles: filesLimit('default'), storageMinutes: storageMinutesFor('default'), accrualAmount: accrualFor('default').amount, accrualHours: accrualFor('default').intervalMs / 3600000 },
+        premium: { maxUploadMb: uploadLimitMb('premium'), maxFiles: filesLimit('premium'), storageMinutes: storageMinutesFor('premium'), accrualAmount: accrualFor('premium').amount, accrualHours: accrualFor('premium').intervalMs / 3600000 },
       },
       payAvailable: Boolean(bot),
       admin: isAdminId(req.auth.user.id), // администратору Premium-лимиты положены по роли: покупать нечего
       bank: bankInfo(req.auth.user),
+      bankMissing: isAdminId(req.auth.user.id) && !getConfig().bankJarUrl,
     });
   });
 
@@ -246,15 +273,16 @@ function createApiRouter(bot) {
 
   router.post('/tasks', createLimiter, (req, res, next) => {
     const cfg = getConfig();
-    const { maxUploadMb } = limitsFor(req.auth.user.id);
+    const { maxUploadMb, maxFiles } = limitsFor(req.auth.user.id);
+    req.maxFiles = maxFiles;
     // Потолок всего запроса - то же число, которое scripts/sync-nginx-limits.js записывает в nginx.
     const requestCapMb = requiredRequestMb();
     if (Number(req.headers['content-length']) > requestCapMb * MB) return fail(res, 413, `Запрос больше ${requestCapMb} МБ.`, 'too_large');
 
-    return uploaderFor(cfg, maxUploadMb).array('files', cfg.maxFilesPerTask)(req, res, (err) => {
+    return uploaderFor(maxUploadMb, maxFiles).array('files', maxFiles)(req, res, (err) => {
       if (!err) return next();
       if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, `Файл больше ${maxUploadMb} МБ.`, 'too_large');
-      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return fail(res, 400, `Можно загрузить не больше ${cfg.maxFilesPerTask} файлов.`);
+      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return fail(res, 400, `Можно загрузить не больше ${maxFiles} файлов за раз.`);
       return fail(res, 400, 'Не удалось принять файл.');
     });
   }, async (req, res) => {
@@ -282,7 +310,7 @@ function createApiRouter(bot) {
       const text = String(req.body.text || '').slice(0, 4000);
       const url = String(req.body.url || '').trim().slice(0, 2000);
       const names = parseJsonField(req.body.fileNames, []);
-      const chatIds = parseJsonField(req.body.chatFileIds, []).map(Number).filter(Number.isInteger).slice(0, cfg.maxFilesPerTask);
+      const chatIds = parseJsonField(req.body.chatFileIds, []).map(Number).filter(Number.isInteger).slice(0, req.maxFiles);
 
       if (tool.input === 'text' && !text.trim()) { await discard(); return fail(res, 400, 'Введите текст.'); }
       if (tool.input === 'url' && !(url || text).trim()) { await discard(); return fail(res, 400, 'Введите адрес.'); }
@@ -295,6 +323,7 @@ function createApiRouter(bot) {
         const chatById = new Map(chatRows.map((r) => [r.id, r]));
         const ordered = chatIds.map((id) => chatById.get(id)).filter(Boolean);
         const total = ordered.length + files.length;
+        if (total > req.maxFiles) { await discard(); return fail(res, 400, `Можно загрузить не больше ${req.maxFiles} файлов за раз.`); }
         const needed = tool.slots ? tool.slots.length : (tool.multi ? 1 : 1);
 
         if (total < needed) { await discard(); return fail(res, 400, tool.slots ? `Нужно файлов: ${needed}.` : 'Выберите файл.'); }
@@ -389,10 +418,11 @@ function createApiRouter(bot) {
     if (!row || row.user_id !== req.auth.user.id) return fail(res, 404, 'Задача не найдена.', 'not_found');
     if (row.status !== 'completed' || row.files_deleted || row.expires_at < Date.now()) return fail(res, 410, 'Результат уже недоступен.', 'gone');
     try {
-      await tasks.sendResultToChat(row);
+      await tasks.sendResultToChat(row, { asFile: req.body?.asFile === true });
       return res.json({ ok: true });
     } catch (err) {
       console.error('send to chat error:', err.message);
+      if (err.expose) return fail(res, 413, err.expose, 'too_large');
       return fail(res, 502, 'Не удалось отправить в чат. Откройте чат с ботом и нажмите «Старт».', 'send_failed');
     }
   });
@@ -461,7 +491,7 @@ function createDownloadRouter() {
     const inline = req.query.inline === '1' && tasks.previewKind(file.name);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; media-src 'self'; img-src 'self'");
-    res.setHeader('Content-Type', inline ? MIME_BY_EXT[ext] : 'application/octet-stream');
+    res.setHeader('Content-Type', inline ? MIME_BY_EXT[ext] : (DOWNLOAD_MIME[ext] || 'application/octet-stream'));
     res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="download.${ext || 'bin'}"; filename*=UTF-8''${encodeURIComponent(file.name)}`);
     res.setHeader('Cache-Control', 'private, max-age=60');
     return res.sendFile(file.path, { dotfiles: 'allow', headers: {} }, (err) => {

@@ -5,7 +5,7 @@ import { deepLink } from './links.js';
 
 export function renderHelp(content) {
   const commands = state.config?.commands || [];
-  const storage = state.config?.storageMinutes || 15;
+  const storage = state.me?.limits?.storageMinutes || state.config?.storageMinutes || 15;
   content.innerHTML = `
     <div class="card">
       <h3>Как это работает</h3>

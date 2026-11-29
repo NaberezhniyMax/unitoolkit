@@ -19,8 +19,10 @@ function createPvpRouter(getBotUsername) {
 
   const inviteLink = (room) => {
     const bot = getBotUsername() || 'toolkit_tgbot';
-    const short = process.env.WEBAPP_SHORT_NAME ? `/${process.env.WEBAPP_SHORT_NAME}` : '';
-    return `https://t.me/${bot}${short}?startapp=${PREFIX[room.type]}_${room.code}`;
+    // По умолчанию - обычная ссылка на бота (?start=...): работает без настройки Mini App в BotFather, бот отвечает кнопкой «Открыть комнату».
+    // Прямая ссылка t.me/бот/приложение?startapp=... включается WEBAPP_DIRECT_LINKS=1 (нужно приложение, созданное через /newapp, и WEBAPP_SHORT_NAME).
+    if (process.env.WEBAPP_DIRECT_LINKS === '1' && process.env.WEBAPP_SHORT_NAME) return `https://t.me/${bot}/${process.env.WEBAPP_SHORT_NAME}?startapp=${PREFIX[room.type]}_${room.code}`;
+    return `https://t.me/${bot}?start=${PREFIX[room.type]}_${room.code}`;
   };
 
   const payload = (room, userId, extra = {}) => ({ version: room.version, link: inviteLink(room), ...rooms.viewOf(room, userId), ...extra });
@@ -46,7 +48,7 @@ function createPvpRouter(getBotUsername) {
 
   router.post('/:type/rooms', guarded((req, res) => {
     if (!typeOk(req)) return fail(res, 404, 'Игра не найдена.', 'not_found');
-    const room = rooms.createRoom(me(req), req.params.type, {});
+    const room = rooms.createRoom(me(req), req.params.type, { bet: req.body?.bet });
     return res.json(payload(room, req.auth.user.id));
   }));
 

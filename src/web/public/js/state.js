@@ -18,5 +18,9 @@ export const isAdmin = () => Boolean(state.me?.isAdmin);
 /** Premium: оплаченная подписка, выданная вручную роль или администратор. */
 export const isPremium = () => Boolean(state.me?.premium?.active) || state.me?.role === 'admin';
 
+/** Сколько файлов можно приложить к одной задаче и сколько минут хранится результат - для ТЕКУЩЕГО пользователя. */
+export const filesLimit = () => state.me?.limits?.maxFiles || state.config?.maxFilesPerTask || 10;
+export const storageMin = () => state.me?.limits?.storageMinutes || state.config?.storageMinutes || 15;
+
 /** Лимит размера файла для ТЕКУЩЕГО пользователя (с учётом Premium) в МБ. */
 export const uploadLimitMb = () => state.me?.limits?.maxUploadMb || state.config?.maxUploadMb || 100;

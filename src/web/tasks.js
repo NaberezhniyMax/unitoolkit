@@ -6,6 +6,8 @@ const { incrementOperations } = require('../utils/userStore');
 const { getConfig } = require('./config');
 const { signDownload } = require('./auth');
 const { runTool } = require('./toolRunners');
+const { tierOf } = require('../utils/premium');
+const { storageMinutesFor } = require('../utils/limitsStore');
 
 const ACTIVE = ['queued', 'processing'];
 const MAX_TEXT = 4000;
@@ -47,7 +49,7 @@ function createTask({ user, tool, uploads, params, text, url }) {
     (id, user_id, tool_id, tool_name, status, file_name, file_size, params, text_input, url_input, uploads, work_dir, created_at, updated_at, expires_at)
     VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(id, user.id, tool.id, tool.name, fileName, fileSize, JSON.stringify(params || {}), (text || '').slice(0, MAX_TEXT), (url || '').slice(0, 2000),
-      JSON.stringify(uploads), workDir, ts, ts, ts + cfg.storageMinutes * 60 * 1000);
+      JSON.stringify(uploads), workDir, ts, ts, ts + storageMinutesFor(tierOf(user.id)) * 60 * 1000);
   return id;
 }
 
@@ -197,7 +199,7 @@ async function process_(id) {
     if (!current || current.status === 'cancelled') return false;
     // Срок хранения результата отсчитывается от ЗАВЕРШЕНИЯ, а не от создания: долгая задача не съедает своё время хранения.
     const finishedAt = now();
-    patchTask(id, { ...patch, finished_at: finishedAt, expires_at: finishedAt + getConfig().storageMinutes * 60 * 1000 });
+    patchTask(id, { ...patch, finished_at: finishedAt, expires_at: finishedAt + storageMinutesFor(tierOf(row.user_id)) * 60 * 1000 });
     return true;
   };
 
@@ -278,7 +280,7 @@ async function retryTask(oldRow, user) {
     }
   }
   enqueue(newId);
-  return { id: newId, expiresIn: cfg.storageMinutes };
+  return { id: newId, expiresIn: storageMinutesFor(tierOf(user.id)) };
 }
 
 /* -------------------------------------------------------------- cleanup */
@@ -335,7 +337,8 @@ const VIDEO_EXT = new Set(['mp4', 'mov']);
 const AUDIO_EXT = new Set(['mp3', 'm4a']);
 const TG_PHOTO_LIMIT = 10 * 1024 * 1024;
 
-function deliveryKind(file) {
+function deliveryKind(file, asFile = false) {
+  if (asFile) return 'document';
   const ext = path.extname(file.name || '').slice(1).toLowerCase();
   const as = file.as;
   if (as === 'photo' || (!as && PHOTO_EXT.has(ext))) return PHOTO_EXT.has(ext) && file.size <= TG_PHOTO_LIMIT ? 'photo' : 'document';
@@ -350,9 +353,16 @@ function deliveryKind(file) {
 
 const SEND_METHOD = { sticker: 'sendSticker', photo: 'sendPhoto', video: 'sendVideo', animation: 'sendAnimation', videoNote: 'sendVideoNote', voice: 'sendVoice', audio: 'sendAudio', document: 'sendDocument' };
 
-async function sendFileToChat(userId, file) {
+const TG_BOT_UPLOAD_LIMIT = 50 * 1024 * 1024;
+
+async function sendFileToChat(userId, file, asFile = false) {
+  if (file.size > TG_BOT_UPLOAD_LIMIT) {
+    const err = new Error('file too large for bot upload');
+    err.expose = `Файл «${file.name}» больше 50 МБ - Telegram не даёт боту отправить такой файл в чат. Скачайте его кнопкой «Скачать».`;
+    throw err;
+  }
   const source = { source: file.path, filename: file.name };
-  const kind = deliveryKind(file);
+  const kind = deliveryKind(file, asFile);
   if (kind !== 'document') {
     try {
       await botRef.telegram[SEND_METHOD[kind]](userId, source);
@@ -366,13 +376,13 @@ async function sendFileToChat(userId, file) {
 }
 
 /** Отправляет результаты задачи в чат с ботом. */
-async function sendResultToChat(row) {
+async function sendResultToChat(row, { asFile = false } = {}) {
   if (!botRef) throw new Error('Бот недоступен');
   const result = parse(row.result, null);
   if (!result) throw new Error('Нет результата');
   for (const file of result.files || []) {
     // eslint-disable-next-line no-await-in-loop
-    await sendFileToChat(row.user_id, file);
+    await sendFileToChat(row.user_id, file, asFile);
   }
   for (const t of result.texts || []) {
     // eslint-disable-next-line no-await-in-loop

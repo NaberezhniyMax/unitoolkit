@@ -86,6 +86,7 @@ async function startWebServer(bot) {
   if (!cfg.botToken) console.warn('⚠️ Mini App: BOT_TOKEN не задан.');
   if (cfg.devUserId) console.warn(`⚠️ Mini App: включён режим разработки`);
 
+  require('./stakes').refundOrphans();
   await startTaskSystem(bot);
   const app = createApp(bot);
 

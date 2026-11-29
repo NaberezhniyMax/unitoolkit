@@ -19,8 +19,10 @@ function createDurakRouter(getBotUsername) {
   /** Ссылка-приглашение: открывает Mini App сразу в комнате (startapp=durak_КОД). */
   const inviteLink = (code) => {
     const bot = getBotUsername() || 'toolkit_tgbot';
-    const short = process.env.WEBAPP_SHORT_NAME ? `/${process.env.WEBAPP_SHORT_NAME}` : '';
-    return `https://t.me/${bot}${short}?startapp=durak_${code}`;
+    // По умолчанию - обычная ссылка на бота (?start=...): работает без настройки Mini App в BotFather, бот отвечает кнопкой «Открыть комнату».
+    // Прямая ссылка t.me/бот/приложение?startapp=... включается WEBAPP_DIRECT_LINKS=1 (нужно приложение, созданное через /newapp, и WEBAPP_SHORT_NAME).
+    if (process.env.WEBAPP_DIRECT_LINKS === '1' && process.env.WEBAPP_SHORT_NAME) return `https://t.me/${bot}/${process.env.WEBAPP_SHORT_NAME}?startapp=durak_${code}`;
+    return `https://t.me/${bot}?start=durak_${code}`;
   };
 
   const payload = (room, userId, extra = {}) => ({ version: room.version, link: inviteLink(room.code), ...rooms.viewOf(room, userId), ...extra });
@@ -43,7 +45,7 @@ function createDurakRouter(getBotUsername) {
   }));
 
   router.post('/rooms', guarded((req, res) => {
-    const room = rooms.createRoom(me(req), { max: req.body?.max, turnSec: req.body?.turnSec });
+    const room = rooms.createRoom(me(req), { max: req.body?.max, turnSec: req.body?.turnSec, bet: req.body?.bet });
     return res.json(payload(room, req.auth.user.id));
   }));
 
@@ -100,7 +102,7 @@ function createDurakRouter(getBotUsername) {
 
   router.post('/rooms/:code/bot', hostAction((room, req) => rooms.addBot(room, req.auth.user.id)));
   router.post('/rooms/:code/kick', hostAction((room, req) => rooms.kick(room, req.auth.user.id, req.body?.seat)));
-  router.post('/rooms/:code/settings', hostAction((room, req) => rooms.configure(room, req.auth.user.id, { max: req.body?.max, turnSec: req.body?.turnSec })));
+  router.post('/rooms/:code/settings', hostAction((room, req) => rooms.configure(room, req.auth.user.id, { max: req.body?.max, turnSec: req.body?.turnSec, bet: req.body?.bet })));
   router.post('/rooms/:code/start', hostAction((room, req) => rooms.start(room, req.auth.user.id)));
   router.post('/rooms/:code/rematch', hostAction((room, req) => rooms.rematch(room, req.auth.user.id)));
   router.post('/rooms/:code/action', hostAction((room, req) => {

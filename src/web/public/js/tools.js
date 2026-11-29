@@ -1,4 +1,4 @@
-import { state, byId, uploadLimitMb } from './state.js';
+import { state, byId, uploadLimitMb, filesLimit, storageMin } from './state.js';
 import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce, avatarHtml, bindAvatars, statusBadgeHtml } from './util.js';
 import { toast, openSheet, closeSheet, pushScreen, setMain, navigate, goTab } from './ui.js';
 import { haptic } from './tg.js';
@@ -567,7 +567,7 @@ function addFiles(tool, fileList, slotIndex) {
   if (!accepted.length) return;
 
   if (tool.slots) state.toolFiles[slotIndex] = accepted[0];
-  else if (tool.multi) state.toolFiles = [...state.toolFiles, ...accepted].slice(0, state.config?.maxFilesPerTask || 10);
+  else if (tool.multi) state.toolFiles = [...state.toolFiles, ...accepted].slice(0, filesLimit());
   else state.toolFiles = [accepted[0]];
   redrawTool(tool);
 }
@@ -596,7 +596,7 @@ function renderServerTool(content, tool, prefill = null) {
     ${inputHtml(tool)}
     ${paramsHtml(tool)}
     <div class="card">
-      <div class="limit">${ic('info')}<span>${needsFile ? `Размер файла до ${limit} МБ. ` : ''}Результат хранится ${state.config?.storageMinutes || 15} мин.</span></div>
+      <div class="limit">${ic('info')}<span>${needsFile ? `Размер файла до ${limit} МБ. ` : ''}Результат хранится ${storageMin()} мин.${tool.multi ? ` Файлов за раз - до ${filesLimit()}.` : ''}</span></div>
     </div>`;
 
   redraw = (t) => {

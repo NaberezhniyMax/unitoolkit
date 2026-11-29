@@ -460,7 +460,7 @@ const COOLDOWN_LABEL = { exhausted: 'лимит исчерпан', temporary: '�
 
 function nginxBanner(n) {
   if (!n.readable) return `<div class="banner info">${ic('info')}<span>Конфиг nginx недоступен приложению (${esc(n.path)}). Нужное значение client_max_body_size: <b>${n.requiredMb} МБ</b>. Проверьте вручную или запустите scripts/sync-nginx-limits.js на сервере.</span></div>`;
-  if (n.ok) return `<div class="banner info">${ic('check')}<span>nginx согласован: пропускает ${n.unlimited ? 'любой размер' : `${n.nginxMb} МБ`} (нужно ${n.requiredMb} МБ).</span></div>`;
+  if (n.ok) return `<div class="banner info">${ic('check')}<span>в конфиге nginx указано: пропускает ${n.unlimited ? 'любой размер' : `${n.nginxMb} МБ`} (нужно ${n.requiredMb} МБ).</span></div>`;
   return `<div class="banner err">${ic('error')}<span>nginx пропускает ${n.nginxMb} МБ, а нужно ${n.requiredMb} МБ: большие загрузки будут обрываться. На сервере: <b>node src/scripts/sync-nginx-limits.js --write --reload</b></span></div>`;
 }
 
@@ -502,11 +502,37 @@ function renderLimits(content) {
       <button class="btn" id="limits-save">Сохранить</button>
 
       <div class="card">
+        <h3>Проверка загрузки (413)</h3>
+        <p class="note">Отправляет на сервер тестовый файл и показывает, кто его отклонил: nginx или приложение. Настройка nginx в файле ещё не значит, что он перезагружен и это тот самый конфиг.</p>
+        <div class="row"><button class="btn alt" data-probe="2">2 МБ</button><button class="btn alt" data-probe="20">20 МБ</button><button class="btn alt" data-probe="100">100 МБ</button></div>
+        <p class="note" id="probe-out"></p>
+      </div>
+
+      <div class="card">
         <h3>Конвертация: облако и свой сервер</h3>
         <p class="note">Порядок: провайдеры по номерам, затем свой сервер. Когда у провайдера кончаются лимиты, он на время отключается автоматически. Порядок и ключи задаются в .env (CONVERT_PROVIDERS, CLOUDCONVERT_API_KEY, ILOVEPDF_SECRET_KEY).</p>
         <div class="profile-detail">${data.providers.map(providerRow).join('')}</div>
         <button class="btn alt" id="providers-reset">Сбросить паузы провайдеров</button>
       </div>`;
+
+    $$('[data-probe]', holder).forEach((button) => {
+      button.onclick = async () => {
+        const mb = Number(button.dataset.probe);
+        const out = $('#probe-out', holder);
+        $$('[data-probe]', holder).forEach((b) => { b.disabled = true; });
+        out.textContent = `Отправляю ${mb} МБ…`;
+        try {
+          const r = await api.admin.probe(mb);
+          if (r.ok) out.textContent = `✅ ${mb} МБ дошли до приложения: nginx их пропускает.`;
+          else if (r.status === 413 && !r.fromApp) out.textContent = `❌ ${mb} МБ отклонил nginx (413 без ответа приложения). Его лимит client_max_body_size меньше: конфиг не перезагружен или запрос обслуживает другой server-блок. См. гайд docs/NGINX_413.md.`;
+          else if (r.status === 413) out.textContent = `⚠️ 413 вернуло приложение: ${r.message || 'лимит запроса'}.`;
+          else out.textContent = `⚠️ Ответ ${r.status}${r.message ? `: ${r.message}` : ''}.`;
+        } catch (err) {
+          out.textContent = `❌ ${err.message}`;
+        }
+        $$('[data-probe]', holder).forEach((b) => { b.disabled = false; });
+      };
+    });
 
     $('#limits-save', holder).onclick = async (e) => {
       const values = {};

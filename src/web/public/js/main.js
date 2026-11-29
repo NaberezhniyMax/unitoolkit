@@ -63,13 +63,15 @@ async function loadChatFiles() {
 
 function openStartTool() {
   // ссылка-приглашение в комнату "Дурака": t.me/бот?startapp=durak_КОД
-  const invite = (startParam.match(/^durak_([A-Za-z0-9]{4,8})$/) || params.get('durak')?.match(/^([A-Za-z0-9]{4,8})$/) || [])[1];
+  // то же через бота: кнопка «Открыть комнату» ведёт на /app/?room=durak_КОД
+  const launch = startParam || params.get('room') || '';
+  const invite = (launch.match(/^durak_([A-Za-z0-9]{4,8})$/) || params.get('durak')?.match(/^([A-Za-z0-9]{4,8})$/) || [])[1];
   if (invite) {
     import('./games/durak.js').then((m) => setTimeout(() => m.joinByInvite(invite.toUpperCase()), 350));
     return;
   }
   // приглашения в крестики-нолики (ttt_КОД) и морской бой (bs_КОД)
-  const pvp = startParam.match(/^(ttt|bs)_([A-Za-z0-9]{4,8})$/);
+  const pvp = launch.match(/^(ttt|bs)_([A-Za-z0-9]{4,8})$/);
   if (pvp) {
     import('./games/pvp.js').then((m) => setTimeout(() => m.joinPvpInvite(pvp[1], pvp[2].toUpperCase()), 350));
     return;

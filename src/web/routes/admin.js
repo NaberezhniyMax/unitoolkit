@@ -257,6 +257,15 @@ function createAdminRouter(bot) {
     res.json({ items: limitsStore.listLimits(), nginx: await checkNginx(), providers: convert.providersStatus() });
   });
 
+  // Проба загрузки: принимает и выбрасывает тело запроса. Показывает, на каком размере режет nginx (413 приходит без JSON),
+  // а на каком - само приложение (413 с JSON). Тело не парсится: Content-Type у пробы application/octet-stream.
+  router.post('/probe', (req, res) => {
+    let bytes = 0;
+    req.on('data', (chunk) => { bytes += chunk.length; });
+    req.on('end', () => res.json({ ok: true, bytes }));
+    req.on('error', () => res.status(400).json({ error: 'probe_failed', message: 'Загрузка оборвалась.' }));
+  });
+
   // values: { ключ: число | null }; null возвращает значение из .env.
   router.put('/limits', async (req, res) => {
     const values = req.body?.values;

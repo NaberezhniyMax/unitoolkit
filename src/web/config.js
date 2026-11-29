@@ -8,7 +8,9 @@ const { getLimit } = require('../utils/limitsStore');
 //   WEBAPP_MAX_UPLOAD_MB    лимит размера загружаемого файла (по умолчанию 100)
 //   WEBAPP_PREMIUM_MAX_UPLOAD_MB  то же для Premium (по умолчанию 500)
 //   WEBAPP_STORAGE_MINUTES  сколько минут хранятся результаты (по умолчанию 15)
-//   WEBAPP_MAX_FILES_PER_TASK / WEBAPP_MAX_ACTIVE_PER_USER  файлов в задаче / одновременных задач (10 / 3)
+//   WEBAPP_MAX_FILES_PER_TASK / WEBAPP_PREMIUM_MAX_FILES_PER_TASK  файлов в задаче для обычных / Premium (10 / 20)
+//   WEBAPP_PREMIUM_STORAGE_MINUTES  сколько минут хранятся результаты у Premium (по умолчанию 60)
+//   WEBAPP_MAX_ACTIVE_PER_USER  одновременных задач на пользователя (3)
 //   WEBAPP_MAX_REQUEST_MB   необязательно: потолок размера ВСЕГО запроса загрузки (все файлы вместе).
 //                           По умолчанию = самый большой лимит файла * 2 (+2 МБ служебных).
 
@@ -50,6 +52,8 @@ function getConfig() {
     concurrency: intEnv('WEBAPP_CONCURRENCY', 2),
     maxActivePerUser: getLimit('maxActivePerUser'),
     maxFilesPerTask: getLimit('maxFilesPerTask'),
+    premiumMaxFilesPerTask: getLimit('premiumMaxFilesPerTask'),
+    premiumStorageMinutes: getLimit('premiumStorageMinutes'),
     maxRequestMbOverride: intEnv('WEBAPP_MAX_REQUEST_MB', 0, 0) || null,
     premiumStars: intEnv('PREMIUM_STARS_PRICE', 150),
     bankJarUrl: /^https:\/\/[^\s"'<>]+$/.test(String(process.env.BANK_JAR_URL || '')) ? String(process.env.BANK_JAR_URL) : null,

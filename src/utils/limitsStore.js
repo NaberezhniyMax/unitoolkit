@@ -8,9 +8,11 @@ const KV_KEY = 'limits';
 const DEFS = {
   maxUploadMb: { label: 'Макс. размер файла (МБ)', env: 'WEBAPP_MAX_UPLOAD_MB', def: 100, min: 1, max: 4096, group: 'upload' },
   premiumMaxUploadMb: { label: 'Макс. размер файла для Premium (МБ)', env: 'WEBAPP_PREMIUM_MAX_UPLOAD_MB', def: 500, min: 1, max: 4096, group: 'upload' },
-  maxFilesPerTask: { label: 'Файлов в одной задаче', env: 'WEBAPP_MAX_FILES_PER_TASK', def: 10, min: 1, max: 30, group: 'upload' },
+  maxFilesPerTask: { label: 'Файлов в одной задаче', env: 'WEBAPP_MAX_FILES_PER_TASK', def: 10, min: 1, max: 50, group: 'upload' },
+  premiumMaxFilesPerTask: { label: 'Файлов в одной задаче (Premium)', env: 'WEBAPP_PREMIUM_MAX_FILES_PER_TASK', def: 20, min: 1, max: 50, group: 'upload' },
   maxActivePerUser: { label: 'Одновременных задач на пользователя', env: 'WEBAPP_MAX_ACTIVE_PER_USER', def: 3, min: 1, max: 20, group: 'upload' },
   storageMinutes: { label: 'Хранение результатов (минут)', env: 'WEBAPP_STORAGE_MINUTES', def: 15, min: 1, max: 1440, group: 'upload' },
+  premiumStorageMinutes: { label: 'Хранение результатов, Premium (минут)', env: 'WEBAPP_PREMIUM_STORAGE_MINUTES', def: 60, min: 1, max: 1440, group: 'upload' },
   accrualAmount: { label: 'Начисление баланса (обычные)', env: 'ACCRUAL_AMOUNT', def: 500, min: 0, max: 1000000, group: 'economy' },
   accrualIntervalHours: { label: 'Интервал начисления (часов, обычные)', env: 'ACCRUAL_INTERVAL_HOURS', def: 4, min: 1, max: 168, group: 'economy' },
   premiumAccrualAmount: { label: 'Начисление баланса (Premium)', env: 'PREMIUM_ACCRUAL_AMOUNT', def: 1000, min: 0, max: 1000000, group: 'economy' },
@@ -101,6 +103,18 @@ function uploadLimitMb(tier) {
   return tier === 'premium' ? Math.max(base, getLimit('premiumMaxUploadMb')) : base;
 }
 
+/** Файлов в одной задаче для тарифа (у Premium не меньше, чем у обычных). */
+function filesLimit(tier) {
+  const base = getLimit('maxFilesPerTask');
+  return tier === 'premium' ? Math.max(base, getLimit('premiumMaxFilesPerTask')) : base;
+}
+
+/** Сколько минут хранится результат для тарифа (у Premium не меньше, чем у обычных). */
+function storageMinutesFor(tier) {
+  const base = getLimit('storageMinutes');
+  return tier === 'premium' ? Math.max(base, getLimit('premiumStorageMinutes')) : base;
+}
+
 /** Наибольший возможный лимит файла (для nginx client_max_body_size). */
 function maxPossibleUploadMb() {
   return Math.max(uploadLimitMb('default'), uploadLimitMb('premium'));
@@ -118,4 +132,4 @@ function accrualFor(tier) {
 /** Только для тестов: сбросить кэш. */
 function resetCache() { overrides = null; }
 
-module.exports = { DEFS, getLimit, listLimits, setLimits, uploadLimitMb, maxPossibleUploadMb, accrualFor, resetCache };
+module.exports = { DEFS, getLimit, listLimits, setLimits, uploadLimitMb, filesLimit, storageMinutesFor, maxPossibleUploadMb, accrualFor, resetCache };

@@ -23,6 +23,8 @@ const LIMITS = {
   audioMb: envNumber('YT_AUDIO_MAX_MB', 45),
   // Дольше - не берём: ни в лимит видео, ни в разумное время перекодирования не уложиться
   audioMaxMinutes: envNumber('YT_AUDIO_MAX_MINUTES', 60),
+  // Обычные YouTube-видео в Mini App (результат скачивается, а не уходит ботом): лимит выше, чем в чате
+  miniVideoMb: envNumber('YT_MINIAPP_VIDEO_MAX_MB', 100),
 };
 
 const TIMEOUTS = { infoMs: 60000, shortMs: 90000, videoMs: 180000, audioMs: 360000 };
@@ -184,7 +186,7 @@ const hasCodec = (value) => Boolean(value) && value !== 'none';
  * @returns {{ best: object|null, smallestBytes: number|null }}
  *   best: { formatArg, height, width, bytes, merged } - значение для `-f` и ожидаемый размер.
  */
-function chooseVideoFormat(info, limitBytes) {
+function chooseVideoFormat(info, limitBytes, maxHeight = 0) {
   const duration = info.duration || 0;
   const formats = (info.formats || []).filter(isDownloadable);
   const budget = limitBytes * 0.95; // запас на контейнер и неточность оценки размера
@@ -218,10 +220,12 @@ function chooseVideoFormat(info, limitBytes) {
     });
   });
 
-  const fitting = options
+  // maxHeight - выбранное в Mini App качество: берём лучшее не выше него (если такого роста нет - ближайшее меньшее)
+  const capped = maxHeight > 0 ? options.filter((option) => !option.height || option.height <= maxHeight) : options;
+  const fitting = capped
     .filter((option) => option.bytes <= budget)
     .sort((a, b) => (b.height - a.height) || (b.bytes - a.bytes));
-  const smallestBytes = options.length ? Math.min(...options.map((option) => option.bytes)) : null;
+  const smallestBytes = capped.length ? Math.min(...capped.map((option) => option.bytes)) : (options.length ? Math.min(...options.map((option) => option.bytes)) : null);
   return { best: fitting[0] || null, smallestBytes };
 }
 

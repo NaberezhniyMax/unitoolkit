@@ -51,7 +51,7 @@ function statusHtml(info) {
     return `<div class="prem-status on">${crownHtml('big')}<div><b>Premium активен</b><small>Выдан администратором.</small></div></div>`;
   }
   if (info.admin) {
-    return `<div class="prem-status on">${adminBadgeHtml('big')}<div><b>Вы администратор</b><small>Лимиты и баланс Premium включены по роли, покупать не нужно. Корону и этот экран «как у пользователя» можно получить, выдав Premium себе.</small></div></div>`;
+    return `<div class="prem-status on">${adminBadgeHtml('big')}<div><b>Вы администратор</b><small>Лимиты и баланс Premium включены по роли, покупать не нужно. Выдать Premium себе (или другому) можно в панели администратора: Пользователи.</small></div></div>`;
   }
   return `<div class="prem-status">${ic('crown')}<div><b>Premium не подключён</b><small>На ${info.price.days} дней, оплата Telegram Stars или переводом на банку.</small></div></div>`;
 }
@@ -78,6 +78,8 @@ function renderPremium(content) {
         <h3>Что даёт Premium</h3>
         <div class="profile-detail">
           <div class="row-item"><span class="lab">Размер файла</span><span class="val">${d.maxUploadMb} → <b>${p.maxUploadMb} МБ</b></span></div>
+          <div class="row-item"><span class="lab">Файлов в задаче</span><span class="val">${d.maxFiles} → <b>${p.maxFiles}</b></span></div>
+          <div class="row-item"><span class="lab">Хранение результатов</span><span class="val">${d.storageMinutes} → <b>${p.storageMinutes} мин</b></span></div>
           <div class="row-item"><span class="lab">Баланс для игр</span><span class="val">+${fmtNum(d.accrualAmount)} → <b>+${fmtNum(p.accrualAmount)}</b></span></div>
           <div class="row-item"><span class="lab">Как часто начисляется</span><span class="val">каждые ${hours(p.accrualHours)} ч</span></div>
           <div class="row-item"><span class="lab">Значок</span><span class="val">${crownHtml()} на главном экране</span></div>
@@ -97,7 +99,7 @@ function renderPremium(content) {
             <span class="gr"><b>На банку</b><small>${bankSmall}</small></span>${ic('next')}
           </button>` : ''}
         </div>` : ''}
-      ${info.admin ? `<button class="btn alt" id="prem-admin">${ic('shield')}Выдать себе Premium (панель администратора)</button>` : ''}
+      ${info.admin && info.bankMissing ? `<div class="banner info">${ic('info')}<span>Администратору: способ «На банку» скрыт, потому что в .env не задана BANK_JAR_URL (ссылка на банку, https://send.monobank.ua/jar/...). После правки .env перезапустите бота.</span></div>` : ''}
       <button class="btn alt" id="prem-refresh">${ic('retry')}Обновить статус</button>
 
       <div class="card" id="prem-guide">
@@ -140,14 +142,6 @@ function renderPremium(content) {
     const bankBtn = $('#prem-bank', content);
     if (bankBtn) bankBtn.onclick = () => pushScreen('Оплата на банку', renderBank);
 
-    const adminBtn = $('#prem-admin', content);
-    if (adminBtn) {
-      adminBtn.onclick = async () => {
-        // Динамический импорт: админ-панель нужна только администратору, обычным пользователям её код не грузим.
-        const { openUserEdit } = await import('./admin.js');
-        openUserEdit(state.me.id);
-      };
-    }
 
     $('#prem-refresh', content).onclick = async () => {
       await reloadMe();

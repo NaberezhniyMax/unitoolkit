@@ -20,6 +20,13 @@ function webAppUrl(toolId) {
   return `${base}/app/${toolId ? `?tool=${encodeURIComponent(toolId)}` : ''}`;
 }
 
+/** Ссылка на Mini App сразу в комнате: ?room=durak_КОД / ttt_КОД / bs_КОД (читает main.js). */
+function webAppRoomUrl(payload) {
+  const base = String(process.env.WEBAPP_URL || '').replace(/\/+$/, '');
+  if (!/^https:\/\//i.test(base)) return null;
+  return `${base}/app/?room=${encodeURIComponent(payload)}`;
+}
+
 function isMiniAppEnabled() {
   return Boolean(webAppUrl());
 }
@@ -90,4 +97,4 @@ function registerMiniAppCommands(bot) {
   });
 }
 
-module.exports = { webAppUrl, isMiniAppEnabled, webAppButtonRow, chatFilesMiddleware, openToolInChat, registerMiniAppCommands };
+module.exports = { webAppRoomUrl, webAppUrl, isMiniAppEnabled, webAppButtonRow, chatFilesMiddleware, openToolInChat, registerMiniAppCommands };

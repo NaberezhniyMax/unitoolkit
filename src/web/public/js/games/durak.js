@@ -3,6 +3,7 @@ import { $, $$, esc, copyText } from '../util.js';
 import { toast, pushScreen, popScreen, navigate } from '../ui.js';
 import { haptic, openTelegramLink } from '../tg.js';
 import { confetti, playClass, reducedMotion } from './fx.js';
+import { syncBalance, stakeChips, stakeLabel, deltaHtml } from './bet.js';
 
 /* Дурак подкидной (36 карт): игра с друзьями по ссылке-приглашению либо с ботами.
    Все правила и колода - на сервере (web/durak). Здесь только отрисовка и отправка ходов;
@@ -22,7 +23,7 @@ const initial = (name) => esc(((name || '?').trim()[0] || '?').toUpperCase());
 /* =================================================================== меню */
 
 export function renderDurakMenu(content, screen) {
-  const opt = { bots: 1, max: 2, turnSec: 60 };
+  const opt = { bots: 1, max: 2, turnSec: 60, bet: 0 };
   let active = true;
   screen.onClose = () => { active = false; };
 
@@ -41,6 +42,7 @@ export function renderDurakMenu(content, screen) {
         <h2>С друзьями</h2>
         <div class="param-group"><span class="plabel">Игроков в комнате</span>${chips('max', [2, 3, 4], (v) => v)}</div>
         <div class="param-group"><span class="plabel">Время на ход</span>${chips('turnSec', [30, 60, 90], (v) => `${v} с`)}</div>
+        <div class="param-group"><span class="plabel">Ставка с каждого (баланс игры)</span>${stakeChips('bet', opt.bet)}</div>
         <button class="btn alt" id="d-create">👥 Создать комнату и пригласить</button>
 
         <h2>Есть код?</h2>
@@ -65,7 +67,7 @@ export function renderDurakMenu(content, screen) {
       if (active) btn.disabled = false;
     };
     $('#d-solo', content).onclick = (e) => guard(e.currentTarget, async () => { const res = await api.durak.solo(opt.bots, opt.turnSec); openDurakRoom(res.room.code); });
-    $('#d-create', content).onclick = (e) => guard(e.currentTarget, async () => { const res = await api.durak.create({ max: opt.max, turnSec: opt.turnSec }); openDurakRoom(res.room.code); });
+    $('#d-create', content).onclick = (e) => guard(e.currentTarget, async () => { const res = await api.durak.create({ max: opt.max, turnSec: opt.turnSec, bet: opt.bet }); openDurakRoom(res.room.code); });
     const join = (e) => guard(e.currentTarget || $('#d-join', content), async () => {
       const code = $('#d-code', content).value.trim().toUpperCase();
       if (!/^[A-Z0-9]{4,8}$/.test(code)) { toast('Введите код комнаты'); return; }
@@ -115,6 +117,7 @@ function renderRoom(content, screen, code) {
     const changed = payload.version !== S.version || !S.data;
     S.version = payload.version;
     S.data = payload;
+    syncBalance(payload.balance);
     S.skew = (payload.game?.serverTime ?? Date.now()) - Date.now();
     if (changed) render();
   };
@@ -174,7 +177,7 @@ function renderRoom(content, screen, code) {
   const renderLobby = () => {
     const r = room();
     const empties = Array.from({ length: Math.max(0, r.max - r.seats.length) }, () => '<div class="seat empty"><span class="avatar sm" style="--s:40px"><i>＋</i></span><span class="gr"><b>Свободное место</b><small>ждём игрока по ссылке</small></span></div>').join('');
-    const chip = (key, v, label, disabled = false) => `<button class="ch" data-cfg="${key}" data-v="${v}" aria-pressed="${(key === 'max' ? r.max : r.turnSec) === v}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+    const chip = (key, v, label, disabled = false) => `<button class="ch" data-cfg="${key}" data-v="${v}" aria-pressed="${(key === 'max' ? r.max : key === 'bet' ? (r.bet || 0) : r.turnSec) === v}" ${disabled ? 'disabled' : ''}>${label}</button>`;
     content.innerHTML = `
       <div class="game-wrap durak-lobby">
         <div class="room-code"><small>Код комнаты</small><b>${esc(r.code)}</b></div>
@@ -183,9 +186,12 @@ function renderRoom(content, screen, code) {
           <button class="btn alt" id="d-copy" style="flex:none;width:auto;padding:0 16px" aria-label="Скопировать ссылку">🔗</button>
         </div>
         <div class="seats">${r.seats.map((s, i) => seatHtml(s, i, r)).join('')}${empties}</div>
+        ${!r.isHost && r.bet ? `<div class="banner">Ставка: ${stakeLabel(r.bet)} 💰 с каждого игрока</div>` : ''}
         ${r.isHost ? `
           <div class="param-group"><span class="plabel">Игроков</span><div class="opts">${[2, 3, 4].map((v) => chip('max', v, v, v < r.seats.length)).join('')}</div></div>
           <div class="param-group"><span class="plabel">Время на ход</span><div class="opts">${[30, 60, 90].map((v) => chip('turnSec', v, `${v} с`)).join('')}</div></div>
+          <div class="param-group"><span class="plabel">Ставка с каждого</span><div class="opts">${[0, 50, 100, 500, 1000].map((v) => chip('bet', v, stakeLabel(v))).join('')}</div></div>
+          ${r.bet ? '<p class="note">Ставка списывается со всех в начале партии, банк делят те, кто не остался в дураках. Со ставкой играют только люди - без ботов.</p>' : ''}
           <div class="row">
             <button class="btn alt" id="d-addbot" ${r.seats.length >= r.max ? 'disabled' : ''}>🤖 Добавить бота</button>
           </div>
@@ -292,7 +298,7 @@ function renderRoom(content, screen, code) {
     const finishedHtml = g.finished ? (() => {
       const lost = g.loserSeat === me;
       const text = g.draw ? 'Ничья!' : lost ? 'Вы остались в дураках 🤡' : 'Вы победили! 🏆';
-      const sub = g.draw ? 'Все избавились от карт одновременно' : lost ? '' : (g.loserSeat >= 0 ? `Дурак - ${esc(g.players[g.loserSeat].name)}` : '');
+      const sub = (g.draw ? 'Все избавились от карт одновременно' : lost ? '' : (g.loserSeat >= 0 ? `Дурак - ${esc(g.players[g.loserSeat].name)}` : '')) + (r.bet ? ` ${deltaHtml(r.myDelta)}` : '');
       return `<div class="wresult ${g.draw ? '' : lost ? 'lose' : 'win'}"><b>${text}</b>${sub ? `<span>${sub}</span>` : ''}</div>
         <div class="row">${r.isHost ? '<button class="btn" id="d-rematch">🔁 Ещё партию</button>' : '<p class="note" style="flex:1;text-align:center;align-self:center">Хозяин может начать новую партию</p>'}
         <button class="btn ghost" id="d-leave">Выйти</button></div>`;

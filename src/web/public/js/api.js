@@ -88,7 +88,7 @@ export const realApi = {
   cancelTask: (id) => request('POST', `/tasks/${id}/cancel`),
   retryTask: (id) => request('POST', `/tasks/${id}/retry`),
   deleteTask: (id) => request('DELETE', `/tasks/${id}`),
-  sendTask: (id) => request('POST', `/tasks/${id}/send`),
+  sendTask: (id, asFile = false) => request('POST', `/tasks/${id}/send`, { asFile }),
   view: (toolId, tab, refresh = false) => request('GET', `/view/${toolId}/${tab}${refresh ? '?refresh=1' : ''}`),
   durak: {
     mine: () => request('GET', '/durak/mine'),
@@ -107,7 +107,7 @@ export const realApi = {
   // игры на двоих: type = 'ttt' (крестики-нолики) или 'bs' (морской бой)
   pvp: {
     mine: (type) => request('GET', `/pvp/${type}/mine`),
-    create: (type) => request('POST', `/pvp/${type}/rooms`),
+    create: (type, settings) => request('POST', `/pvp/${type}/rooms`, settings || {}),
     solo: (type, skill) => request('POST', `/pvp/${type}/solo`, { skill }),
     poll: (type, code, since, signal) => request('GET', `/pvp/${type}/rooms/${code}${query({ since })}`, undefined, signal),
     join: (type, code) => request('POST', `/pvp/${type}/rooms/${code}/join`),
@@ -141,6 +141,19 @@ export const realApi = {
     invoice: (amount) => request('POST', '/donate/invoice', { amount }),
   },
   admin: {
+    // Проба загрузки: отправляет mb МБ нулей. Возвращает { status, fromApp, ok } - fromApp=false при 413 значит, что режет nginx.
+    probe: async (mb) => {
+      let response;
+      try {
+        response = await fetch('/api/admin/probe', { method: 'POST', headers: { ...headers(), 'Content-Type': 'application/octet-stream' }, body: new Blob([new Uint8Array(mb * 1024 * 1024)]) });
+      } catch (err) {
+        throw new ApiError('Запрос оборвался до ответа сервера: проверьте связь и лимиты прокси.', 0, 'network');
+      }
+      const text = await response.text().catch(() => '');
+      let json = null;
+      try { json = JSON.parse(text); } catch (err) { /* не JSON - ответил не наш сервер */ }
+      return { status: response.status, ok: response.ok, fromApp: Boolean(json), message: json?.message || '', server: /nginx/i.test(text) ? 'nginx' : '' };
+    },
     overview: () => request('GET', '/admin/overview'),
     limits: () => request('GET', '/admin/limits'),
     saveLimits: (values) => request('PUT', '/admin/limits', { values }),

@@ -59,10 +59,10 @@ export const crownHtml = (cls = '') => `<svg class="crown ${cls}" viewBox="0 0 2
 /** Значок администратора: щит с белой звездой, градиент #adminGrad (объявлен в index.html). Стоит там же, где корона Premium. */
 export const adminBadgeHtml = (cls = '') => `<svg class="admin-badge ${cls}" viewBox="0 0 24 24" role="img" aria-label="Администратор"><title>Администратор</title><path d="M12 2.6 4.6 5.5v5.9c0 4.6 3.1 8.3 7.4 10 4.3-1.7 7.4-5.4 7.4-10V5.5z" fill="url(#adminGrad)" stroke="url(#adminGrad)" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 7.1 13.12 10.06 16.28 10.21 13.81 12.19 14.65 15.24 12 13.5 9.35 15.24 10.19 12.19 7.72 10.21 10.88 10.06z" fill="#fff" stroke="#fff" stroke-width=".6" stroke-linejoin="round"/></svg>`;
 
-/** Значок статуса рядом с именем/логотипом: щит - администратору, корона - Premium (у админа с выданным Premium - оба), иначе пусто. */
+/** Значок статуса рядом с именем/логотипом: щит - администратору (он главнее), корона - Premium, иначе пусто. */
 export const statusBadgeHtml = (me, cls = '') => {
   const crown = me?.premium?.active ? crownHtml(cls) : '';
-  return me?.role === 'admin' ? `${adminBadgeHtml(cls)}${crown}` : crown; // админу с выданным Premium - оба значка
+  return me?.role === 'admin' ? adminBadgeHtml(cls) : crown; // если есть и админка, и Premium - показываем только значок администратора
 };
 
 export const ic = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[name] || ''}</svg>`;

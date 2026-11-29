@@ -128,7 +128,9 @@ async function downloadQuickVideo(url) {
 }
 
 /** Обычное YouTube-видео: берём лучшее качество, которое помещается в LIMITS.videoMb. */
-async function downloadYoutubeVideo(url) {
+async function downloadYoutubeVideo(url, opts = {}) {
+  const limitMb = opts.limitMb || LIMITS.videoMb;
+  const maxHeight = Number(opts.maxHeight) || 0;
   await ensureYtdlp();
   const workDir = await createWorkDir();
   try {
@@ -138,10 +140,10 @@ async function downloadYoutubeVideo(url) {
       throw new DownloaderError('Прямые трансляции скачать нельзя.', { code: 'unavailable' });
     }
 
-    const { best, smallestBytes } = chooseVideoFormat(info, LIMITS.videoMb * MB);
+    const { best, smallestBytes } = chooseVideoFormat(info, limitMb * MB, maxHeight);
     if (!best) {
       const reason = smallestBytes
-        ? `Видео не помещается в ${LIMITS.videoMb} МБ даже в минимальном качестве (около ${formatBytes(smallestBytes)}). Попробуйте видео покороче или скачайте только музыку.`
+        ? `Видео не помещается в ${limitMb} МБ даже в качестве ${maxHeight ? `${maxHeight}p и ниже` : 'минимальном'} (около ${formatBytes(smallestBytes)}). Выберите качество пониже, видео покороче или скачайте только музыку.`
         : 'Для этого видео не нашлось подходящего формата.';
       throw new DownloaderError(reason, {
         code: smallestBytes ? 'too-large' : 'format',
@@ -154,17 +156,17 @@ async function downloadYoutubeVideo(url) {
       ...baseArgs,
       '-f', best.formatArg,
       '--merge-output-format', 'mp4',
-      '--max-filesize', `${LIMITS.videoMb}M`,
+      '--max-filesize', `${limitMb}M`,
       '-o', path.join(workDir, 'video.%(ext)s'),
       url,
     ];
     try {
-      await runCommand('yt-dlp', args, { timeoutMs: TIMEOUTS.videoMs });
+      await runCommand('yt-dlp', args, { timeoutMs: limitMb > 50 ? TIMEOUTS.videoMs * 3 : TIMEOUTS.videoMs });
     } catch (err) {
       console.error('yt-dlp error:', err.message);
-      throw classifyError(err, LIMITS.videoMb);
+      throw classifyError(err, limitMb);
     }
-    const buffer = await readLimited(await findOutputFile(workDir, 'video'), LIMITS.videoMb);
+    const buffer = await readLimited(await findOutputFile(workDir, 'video'), limitMb);
     return {
       buffer,
       title: info.title || '',
@@ -303,7 +305,7 @@ function buttonReporter(ctx) {
 const JOBS = {
   instagram: { download: downloadQuickVideo, status: '⏳ Скачиваю видео...', limitMb: () => LIMITS.shortMb },
   short: { download: downloadQuickVideo, status: '⏳ Скачиваю видео...', limitMb: () => LIMITS.shortMb },
-  youtube: { download: downloadYoutubeVideo, status: '⏳ Скачиваю видео, подбираю качество...', limitMb: () => LIMITS.videoMb },
+  youtube: { download: (url, opts) => downloadYoutubeVideo(url, opts), status: '⏳ Скачиваю видео, подбираю качество...', limitMb: () => LIMITS.videoMb },
   music: { download: downloadYoutubeMusic, status: '⏳ Скачиваю музыку и конвертирую в MP3...', limitMb: () => LIMITS.audioMb },
 };
 
@@ -493,17 +495,19 @@ async function handleTextInput(ctx, text) {
  * @returns {Promise<{ kind: string, buffer: Buffer, title: string, performer?: string, duration?: number, width?: number, height?: number, kbps?: number }>}
  * @throws {DownloaderError} message - текст для пользователя
  */
-async function downloadForMiniApp(kind, url) {
+async function downloadForMiniApp(kind, url, opts = {}) {
   const job = JOBS[kind];
   if (!job) throw new DownloaderError('Неподдерживаемый тип ссылки.', { code: 'unsupported' });
   try {
-    const result = await job.download(url);
+    const result = await job.download(url, opts);
     return { kind, ...result };
   } catch (err) {
-    const error = classifyError(err, job.limitMb());
+    const error = classifyError(err, opts.limitMb || job.limitMb());
     console.error(`[downloader:${kind}] ${error.code}${error.hint ? ` - ${error.hint}` : ''}`);
     throw new DownloaderError(error.message, { code: error.code });
   }
 }
 
-module.exports = { TOOL_NAME, registerActions, handleTextInput, isReelsLink, extractUrl, downloadForMiniApp, safeFileName, DownloaderError };
+const MINI_VIDEO_MB = LIMITS.miniVideoMb;
+
+module.exports = { MINI_VIDEO_MB, TOOL_NAME, registerActions, handleTextInput, isReelsLink, extractUrl, downloadForMiniApp, safeFileName, DownloaderError };

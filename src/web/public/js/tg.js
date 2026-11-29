@@ -41,16 +41,49 @@ export function openTelegramLink(url) {
   else window.open(url, '_blank', 'noopener');
 }
 
-/** Скачивание файла по подписанной ссылке: нативно в Telegram 8.0+, иначе обычной ссылкой. */
+/** Имя для окна загрузки Telegram: без символов, которые ломают сохранение (\ / : * ? " < > | и управляющие), не длиннее 100 знаков, с расширением. */
+function safeDownloadName(name) {
+  const clean = String(name || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim() || 'file';
+  if (clean.length <= 100) return clean;
+  const dot = clean.lastIndexOf('.');
+  const ext = dot > 0 && clean.length - dot <= 10 ? clean.slice(dot) : '';
+  return clean.slice(0, 100 - ext.length) + ext;
+}
+
+const absoluteUrl = (relativeUrl) => new URL(relativeUrl, window.location.origin).href;
+
+/** Открыть ссылку на файл во внешнем браузере: он сам скачает файл (сервер отдаёт его как вложение). Запасной путь, если окно загрузки Telegram не сработало. */
+export function openInBrowser(relativeUrl) {
+  return openLink(absoluteUrl(relativeUrl));
+}
+
+/**
+ * Скачивание файла по подписанной ссылке: окно загрузки Telegram 8.0+, иначе внешний браузер, вне Telegram - обычная ссылка.
+ * @returns {Promise<'started'|'declined'|'browser'|'link'>}
+ */
 export function downloadFile(relativeUrl, fileName) {
-  const absolute = new URL(relativeUrl, window.location.origin).href;
+  const absolute = absoluteUrl(relativeUrl);
   if (inTelegram && typeof webApp.downloadFile === 'function' && webApp.isVersionAtLeast?.('8.0')) {
-    webApp.downloadFile({ url: absolute, file_name: fileName });
-    return;
+    return new Promise((resolve) => {
+      let answered = false;
+      try {
+        webApp.downloadFile({ url: absolute, file_name: safeDownloadName(fileName) }, (accepted) => {
+          answered = true;
+          resolve(accepted ? 'started' : 'declined');
+        });
+      } catch (err) {
+        // клиент отверг параметры - не оставляем человека без файла
+        webApp.openLink(absolute);
+        resolve('browser');
+        return;
+      }
+      // Старые сборки клиента не вызывают callback: через время считаем, что окно было показано.
+      setTimeout(() => { if (!answered) resolve('started'); }, 60 * 1000);
+    });
   }
   if (inTelegram) {
     webApp.openLink(absolute); // внешний браузер сам скачает файл
-    return;
+    return Promise.resolve('browser');
   }
   const a = document.createElement('a');
   a.href = absolute;
@@ -58,6 +91,7 @@ export function downloadFile(relativeUrl, fileName) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  return Promise.resolve('link');
 }
 
 export function confirmDialog(message) {

@@ -97,7 +97,8 @@ export function renderProfile() {
     <h2>Информация</h2>
     <div class="card">
       <p>Максимальный размер файла: <b>${cfg.maxUploadMb || 100} МБ</b> <span class="prem-limit${me.premium?.active || me.role === 'admin' ? ' on' : ''}">(Premium ${cfg.premiumMaxUploadMb || cfg.maxUploadMb || 100} МБ)</span></p>
-      <p>Результаты хранятся: <b>${cfg.storageMinutes || 15} минут</b></p>
+      <p>Файлов в одной задаче: <b>${cfg.maxFilesPerTask || 10}</b> <span class="prem-limit${me.premium?.active || me.role === 'admin' ? ' on' : ''}">(Premium ${cfg.premiumMaxFilesPerTask || cfg.maxFilesPerTask || 10})</span></p>
+      <p>Результаты хранятся: <b>${cfg.storageMinutes || 15} мин</b> <span class="prem-limit${me.premium?.active || me.role === 'admin' ? ' on' : ''}">(Premium ${cfg.premiumStorageMinutes || cfg.storageMinutes || 15} мин)</span></p>
       <p>Версия: <b>${esc(cfg.version || '-')}</b></p>
     </div>
 

@@ -3,6 +3,7 @@ import { $, $$, esc, copyText } from '../util.js';
 import { toast, pushScreen, popScreen, navigate } from '../ui.js';
 import { haptic, openTelegramLink } from '../tg.js';
 import { confetti, wait } from './fx.js';
+import { syncBalance, stakeChips, stakeLabel, deltaHtml } from './bet.js';
 
 /* Общий каркас игр на двоих (крестики-нолики и морской бой): меню "с другом", лобби с приглашением,
    опрос сервера, шапка с игроками/счётом/таймером, экран итога с реваншем.
@@ -23,12 +24,14 @@ const initial = (name) => esc(((name || '?').trim()[0] || '?').toUpperCase());
 
 export function renderPvpMenu(host, type) {
   let active = true;
+  const opt = { bet: 0 };
   const draw = (resume) => {
     if (!active || !host.isConnected) return;
     host.innerHTML = `
       <div class="pvp-menu">
         ${resume ? `<button class="resume-card" id="pv-resume"><span class="gr"><b>Продолжить игру</b><small>Комната ${esc(resume.code)} · ${resume.status === 'playing' ? 'партия идёт' : resume.status === 'lobby' ? 'ждём соперника' : 'партия окончена'}</small></span>→</button>` : ''}
         <p class="note game-hint">Создайте комнату и отправьте ссылку другу - партия начнётся, как только он зайдёт.</p>
+        <div class="param-group"><span class="plabel">Ставка с каждого (баланс игры)</span>${stakeChips('bet', opt.bet)}</div>
         <button class="btn" id="pv-create">👥 Создать комнату и пригласить</button>
         <h2>Есть код?</h2>
         <div class="row guess-form">
@@ -36,6 +39,12 @@ export function renderPvpMenu(host, type) {
           <button class="btn" id="pv-join" style="width:auto;flex:none;padding:0 22px">Войти</button>
         </div>
       </div>`;
+    host.querySelectorAll('[data-opt="bet"]').forEach((b) => {
+      b.onclick = () => {
+        opt.bet = Number(b.dataset.v);
+        host.querySelectorAll('[data-opt="bet"]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      };
+    });
     if (resume) $('#pv-resume', host).onclick = () => openPvpRoom(type, resume.code);
 
     const guard = async (btn, fn) => {
@@ -44,7 +53,7 @@ export function renderPvpMenu(host, type) {
       try { await fn(); } catch (err) { toast(err.message || 'Не удалось выполнить'); }
       if (host.isConnected) btn.disabled = false;
     };
-    $('#pv-create', host).onclick = (e) => guard(e.currentTarget, async () => { const res = await api.pvp.create(type); openPvpRoom(type, res.room.code); });
+    $('#pv-create', host).onclick = (e) => guard(e.currentTarget, async () => { const res = await api.pvp.create(type, { bet: opt.bet }); openPvpRoom(type, res.room.code); });
     const join = () => guard($('#pv-join', host), async () => {
       const code = $('#pv-code', host).value.trim().toUpperCase();
       if (!/^[A-Z0-9]{4,8}$/.test(code)) { toast('Введите код комнаты'); return; }
@@ -103,6 +112,7 @@ function renderRoom(content, screen, type, code) {
     const changed = payload.version !== S.version || !S.data;
     S.version = payload.version;
     S.data = payload;
+    syncBalance(payload.balance);
     S.skew = (payload.game?.serverTime ?? Date.now()) - Date.now();
     if (changed) render();
   };
@@ -171,6 +181,7 @@ function renderRoom(content, screen, type, code) {
           <button class="btn" id="pv-invite">📨 Пригласить в Telegram</button>
           <button class="btn alt" id="pv-copy" style="flex:none;width:auto;padding:0 16px" aria-label="Скопировать ссылку">🔗</button>
         </div>
+        ${r.bet ? `<div class="banner">Ставка: ${stakeLabel(r.bet)} 💰 с каждого. Победитель забирает банк, при ничьей ставки возвращаются.</div>` : ''}
         <div class="seats">
           <div class="seat me"><span class="avatar sm" style="--s:40px"><i>${initial(r.seats[0]?.name)}</i></span><span class="gr"><b>${esc(r.seats[0]?.name)}</b><small>вы</small></span></div>
           <div class="seat empty"><span class="avatar sm" style="--s:40px"><i>＋</i></span><span class="gr"><b>Ждём соперника</b><small>партия начнётся сразу, как друг зайдёт по ссылке</small></span></div>
@@ -214,12 +225,12 @@ function renderRoom(content, screen, type, code) {
     const end = impl.endText(g, r);
     const voted = r.rematch[r.mySeat];
     const left = r.seats.some((s) => s.left);
-    const key = `${g.seq}:${voted}:${left}:${r.rematch.join()}`;
+    const key = `${g.seq}:${voted}:${left}:${r.rematch.join()}:${r.myDelta}`;
     if (el.dataset.key === key) return;
     el.dataset.key = key;
     const waiting = voted && !r.rematch.every(Boolean);
     el.innerHTML = `
-      <div class="wresult ${end.kind === 'win' ? 'win' : end.kind === 'lose' ? 'lose' : ''}"><b>${esc(end.text)}</b></div>
+      <div class="wresult ${end.kind === 'win' ? 'win' : end.kind === 'lose' ? 'lose' : ''}"><b>${esc(end.text)}</b>${r.bet ? deltaHtml(r.myDelta) : ''}</div>
       ${left ? '' : `<button class="btn" id="pv-rematch" ${waiting ? 'disabled' : ''}>${waiting ? 'Ждём соперника…' : 'Реванш'}</button>`}
       <button class="btn ghost" id="pv-leave2">Выйти</button>`;
     $('#pv-rematch', el)?.addEventListener('click', async () => {
