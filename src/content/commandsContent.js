@@ -14,7 +14,7 @@ const COMMAND_GROUPS = [
       ['tovoice', 'аудио → голосовое'],
       ['topdf', 'Word, TXT или JPG/PNG → PDF'],
       ['toword', 'PDF → Word'],
-      ['tomd', 'Документ → Markdown для нейросетей'],
+      ['tomd', 'Документ → Markdown для нейросетей; /tomd текст - .md из текста; /tomd join текст - дописать в .md'],
       ['topages', 'PDF → картинки'],
       ['toformat', 'выбрать формат кнопками, либо сразу: /toformat bmp'],
     ],
@@ -52,6 +52,7 @@ const TEXT_COMMAND_GROUPS = [
       ['toupper', 'ВЕРХНИЙ РЕГИСТР: /toupper текст'],
       ['tolower', 'нижний регистр: /tolower текст'],
       ['howmanywords', 'сколько слов и символов: /howmanywords текст'],
+      ['txt', 'файл .txt из текста: /txt текст; дописать в файл: /txt join текст (ответом на .txt/.md или с файлом)'],
     ],
   },
   {

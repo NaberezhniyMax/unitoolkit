@@ -1862,7 +1862,7 @@
           "key": "frontMatter",
           "label": "Блок с источником (YAML) сверху",
           "type": "toggle",
-          "def": true
+          "def": false
         }
       ],
       "synonyms": [
@@ -2356,7 +2356,8 @@
       "tabs": [
         {
           "id": "free",
-          "label": "🎁 Бесплатные"
+          "label": "🎁 Бесплатные",
+          "nosort": true
         },
         {
           "id": "deals",
@@ -2441,6 +2442,22 @@
       "synonyms": [
         "факт",
         "fact"
+      ]
+    },
+    {
+      "id": "fakechat",
+      "name": "Фейк-переписка",
+      "cat": "uti",
+      "desc": "Картинка переписки в стиле Telegram (iOS): для шуток и макетов.",
+      "input": "none",
+      "runner": "fakechat",
+      "synonyms": [
+        "фейк",
+        "переписка",
+        "чат",
+        "скриншот",
+        "telegram",
+        "chat"
       ]
     }
   ]

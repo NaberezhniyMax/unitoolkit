@@ -12,7 +12,7 @@ const STATUS_PENDING = 'pending';
 const STATUS_APPROVED = 'approved';
 const STATUS_REJECTED = 'rejected';
 
-const MAX_CLAIMS_PER_DAY = 5; // защита от спама заявками
+const MAX_CLAIMS_PER_DAY = 3; // защита от спама заявками
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const SELECT = `

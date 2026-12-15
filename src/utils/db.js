@@ -121,6 +121,38 @@ CREATE TABLE IF NOT EXISTS admin_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_admin_audit_at ON admin_audit(at DESC);
 
+-- Фейк-переписка: пользовательские обои чата (файлы лежат в data/fakechat/<user_id>/).
+CREATE TABLE IF NOT EXISTS fakechat_wallpapers (
+  id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  file TEXT NOT NULL,
+  size INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_fakechat_wp_user ON fakechat_wallpapers(user_id, created_at DESC);
+
+-- Счётчики Фейк-чата для админки: один ряд на день и исход.
+CREATE TABLE IF NOT EXISTS fakechat_stats (
+  day TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, outcome)
+);
+
+-- Подписка на бесплатные раздачи Epic Games: уведомление приходит в чат с ботом.
+CREATE TABLE IF NOT EXISTS epic_subscriptions (
+  user_id INTEGER PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  last_notified_at INTEGER
+);
+
+-- Раздачи, о которых уже сообщили (ключ = id игры + дата старта акции): повторно не уведомляем.
+CREATE TABLE IF NOT EXISTS epic_seen_offers (
+  offer_key TEXT PRIMARY KEY,
+  title TEXT,
+  seen_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS bans (
   user_id TEXT PRIMARY KEY,
   until INTEGER NOT NULL,

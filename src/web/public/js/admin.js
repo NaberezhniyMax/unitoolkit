@@ -64,6 +64,8 @@ function renderAdminPanel(content) {
         <div class="stat"><b>${fmtNum(o.active24h)}</b><small>активны за 24 часа</small></div>
         <div class="stat"><b>${fmtNum(o.tasks24h)}</b><small>задач за 24 часа${o.tasksActive ? ` (в работе: ${o.tasksActive})` : ''}</small></div>
         <div class="stat ${o.blocked ? 'alert' : ''}"><b>${fmtNum(o.blocked)}</b><small>заблокировали бота</small></div>
+        <div class="stat"><b>${fmtNum(o.fakechat7d?.ok || 0)}</b><small>фейк-чатов за 7 дней${(o.fakechat7d?.error || 0) + (o.fakechat7d?.too_tall || 0) ? ` (ошибок: ${(o.fakechat7d.error || 0)}, слишком высоких: ${(o.fakechat7d.too_tall || 0)})` : ''}</small></div>
+        <div class="stat"><b>${fmtNum(o.epicSubscribers || 0)}</b><small>подписаны на раздачи Epic</small></div>
       </div>
       <div class="list">
         ${row('users', 'user', 'Пользователи', 'Роли, балансы, блокировки')}
@@ -454,7 +456,7 @@ function renderAvailability(content) {
 
 /* ------------------------------------------------------------------ лимиты */
 
-const GROUP_TITLE = { upload: 'Загрузка и хранение', economy: 'Начисление баланса' };
+const GROUP_TITLE = { upload: 'Загрузка и хранение', economy: 'Начисление баланса', fakechat: 'Фейк-переписка' };
 const PROVIDER_LABEL = { cloudconvert: 'CloudConvert', ilovepdf: 'iLovePDF', local: 'Свой сервер' };
 const COOLDOWN_LABEL = { exhausted: 'лимит исчерпан', temporary: 'временная ошибка', auth: 'ключ не принят' };
 
@@ -485,7 +487,7 @@ function renderLimits(content) {
   content.appendChild(holder);
 
   loadInto(holder, () => api.admin.limits(), (data) => {
-    const groups = ['upload', 'economy'].map((g) => ({ g, items: data.items.filter((i) => i.group === g) }));
+    const groups = ['upload', 'economy', 'fakechat'].map((g) => ({ g, items: data.items.filter((i) => i.group === g) }));
     holder.innerHTML = `
       ${nginxBanner(data.nginx)}
       <div class="card"><p>Значения из админки важнее .env и действуют сразу, без перезапуска. «Сбросить» возвращает значение из .env. Если лимиты не помещаются в nginx, они не сохранятся.</p></div>

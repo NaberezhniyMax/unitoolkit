@@ -287,7 +287,7 @@ function botMove(g, idx, rng = Math.random) {
     if (pricey) return { type: 'take' };
     return { type: 'defend', card: cardId(plan.card), target: plan.target };
   }
-
+  
   const options = throwable(g, idx);
   if (!g.table.length) {
     if (idx !== g.attacker || !options.length) return null;

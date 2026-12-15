@@ -75,11 +75,64 @@ function formatItem(item) {
   return lines.join('\n');
 }
 
-/** Позиции категории без привязки к Telegram: нужны и боту, и Mini App. */
-async function fetchCategoryItems(categoryKey) {
-  const config = CATEGORIES[categoryKey];
-  if (!config) throw new FunApiError('Неизвестная категория.');
+const envInt = (name, fallback, min, max) => {
+  const n = Number.parseInt(process.env[name], 10);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
 
+// Полная выдача: до STEAM_MAX_ITEMS позиций на вкладку (по умолчанию 200, максимум 500).
+const searchMax = () => envInt('STEAM_MAX_ITEMS', 200, 15, 500);
+const SEARCH_URL = 'https://store.steampowered.com/search/results/';
+const SEARCH_PAGE_SIZE = 100;
+const SEARCH_MAX_PAGES = 6;
+const SEARCH_FILTERS = {
+  popular: { filter: 'topsellers' },
+  bigDiscounts: { specials: '1' },
+  newReleases: { filter: 'popularnew' },
+  under10: { specials: '1', maxprice: '10' },
+};
+
+const decodeHtml = (s) => String(s || '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&amp;/g, '&')
+  .replace(/<[^>]+>/g, '').trim();
+
+/**
+ * Разбор HTML-выдачи поиска Steam (search/results?infinite=1) в позиции витрины.
+ * Цены берутся из data-price-final (центы), текст цены - как показывает магазин.
+ * Экспортируется для тестов: вёрстка Steam меняется, разбор должен быть проверяемым.
+ */
+function parseSearchRows(html) {
+  const items = [];
+  const chunks = String(html || '').split('<a href="').slice(1);
+  for (const chunk of chunks) {
+    if (!chunk.slice(0, 1500).includes('search_result_row')) continue;
+    const href = chunk.slice(0, chunk.indexOf('"'));
+    const title = decodeHtml((/<span class="title">([\s\S]*?)<\/span>/.exec(chunk) || [])[1]);
+    if (!title || !/^https:\/\/store\.steampowered\.com\//.test(href)) continue;
+
+    const finalCents = /data-price-final="(\d+)"/.exec(chunk);
+    const discountAttr = /data-discount="(-?\d+)"/.exec(chunk);
+    const discount = discountAttr ? Math.abs(Number(discountAttr[1])) : 0;
+    const finalText = decodeHtml((/<div class="discount_final_price[^"]*">([\s\S]*?)<\/div>/.exec(chunk) || [])[1]);
+    const originalText = decodeHtml((/<div class="discount_original_price">([\s\S]*?)<\/div>/.exec(chunk) || [])[1]);
+
+    const cents = finalCents ? Number(finalCents[1]) : null;
+    const free = cents === 0;
+    items.push({
+      title,
+      free,
+      price: free ? 'Бесплатно' : (finalText || (cents === null ? '' : `$${(cents / 100).toFixed(2)}`)),
+      oldPrice: discount ? originalText : '',
+      discount,
+      priceNum: cents === null ? null : cents / 100,
+      url: href.split('?')[0],
+    });
+  }
+  return items;
+}
+
+async function fetchFeaturedItems(categoryKey) {
+  const config = CATEGORIES[categoryKey];
   const payload = await fetchJson(API_URL);
   const root = payload?.[config.sourceKey] ? payload : payload?.data;
   const section = root?.[config.sourceKey];
@@ -87,7 +140,6 @@ async function fetchCategoryItems(categoryKey) {
 
   if (typeof config.filter === 'function') items = items.filter(config.filter);
   if (typeof config.sort === 'function') items = [...items].sort(config.sort);
-  items = items.slice(0, ITEMS_COUNT);
   if (!items.length) throw new FunApiError('Ничего не нашлось в этой категории.');
 
   return items.map((item) => {
@@ -100,9 +152,41 @@ async function fetchCategoryItems(categoryKey) {
       price: final === null ? '' : (final === 0 ? 'Бесплатно' : `${prefix}${(final / 100).toFixed(2)}`),
       oldPrice: discount && typeof item.original_price === 'number' ? `${prefix}${(item.original_price / 100).toFixed(2)}` : '',
       discount,
+      priceNum: final === null ? null : final / 100,
       url: item.id ? `https://store.steampowered.com/app/${item.id}` : '',
     };
   });
+}
+
+/**
+ * Позиции категории без привязки к Telegram: нужны Mini App (полный список, без лимита в 15 позиций).
+ * Основной источник - поиск Steam (страницы по 100); если он недоступен или ответил иначе, чем ожидалось,
+ * берём короткую витрину featuredcategories, чтобы раздел не оставался пустым.
+ */
+async function fetchCategoryItems(categoryKey, { max = searchMax() } = {}) {
+  const config = CATEGORIES[categoryKey];
+  if (!config) throw new FunApiError('Неизвестная категория.');
+
+  const all = [];
+  const seen = new Set();
+  try {
+    for (let page = 0; page < SEARCH_MAX_PAGES && all.length < max; page += 1) {
+      const query = new URLSearchParams({
+        query: '', start: String(page * SEARCH_PAGE_SIZE), count: String(SEARCH_PAGE_SIZE), cc: 'us', l: 'russian', infinite: '1', ...SEARCH_FILTERS[categoryKey],
+      });
+      // eslint-disable-next-line no-await-in-loop
+      const payload = await fetchJson(`${SEARCH_URL}?${query}`, { timeoutMs: 12000 });
+      const rows = parseSearchRows(payload?.results_html);
+      if (!rows.length) break;
+      rows.forEach((row) => { if (row.url && !seen.has(row.url)) { seen.add(row.url); all.push(row); } });
+      const total = Number(payload?.total_count);
+      if (Number.isFinite(total) && (page + 1) * SEARCH_PAGE_SIZE >= total) break;
+    }
+  } catch (err) {
+    if (!all.length) console.warn(`steam search failed (${categoryKey}), fallback to featured:`, err.message);
+  }
+  if (all.length) return all.slice(0, max);
+  return fetchFeaturedItems(categoryKey);
 }
 
 async function showCategoryMenu(ctx) {
@@ -159,4 +243,4 @@ function registerActions(bot) {
   });
 }
 
-module.exports = { TOOL_NAME, registerActions, fetchCategoryItems, CATEGORY_KEYS: Object.keys(CATEGORIES) };
+module.exports = { TOOL_NAME, registerActions, fetchCategoryItems, parseSearchRows, CATEGORY_KEYS: Object.keys(CATEGORIES) };

@@ -22,6 +22,7 @@ export const categories = () => state.catalog.categories;
 export function runnerOf(tool) {
   if (tool.runner === 'client') return 'client';
   if (tool.runner === 'view') return 'view';
+  if (tool.runner === 'fakechat') return 'fakechat';
   if (tool.runner === 'server') {
     const available = state.config?.serverTools;
     return available === null || available === undefined || available.includes(tool.id) ? 'server' : 'bot';
@@ -109,8 +110,8 @@ export function renderHome() {
     <div class="upload-zone" id="upload-zone">
       <div class="ic">${ic('upload')}</div>
       <h3>Загрузить файл</h3>
-      <p>Выберите файл - предложим подходящие инструменты</p>
-      <button class="btn" id="upload-btn">${ic('plus')} Выбрать файл</button>
+      <p>Выберите один или несколько файлов - предложим подходящие инструменты</p>
+      <button class="btn" id="upload-btn">${ic('plus')} Выбрать файлы</button>
     </div>
 
     ${active.length ? `<h2>Активные задачи</h2><div class="list">${active.map(taskCard).join('')}</div>` : ''}
@@ -141,7 +142,7 @@ export function renderHome() {
     </div>`;
 
   const zone = $('#upload-zone');
-  const pick = () => { fileTarget = { kind: 'home' }; prepareFileInput({ multiple: false, accept: '' }); $('#file-input').click(); };
+  const pick = () => { fileTarget = { kind: 'home' }; prepareFileInput({ multiple: true, accept: '' }); $('#file-input').click(); };
   zone.onclick = (e) => { if (!e.target.closest('.btn')) pick(); };
   $('#upload-btn').onclick = pick;
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag'); });
@@ -212,10 +213,42 @@ function bindSmartInput() {
 }
 
 function handleHomeFiles(fileList) {
-  const file = fileList[0];
-  if (!file) return;
-  if (file.size > uploadLimitMb() * MB) return toast(`Файл больше ${uploadLimitMb()} МБ.`);
-  offerTools(file, 'device');
+  const picked = [...fileList].slice(0, filesLimit());
+  if (fileList.length > picked.length) toast(`За раз можно не больше ${filesLimit()} файлов - лишние пропущены`);
+  const ok = [];
+  for (const file of picked) {
+    if (file.size > uploadLimitMb() * MB) { toast(`Файл «${file.name}» больше ${uploadLimitMb()} МБ`); continue; }
+    ok.push(file);
+  }
+  if (!ok.length) return;
+  if (ok.length === 1) return offerTools(ok[0], 'device');
+  return offerBatchTools(ok);
+}
+
+/** Нижний лист для нескольких файлов: инструменты, которые принимают все выбранные форматы. */
+function offerBatchTools(files) {
+  const exts = [...new Set(files.map((f) => extOf(f.name)))];
+  const common = visibleTools().filter((t) => {
+    if (t.input !== 'file' || t.slots || runnerOf(t) !== 'server') return false;
+    return exts.every((ext) => (t.formats || []).includes(ext));
+  }).slice(0, 8);
+  if (!common.length) return toast('Нет инструмента, который принимает все выбранные форматы. Выберите файлы одного типа.');
+  const total = files.reduce((sum, f) => sum + f.size, 0);
+  openSheet(`
+    <h3>Выбрано файлов: ${files.length}</h3>
+    <p>${fmtSize(total)} · каждый файл обработается отдельно</p>
+    <div class="list">
+      ${common.map((t) => `<button class="btn alt" data-pick-tool="${t.id}">${esc(t.name)}</button>`).join('')}
+      <button class="btn ghost" data-close-sheet>Отмена</button>
+    </div>`);
+  $$('#sheet-pan [data-pick-tool]').forEach((b) => {
+    b.onclick = () => {
+      closeSheet();
+      const tool = byId(b.dataset.pickTool);
+      // Склейка принимает все файлы как один набор, остальные инструменты - по одному на каждый файл.
+      openTool(tool.id, files.map((file) => ({ file, name: file.name, size: file.size })));
+    };
+  });
 }
 
 /** Нижний лист: что сделать с выбранным файлом. */
@@ -317,6 +350,7 @@ function renderTool(content, tool) {
   }
   if (runner === 'client') return renderClientTool(content, tool, prefill);
   if (runner === 'view') return renderViewTool(content, tool);
+  if (runner === 'fakechat') return import('./fakechat.js').then((m) => m.renderFakeChat(content, tool));
   if (runner === 'bot') return renderBotTool(content, tool);
   return renderServerTool(content, tool, prefill);
 }
@@ -352,47 +386,128 @@ function dealHtml(item) {
     </button>`;
 }
 
+const SORT_OPTIONS = [
+  { id: 'default', label: 'Как в магазине' },
+  { id: 'priceAsc', label: 'Дешевле' },
+  { id: 'priceDesc', label: 'Дороже' },
+  { id: 'discount', label: 'Скидка %' },
+  { id: 'name', label: 'По названию' },
+];
+const viewSort = new Map(); // toolId -> выбранная сортировка
+
 function renderViewTool(content, tool) {
   const tabs = tool.tabs || [];
   if (!tabs.length) { content.innerHTML = `${toolHeader(tool)}<div class="empty">Нет доступных разделов.</div>`; return; }
   let current = tabs.some((t) => t.id === viewTab.get(tool.id)) ? viewTab.get(tool.id) : tabs[0].id;
+  let sort = viewSort.get(tool.id) || 'default';
+  const tabDef = (id) => tabs.find((t) => t.id === id) || {};
+  const hasSubscription = tool.id === 'epic';
 
   content.innerHTML = `
     ${toolHeader(tool)}
     <div class="chat-chips view-tabs" role="tablist">
       ${tabs.map((t) => `<button class="ch" role="tab" data-vtab="${t.id}" aria-pressed="${t.id === current}">${esc(t.label)}</button>`).join('')}
     </div>
+    <div id="view-extra" class="stack"></div>
+    <div id="view-sort"></div>
     <div id="view-body" class="stack"></div>`;
   const body = $('#view-body', content);
+  const extra = $('#view-extra', content);
+  const sortBox = $('#view-sort', content);
 
+  // Состояние вкладки: все уже загруженные позиции и признак «есть ещё». Показать ещё = следующий запрос с offset.
   const paint = (entry, tab, error) => {
     if (tab !== current || !content.isConnected) return; // успели переключить вкладку или закрыть экран
     if (error) {
       body.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(error)}</span></div>
         <button class="btn alt" id="view-retry">${ic('retry')} Повторить</button>`;
-      $('#view-retry', body).onclick = () => load(tab, true);
+      $('#view-retry', body).onclick = () => load(tab, { refresh: true });
       return;
     }
     body.innerHTML = `
       <div class="list">${entry.items.map(dealHtml).join('')}</div>
-      <div class="view-foot"><span class="note">${entry.stale ? 'Магазин не отвечает - показаны сохранённые данные. ' : ''}Обновлено ${fmtAgo(entry.updatedAt)}</span>
+      ${entry.hasMore ? `<button class="btn alt" id="view-more">Показать ещё (${entry.total - entry.items.length})</button>` : ''}
+      <div class="view-foot"><span class="note">${entry.stale ? 'Магазин не отвечает - показаны сохранённые данные. ' : ''}Показано ${entry.items.length} из ${entry.total} · обновлено ${fmtAgo(entry.updatedAt)}</span>
         <button class="btn small ghost" id="view-refresh">${ic('retry')} Обновить</button></div>`;
     $$('[data-url]', body).forEach((b) => { b.onclick = () => openExternal(b.dataset.url); });
-    $('#view-refresh', body).onclick = () => load(tab, true);
+    $('#view-refresh', body).onclick = () => load(tab, { refresh: true });
+    const more = $('#view-more', body);
+    if (more) more.onclick = () => loadMore(tab, entry, more);
   };
 
-  const load = async (tab, refresh = false) => {
-    const key = `${tool.id}:${tab}`;
+  const paintSort = () => {
+    const showSort = !tabDef(current).nosort;
+    sortBox.innerHTML = showSort ? `
+      <div class="chat-chips view-sorts" aria-label="Сортировка">
+        ${SORT_OPTIONS.map((o) => `<button class="ch" data-vsort="${o.id}" aria-pressed="${o.id === sort}">${esc(o.label)}</button>`).join('')}
+      </div>` : '';
+    $$('[data-vsort]', sortBox).forEach((b) => {
+      b.onclick = () => {
+        sort = b.dataset.vsort;
+        viewSort.set(tool.id, sort);
+        paintSort();
+        load(current);
+      };
+    });
+  };
+
+  const paintExtra = async () => {
+    extra.innerHTML = '';
+    if (!hasSubscription || current !== 'free') return;
+    const tab = current;
+    extra.innerHTML = '<div class="card"><div class="limit"><span>Загружаем подписку…</span></div></div>';
+    let subscribed = false;
+    try { subscribed = (await api.epicSubscription()).subscribed; } catch (err) { extra.innerHTML = ''; return; }
+    if (tab !== current || !content.isConnected) return;
+    extra.innerHTML = `
+      <div class="card">
+        <label class="check-row"><input type="checkbox" id="epic-sub" ${subscribed ? 'checked' : ''}><span>Уведомлять о новых бесплатных раздачах</span></label>
+        <div class="limit">${ic('info')}<span>Бот напишет в чат, когда начнётся новая раздача Epic Games.</span></div>
+      </div>`;
+    const box = $('#epic-sub', extra);
+    box.onchange = async () => {
+      box.disabled = true;
+      try {
+        const res = await api.setEpicSubscription(box.checked);
+        box.checked = res.subscribed;
+        toast(res.subscribed ? 'Подписка включена' : 'Подписка отключена');
+      } catch (err) {
+        box.checked = !box.checked;
+        toast(err.message || 'Не удалось изменить подписку');
+      } finally { box.disabled = false; }
+    };
+  };
+
+  const effectiveSort = () => (tabDef(current).nosort ? 'default' : sort);
+
+  const load = async (tab, { refresh = false } = {}) => {
+    const key = `${tool.id}:${tab}:${effectiveSort()}`;
     const cached = viewCache.get(key);
     if (cached && !refresh && Date.now() - cached.updatedAt < 5 * 60 * 1000) { paint(cached, tab); return; }
     body.innerHTML = '<div class="center-box" style="min-height:30vh"><div class="spinner"></div><p>Загружаем…</p></div>';
     try {
-      const data = await api.view(tool.id, tab, refresh);
-      const entry = { items: data.items, updatedAt: data.updatedAt || Date.now(), stale: data.stale };
+      const data = await api.view(tool.id, tab, { refresh, sort: effectiveSort(), offset: 0 });
+      const entry = { items: data.items, total: data.total ?? data.items.length, hasMore: Boolean(data.hasMore), updatedAt: data.updatedAt || Date.now(), stale: data.stale };
       viewCache.set(key, entry);
       paint(entry, tab);
     } catch (err) {
       paint(null, tab, err.message || 'Не удалось загрузить данные.');
+    }
+  };
+
+  const loadMore = async (tab, entry, button) => {
+    button.disabled = true;
+    button.textContent = 'Загружаем…';
+    try {
+      const data = await api.view(tool.id, tab, { sort: effectiveSort(), offset: entry.items.length });
+      entry.items = [...entry.items, ...data.items];
+      entry.total = data.total ?? entry.items.length;
+      entry.hasMore = Boolean(data.hasMore);
+      paint(entry, tab);
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = 'Показать ещё';
+      toast(err.message || 'Не удалось загрузить');
     }
   };
 
@@ -401,9 +516,13 @@ function renderViewTool(content, tool) {
       current = b.dataset.vtab;
       viewTab.set(tool.id, current);
       $$('[data-vtab]', content).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      paintSort();
+      paintExtra();
       load(current);
     };
   });
+  paintSort();
+  paintExtra();
   load(current);
 }
 
@@ -527,16 +646,16 @@ function filesHtml(tool) {
       <div class="slot-label">${i + 1}. ${esc(slot.label)}</div>
       ${state.toolFiles[i] ? item(state.toolFiles[i], i) : drop('Выберите файл', i)}`).join('')}${chips}</div>`;
   }
-  if (tool.multi) {
+  {
     const list = state.toolFiles;
+    const ordered = Boolean(tool.multi);
     return `<div class="file-area">
-      ${list.map((entry, i) => item(entry, i, `<span class="mv">
+      ${list.map((entry, i) => item(entry, i, !ordered ? '' : `<span class="mv">
         <button data-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Выше">${ic('up')}</button>
         <button data-move="${i}:1" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Ниже">${ic('down')}</button></span>`)).join('')}
       ${drop(list.length ? 'Добавить ещё файлы' : 'Выберите файлы', 'multi')}
-      ${list.length > 1 ? '<p class="note">Порядок файлов в результате такой же, как в списке.</p>' : ''}${chips}</div>`;
+      ${list.length > 1 ? `<p class="note">${ordered ? 'Порядок файлов в результате такой же, как в списке.' : 'Каждый файл обработается отдельно, результаты будут в одном списке.'}</p>` : ''}${chips}</div>`;
   }
-  return `<div class="file-area">${state.toolFiles[0] ? item(state.toolFiles[0], 0) : drop('Выберите файл', 0)}${chips}</div>`;
 }
 
 function chatCandidates(tool) {
@@ -567,8 +686,10 @@ function addFiles(tool, fileList, slotIndex) {
   if (!accepted.length) return;
 
   if (tool.slots) state.toolFiles[slotIndex] = accepted[0];
-  else if (tool.multi) state.toolFiles = [...state.toolFiles, ...accepted].slice(0, filesLimit());
-  else state.toolFiles = [accepted[0]];
+  else {
+    if (state.toolFiles.length + accepted.length > filesLimit()) toast(`За раз можно не больше ${filesLimit()} файлов`);
+    state.toolFiles = [...state.toolFiles, ...accepted].slice(0, filesLimit());
+  }
   redrawTool(tool);
 }
 
@@ -578,8 +699,8 @@ function addChatFile(tool, chat) {
     const idx = tool.slots.findIndex((slot, i) => !state.toolFiles[i] && slot.formats.includes(extOf(chat.name)));
     if (idx < 0) return toast('Все подходящие слоты уже заполнены');
     state.toolFiles[idx] = entry;
-  } else if (tool.multi) state.toolFiles = [...state.toolFiles, entry];
-  else state.toolFiles = [entry];
+  } else if (state.toolFiles.length >= filesLimit()) return toast(`За раз можно не больше ${filesLimit()} файлов`);
+  else state.toolFiles = [...state.toolFiles, entry];
   redrawTool(tool);
 }
 
@@ -596,7 +717,7 @@ function renderServerTool(content, tool, prefill = null) {
     ${inputHtml(tool)}
     ${paramsHtml(tool)}
     <div class="card">
-      <div class="limit">${ic('info')}<span>${needsFile ? `Размер файла до ${limit} МБ. ` : ''}Результат хранится ${storageMin()} мин.${tool.multi ? ` Файлов за раз - до ${filesLimit()}.` : ''}</span></div>
+      <div class="limit">${ic('info')}<span>${needsFile ? `Размер файла до ${limit} МБ. ` : ''}Результат хранится ${storageMin()} мин.${tool.slots ? '' : ` Файлов за раз - до ${filesLimit()}.`}</span></div>
     </div>`;
 
   redraw = (t) => {
@@ -657,7 +778,7 @@ function bindFiles(content, tool) {
     const formats = tool.slots ? tool.slots[slot].formats : tool.formats;
     const open = () => {
       fileTarget = { kind: 'tool', tool, slot };
-      prepareFileInput({ multiple: Boolean(tool.multi), accept: acceptAttr(formats) });
+      prepareFileInput({ multiple: !tool.slots, accept: acceptAttr(formats) });
       $('#file-input').click();
     };
     drop.onclick = open;

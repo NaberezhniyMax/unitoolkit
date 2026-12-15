@@ -25,8 +25,8 @@ async function startFlow(ctx) {
 
 async function handleFileInput(ctx, file) {
   const ext = path.extname(file.fileName).slice(1).toLowerCase();
-  // В Mini App параметр frontMatter приходит через параметры ожидания; в чате бота блок всегда включён.
-  const frontMatter = getAwaitingInput(ctx)?.params?.frontMatter !== false;
+  // Блок с источником сверху (YAML) - водяной знак конвертера: включается только явно (переключатель в Mini App).
+  const frontMatter = getAwaitingInput(ctx)?.params?.frontMatter === true;
 
   if (!FORMATS.includes(ext)) {
     await ctx.reply(`⚠️ Формат «${ext || 'без расширения'}» не поддерживается. Подойдут: ${FORMATS.filter((f) => f !== 'markdown').join(', ')}.`, backOnly('documents:convert'));

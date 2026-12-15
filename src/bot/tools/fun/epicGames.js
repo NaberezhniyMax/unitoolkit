@@ -30,13 +30,18 @@ const DEALS_QUERY = `query searchStoreQuery($allowCountries: String, $category: 
     }
   }
 }`;
-const DEALS_SCAN_COUNT = 40;
+const DEALS_SCAN_COUNT = 40; // размер одной страницы запроса
+const DEALS_MAX_PAGES = 10; // страниц за один сбор: до 400 позиций просмотра
 const RESULTS_COUNT = 10;
 
-function categoryKeyboard() {
+function categoryKeyboard(userId) {
+  const subscribed = userId ? subscriptionStore().isSubscribed(userId) : false;
   return Markup.inlineKeyboard([
     [Markup.button.callback('🔥 Скидки', 'fun:epic:cat:deals')],
     [Markup.button.callback('🎁 Бесплатные игры', 'fun:epic:cat:free')],
+    [subscribed
+      ? Markup.button.callback('🔕 Отписаться от раздач', 'fun:epic:unsub')
+      : Markup.button.callback('🔔 Уведомлять о раздачах', 'fun:epic:sub')],
     [Markup.button.callback('⬅ Назад', 'fun:home')],
   ]);
 }
@@ -59,24 +64,55 @@ function formatDate(iso) {
   return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
 }
 
-/** Скидки Epic Games без привязки к Telegram (для Mini App). */
-async function fetchDealItems() {
+const envMax = () => {
+  const n = Number.parseInt(process.env.EPIC_MAX_ITEMS, 10);
+  return Number.isFinite(n) ? Math.min(500, Math.max(10, n)) : 200;
+};
+
+async function fetchDealsPage(start) {
   const payload = await fetchJson(GRAPHQL_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       query: DEALS_QUERY,
-      variables: { allowCountries: 'US', category: 'games/edition/base', count: DEALS_SCAN_COUNT, country: 'US', locale: 'ru', sortBy: 'relevance', sortDir: 'DESC', start: 0 },
+      variables: { allowCountries: 'US', category: 'games/edition/base', count: DEALS_SCAN_COUNT, country: 'US', locale: 'ru', sortBy: 'relevance', sortDir: 'DESC', start },
     }),
+    timeoutMs: 12000,
   });
-  const elements = payload?.data?.Catalog?.searchStore?.elements || [];
-  const discounted = elements
-    .filter((el) => el.price?.totalPrice && el.price.totalPrice.discount > 0 && el.price.totalPrice.discountPrice > 0)
-    .sort((a, b) => b.price.totalPrice.discount - a.price.totalPrice.discount)
-    .slice(0, RESULTS_COUNT);
-  if (!discounted.length) throw new FunApiError('Скидок сейчас не нашлось.');
+  return payload?.data?.Catalog?.searchStore?.elements || [];
+}
 
-  return discounted.map((el) => {
+/**
+ * Скидки Epic Games без привязки к Telegram (для Mini App): постранично, пока витрина отдаёт игры
+ * или пока не набрано EPIC_MAX_ITEMS позиций со скидкой (по умолчанию 200). Лимита в 10 позиций больше нет.
+ */
+async function fetchDealItems({ max = envMax() } = {}) {
+  const discounted = [];
+  const seen = new Set();
+  let firstError = null;
+  for (let page = 0; page < DEALS_MAX_PAGES && discounted.length < max; page += 1) {
+    let elements;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      elements = await fetchDealsPage(page * DEALS_SCAN_COUNT);
+    } catch (err) {
+      firstError = firstError || err;
+      break;
+    }
+    if (!elements.length) break;
+    elements.forEach((el) => {
+      const price = el.price?.totalPrice;
+      const key = el.urlSlug || el.productSlug || el.title;
+      if (price && price.discount > 0 && price.discountPrice > 0 && !seen.has(key)) { seen.add(key); discounted.push(el); }
+    });
+    if (elements.length < DEALS_SCAN_COUNT) break;
+  }
+  if (!discounted.length) {
+    if (firstError) throw firstError;
+    throw new FunApiError('Скидок сейчас не нашлось.');
+  }
+
+  return discounted.slice(0, max).map((el) => {
     const price = el.price.totalPrice;
     const cur = price.currencyCode === 'USD' ? '$' : `${price.currencyCode || ''} `;
     return {
@@ -84,6 +120,7 @@ async function fetchDealItems() {
       price: `${cur}${(price.discountPrice / 100).toFixed(2)}`,
       oldPrice: `${cur}${(price.originalPrice / 100).toFixed(2)}`,
       discount: price.originalPrice > 0 ? Math.round((1 - price.discountPrice / price.originalPrice) * 100) : 0,
+      priceNum: price.discountPrice / 100,
       url: buildStoreUrl(el) || '',
     };
   });
@@ -101,21 +138,44 @@ async function fetchFreeItems() {
   freeNow.forEach((el) => {
     const offer = (el.promotions?.promotionalOffers || []).flatMap((g) => g.promotionalOffers || [])[0];
     const until = offer ? formatDate(offer.endDate) : null;
-    items.push({ title: String(el.title || 'Без названия'), price: 'Бесплатно', free: true, note: until ? `Успейте забрать до ${until}` : 'Бесплатно сейчас', url: buildStoreUrl(el) || '' });
+    items.push({ title: String(el.title || 'Без названия'), price: 'Бесплатно', free: true, priceNum: 0, note: until ? `Успейте забрать до ${until}` : 'Бесплатно сейчас', url: buildStoreUrl(el) || '' });
   });
   upcoming.forEach((el) => {
     const offer = getUpcomingOffer(el);
     const from = offer ? formatDate(offer.startDate) : null;
     const to = offer ? formatDate(offer.endDate) : null;
-    items.push({ title: String(el.title || 'Без названия'), price: '', upcoming: true, note: from && to ? `Станет бесплатной ${from} - ${to}` : 'Скоро', url: buildStoreUrl(el) || '' });
+    items.push({ title: String(el.title || 'Без названия'), price: '', priceNum: null, upcoming: true, note: from && to ? `Станет бесплатной ${from} - ${to}` : 'Скоро', url: buildStoreUrl(el) || '' });
   });
   return items;
 }
 
+/**
+ * Текущие бесплатные раздачи в виде, удобном для рассылки. offerKey = id игры + дата старта акции:
+ * одна и та же игра, розданная повторно позже, получит новый ключ и снова вызовет уведомление.
+ */
+async function fetchCurrentFreeOffers() {
+  const payload = await fetchJson(FREE_GAMES_URL, { timeoutMs: 15000 });
+  const elements = payload?.data?.Catalog?.searchStore?.elements || [];
+  return elements.filter(isCurrentlyFree).map((el) => {
+    const now = Date.now();
+    const offer = (el.promotions?.promotionalOffers || []).flatMap((g) => g.promotionalOffers || [])
+      .find((o) => new Date(o.startDate).getTime() <= now && now <= new Date(o.endDate).getTime());
+    return {
+      key: `${el.id || el.urlSlug || el.title}:${offer?.startDate || 'now'}`,
+      title: String(el.title || 'Без названия'),
+      endDate: offer?.endDate || null,
+      url: buildStoreUrl(el) || '',
+    };
+  });
+}
+
+const subscriptionStore = () => require('../../../utils/epicSubscriptionStore');
+
 async function showCategoryMenu(ctx) {
-  await ctx.editMessageText(`${TITLE}\n\nВыберите раздел:`, {
+  const subscribed = subscriptionStore().isSubscribed(ctx.from?.id);
+  await ctx.editMessageText(`${TITLE}\n\nВыберите раздел:${subscribed ? '\n\n🔔 Вы подписаны: бот напишет, когда начнётся новая бесплатная раздача.' : ''}`, {
     parse_mode: 'Markdown',
-    ...categoryKeyboard(),
+    ...categoryKeyboard(ctx.from?.id),
   });
 }
 
@@ -276,6 +336,23 @@ function registerActions(bot) {
     await ctx.answerCbQuery();
     await showFreeGames(ctx);
   });
+
+  bot.action('fun:epic:sub', async (ctx) => {
+    subscriptionStore().subscribe(ctx.from.id);
+    await ctx.answerCbQuery('🔔 Готово: напишу о новых раздачах');
+    await showCategoryMenu(ctx);
+  });
+
+  bot.action('fun:epic:unsub', async (ctx) => {
+    subscriptionStore().unsubscribe(ctx.from.id);
+    await ctx.answerCbQuery('🔕 Уведомления отключены');
+    // Кнопка есть и в самом уведомлении (это не меню): там просто убираем клавиатуру.
+    if (ctx.callbackQuery?.message?.text && !ctx.callbackQuery.message.text.includes('Выберите раздел')) {
+      await ctx.editMessageReplyMarkup({ inline_keyboard: [] }).catch(() => {});
+      return;
+    }
+    await showCategoryMenu(ctx);
+  });
 }
 
-module.exports = { TOOL_NAME, registerActions, fetchDealItems, fetchFreeItems };
+module.exports = { TOOL_NAME, registerActions, fetchDealItems, fetchFreeItems, fetchCurrentFreeOffers };

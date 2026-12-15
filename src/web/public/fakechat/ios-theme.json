@@ -1,0 +1,122 @@
+{
+  "scale": 3,
+  "width": 390,
+  "phoneHeight": 844,
+  "maxHeightPx": 4000,
+  "font": {
+    "family": "Inter",
+    "message": 17,
+    "time": 12,
+    "title": 17,
+    "status": 13,
+    "date": 14,
+    "quote": 15,
+    "placeholder": 17,
+    "statusBarTime": 17,
+    "lineHeight": 1.3
+  },
+  "statusBar": {
+    "height": 54
+  },
+  "header": {
+    "top": 8,
+    "height": 44,
+    "button": 40,
+    "avatar": 40,
+    "gap": 8,
+    "side": 12,
+    "pillRadius": 22
+  },
+  "bubble": {
+    "radius": 18,
+    "joinRadius": 5,
+    "padX": 12,
+    "padY": 7,
+    "maxWidthRatio": 0.78,
+    "gapInGroup": 2,
+    "gapBetweenGroups": 8,
+    "side": 10,
+    "tail": 6
+  },
+  "reply": {
+    "bar": 3,
+    "radius": 6,
+    "padX": 8,
+    "padY": 4,
+    "gap": 6,
+    "bg": "rgba(255,255,255,0.15)"
+  },
+  "media": {
+    "radius": 18,
+    "photoHeight": 180
+  },
+  "voice": {
+    "width": 180,
+    "play": 30,
+    "bars": 28
+  },
+  "sticker": {
+    "size": 84
+  },
+  "datePill": {
+    "padX": 12,
+    "padY": 5,
+    "marginY": 10,
+    "bg": "rgba(20,18,28,0.55)"
+  },
+  "inputBar": {
+    "height": 44,
+    "gap": 8,
+    "side": 12,
+    "bottom": 34,
+    "homeIndicator": {
+      "w": 134,
+      "h": 5,
+      "y": 8
+    }
+  },
+  "glass": {
+    "blur": 20,
+    "saturation": 1.8,
+    "fill": "rgba(24,22,32,0.42)",
+    "stroke": "rgba(255,255,255,0.10)",
+    "shadow": "rgba(0,0,0,0.25)"
+  },
+  "colors": {
+    "text": "#FFFFFF",
+    "subtle": "rgba(255,255,255,0.60)",
+    "status": "#9A98A8",
+    "outFrom": "#3E8B3A",
+    "outTo": "#7CA640",
+    "in": "#2B2638",
+    "inAlpha": 0.9,
+    "inTime": "rgba(190,184,210,0.75)",
+    "outTime": "rgba(255,255,255,0.65)",
+    "tick": "rgba(255,255,255,0.75)",
+    "wallpaperFallback": "#14121C",
+    "statusBar": "#FFFFFF"
+  },
+  "battery": {
+    "low": "#FF3B30",
+    "charging": "#34C759",
+    "lowPower": "#FFCC00",
+    "normal": "#FFFFFF",
+    "lowAt": 20
+  },
+  "watermark": {
+    "text": "toolkit",
+    "alpha": 0.35,
+    "size": 11,
+    "margin": 8
+  },
+  "avatarColors": [
+    "#E17076",
+    "#7B6CF6",
+    "#FAA774",
+    "#6EC9CB",
+    "#65AADD",
+    "#EE7AAE",
+    "#7BC862",
+    "#F2B24C"
+  ]
+}

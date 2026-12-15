@@ -18,6 +18,7 @@ const me = {
 };
 
 const tasks = [];
+let demoEpicSub = false;
 let taskSeq = 1;
 
 const users = [
@@ -152,12 +153,19 @@ export const demoApi = {
   async deleteTask(id) { const i = tasks.findIndex((x) => x.id === id); if (i >= 0) tasks.splice(i, 1); return { ok: true }; },
   async sendTask() { await wait(300); return { ok: true }; },
 
-  async view(toolId, tab) {
+  async view(toolId, tab, { sort = 'default', offset = 0, limit = 30 } = {}) {
     await wait(350);
-    const sample = (n, extra) => Array.from({ length: n }, (_, i) => ({ title: `Демо-игра ${i + 1}`, price: `$${(4.99 + i).toFixed(2)}`, oldPrice: `$${(14.99 + i * 2).toFixed(2)}`, discount: 50 + i, url: 'https://store.steampowered.com/', ...extra }));
-    if (toolId === 'epic' && tab === 'free') return { items: [{ title: 'Демо: бесплатно сейчас', price: 'Бесплатно', free: true, note: 'Успейте забрать до 20.11', url: 'https://store.epicgames.com/' }, { title: 'Демо: скоро', upcoming: true, note: 'Станет бесплатной 21.11 - 28.11', url: 'https://store.epicgames.com/' }], updatedAt: now() };
-    return { items: sample(6), updatedAt: now() };
+    if (toolId === 'epic' && tab === 'free') return { items: [{ title: 'Демо: бесплатно сейчас', price: 'Бесплатно', free: true, priceNum: 0, note: 'Успейте забрать до 20.11', url: 'https://store.epicgames.com/' }, { title: 'Демо: скоро', upcoming: true, priceNum: null, note: 'Станет бесплатной 21.11 - 28.11', url: 'https://store.epicgames.com/' }], total: 2, offset: 0, hasMore: false, updatedAt: now() };
+    const all = Array.from({ length: 75 }, (_, i) => ({ title: `Демо-игра ${i + 1}`, priceNum: 4.99 + ((i * 7) % 40), price: `$${(4.99 + ((i * 7) % 40)).toFixed(2)}`, oldPrice: `$${(14.99 + i).toFixed(2)}`, discount: 20 + (i % 60), url: 'https://store.steampowered.com/' }));
+    if (sort === 'priceAsc') all.sort((a, b) => a.priceNum - b.priceNum);
+    if (sort === 'priceDesc') all.sort((a, b) => b.priceNum - a.priceNum);
+    if (sort === 'discount') all.sort((a, b) => b.discount - a.discount);
+    return { items: all.slice(offset, offset + limit), total: all.length, offset, hasMore: offset + limit < all.length, updatedAt: now() };
   },
+  async epicSubscription() { return { subscribed: demoEpicSub }; },
+  async setEpicSubscription(enabled) { demoEpicSub = Boolean(enabled); return { subscribed: demoEpicSub }; },
+
+  fakechat: new Proxy({}, { get: () => async () => { throw new ApiError('Фейк-переписка доступна только при подключении к серверу.', 501, 'demo'); } }),
 
   durak: new Proxy({}, { get: () => async () => { throw new ApiError('Дурак доступен только при подключении к серверу.', 501, 'demo'); } }),
 

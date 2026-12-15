@@ -8,10 +8,28 @@ const { runBinary } = require('../../utils/systemTools');
 const yamlString = (value) => `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ')}"`;
 
 /**
+ * Служебный блок, который раньше дописывался сверху конвертированного файла (source / converted_with /
+ * converted_at): водяной знак конвертера. Вырезается из результата и из присланных файлов.
+ * Чужой YAML-блок (без converted_with) не трогаем.
+ */
+const CONVERTER_HEADER = /^\uFEFF?---[ \t]*\r?\n(?=(?:[^\n]*\n){0,6}?converted_with:)(?:[^\n]*\r?\n){1,6}?---[ \t]*(?:\r?\n|$)\s*/;
+
+function stripConverterHeader(text) {
+  const src = String(text ?? '');
+  const match = CONVERTER_HEADER.exec(src);
+  if (!match) return src;
+  const block = match[0];
+  // Защита: вырезаем, только если в блоке есть наши ключи, а не произвольный YAML.
+  return /(^|\n)converted_with:/.test(block) && /(^|\n)(source|converted_at):/.test(block) ? src.slice(block.length) : src;
+}
+
+/**
  * @param {string} text - Markdown (или простой текст) от провайдера / локального конвертера
  * @param {{ sourceName: string, via: string, frontMatter?: boolean, now?: Date }} meta
+ * frontMatter по умолчанию выключен: блок с источником - это водяной знак, он добавляется только по явной просьбе.
  */
-function normalizeMarkdown(text, { sourceName, via, frontMatter = true, now = new Date() }) {
+function normalizeMarkdown(text, { sourceName, via, frontMatter = false, now = new Date() }) {
+  text = stripConverterHeader(text);
   let body = String(text ?? '')
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')
@@ -87,4 +105,4 @@ async function localToMarkdown(inputPath, fileName, workDir) {
   return out;
 }
 
-module.exports = { normalizeMarkdown, htmlToMarkdown, localToMarkdown, LOCAL_FORMATS };
+module.exports = { normalizeMarkdown, stripConverterHeader, htmlToMarkdown, localToMarkdown, LOCAL_FORMATS };

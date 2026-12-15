@@ -31,6 +31,20 @@ async function request(method, path, body, signal) {
   return data;
 }
 
+/** multipart-запрос (загрузка файлов): Content-Type с boundary браузер выставляет сам. */
+async function form(method, path, body) {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, { method, headers: headers(), body });
+  } catch (err) {
+    throw new ApiError('Нет связи с сервером. Проверьте интернет.', 0, 'network');
+  }
+  let data = null;
+  try { data = await response.json(); } catch (err) { /* пустой ответ */ }
+  if (!response.ok) throw new ApiError(data?.message || `Ошибка сервера (${response.status})`, response.status, data?.error || 'error');
+  return data;
+}
+
 /** Создание задачи: multipart с прогрессом загрузки. */
 function createTask({ toolId, params, text, url, files = [], chatFileIds = [], order = [], onProgress, signal }) {
   return new Promise((resolve, reject) => {
@@ -89,7 +103,23 @@ export const realApi = {
   retryTask: (id) => request('POST', `/tasks/${id}/retry`),
   deleteTask: (id) => request('DELETE', `/tasks/${id}`),
   sendTask: (id, asFile = false) => request('POST', `/tasks/${id}/send`, { asFile }),
-  view: (toolId, tab, refresh = false) => request('GET', `/view/${toolId}/${tab}${refresh ? '?refresh=1' : ''}`),
+  view: (toolId, tab, { refresh = false, sort = 'default', offset = 0, limit = 30 } = {}) => request('GET', `/view/${toolId}/${tab}?${new URLSearchParams({ sort, offset: String(offset), limit: String(limit), ...(refresh ? { refresh: '1' } : {}) })}`),
+  fakechat: {
+    config: () => request('GET', '/fakechat/config'),
+    wallpapers: () => request('GET', '/fakechat/wallpapers'),
+    uploadWallpaper: (file) => { const f = new FormData(); f.append('file', file); return form('POST', '/fakechat/wallpapers', f); },
+    deleteWallpaper: (id) => request('DELETE', `/fakechat/wallpapers/${encodeURIComponent(id)}`),
+    parseScript: (script) => request('POST', '/fakechat/script/parse', { script }),
+    serializeScript: (messages) => request('POST', '/fakechat/script/serialize', { messages }),
+    render: (chat, avatarBlob) => {
+      const f = new FormData();
+      f.append('chat', JSON.stringify(chat));
+      if (avatarBlob) f.append('avatar', avatarBlob, 'avatar.jpg');
+      return form('POST', '/fakechat/render', f);
+    },
+  },
+  epicSubscription: () => request('GET', '/epic/subscription'),
+  setEpicSubscription: (enabled) => request('PUT', '/epic/subscription', { enabled }),
   durak: {
     mine: () => request('GET', '/durak/mine'),
     create: (settings) => request('POST', '/durak/rooms', settings),

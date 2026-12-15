@@ -334,7 +334,7 @@ const RUNNERS = {
   pdf2i: doc('pdfToImage', 'doc:tool:pdfToImage'),
   w2pdf: doc('wordToPdf', 'doc:tool:wordToPdf'),
   pdf2w: doc('pdfToWord', 'doc:tool:pdfToWord'),
-  tomd: doc('toMd', 'doc:tool:toMd', { extra: (p) => ({ frontMatter: p.frontMatter !== false }) }),
+  tomd: doc('toMd', 'doc:tool:toMd', { extra: (p) => ({ frontMatter: p.frontMatter === true }) }),
   t2pdf: doc('txtToPdf', 'doc:tool:txtToPdf'),
   pdfsec: {
     botAction: 'doc:tool:pdfSecurity',

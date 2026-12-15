@@ -83,6 +83,8 @@ function createAdminRouter(bot) {
       paymentsPending: paymentStore.pendingCount(),
       tasks24h: db.prepare('SELECT COUNT(*) AS n FROM web_tasks WHERE created_at > ?').get(dayAgo).n,
       tasksActive: db.prepare(`SELECT COUNT(*) AS n FROM web_tasks WHERE status IN ('queued','processing')`).get().n,
+      fakechat7d: require('../tools/fakechat/service').stats(7), // { ok, error, too_tall } за 7 дней
+      epicSubscribers: require('../utils/epicSubscriptionStore').countSubscribers(),
     });
   });
 

@@ -183,6 +183,50 @@ async function downloadChatFile(upload, inDir) {
   throw new Error(`Не удалось скачать файл из чата${failure.status ? ` (код ${failure.status})` : ''}. ${CHAT_FILE_HINT}`);
 }
 
+
+/**
+ * Пакетный режим: инструмент запускается по одному разу на каждый файл, результаты собираются вместе.
+ * Ошибка отдельного файла не обрывает остальные - в итоге она попадает в текстовую заметку.
+ * Ошибкой задача считается, только если не получилось ни одного файла.
+ */
+async function runBatch(job, uploads, outDir, isCancelled) {
+  const files = [];
+  const texts = [];
+  const failed = [];
+  const usedNames = new Set();
+
+  for (let i = 0; i < uploads.length; i += 1) {
+    if (isCancelled()) break;
+    const upload = uploads[i];
+    const subDir = path.join(outDir, `_b${i}`);
+    // eslint-disable-next-line no-await-in-loop
+    await fs.mkdir(subDir, { recursive: true });
+    // eslint-disable-next-line no-await-in-loop
+    const res = await runTool({ ...job, uploads: [upload], outDir: subDir });
+    if (res.error) { failed.push(`${upload.name || i + 1}: ${res.error}`); continue; }
+
+    for (const f of res.files) {
+      // Одинаковые имена результатов (два файла с одним названием) не должны затирать друг друга.
+      let name = f.name;
+      if (usedNames.has(name.toLowerCase())) {
+        const { name: base, ext } = path.parse(name);
+        let n = 2;
+        while (usedNames.has(`${base} (${n})${ext}`.toLowerCase())) n += 1;
+        name = `${base} (${n})${ext}`;
+      }
+      usedNames.add(name.toLowerCase());
+      files.push({ ...f, name });
+    }
+    res.texts.forEach((t) => texts.push(uploads.length > 1 ? { ...t, text: `${upload.name || `Файл ${i + 1}`}: ${t.text}` } : t));
+  }
+
+  if (!files.length && !texts.length) {
+    return { files: [], texts: [], error: failed[0] ? `Не удалось обработать ни один файл. ${failed[0]}` : 'Инструмент не вернул результат.' };
+  }
+  if (failed.length) texts.push({ text: `Не обработано файлов: ${failed.length} из ${uploads.length}.\n${failed.slice(0, 5).join('\n')}`, plain: true });
+  return { files, texts, error: null };
+}
+
 async function process_(id) {
   const row = getTaskRow(id);
   if (!row || row.status !== 'queued') return;
@@ -214,15 +258,13 @@ async function process_(id) {
     const params = parse(row.params, {});
     // Пароль нужен только на время обработки - сразу стираем его из базы.
     if (params.password) patchTask(id, { params: JSON.stringify({ ...params, password: '' }) });
-    const result = await runTool({
-      toolId: row.tool_id,
-      user: { id: row.user_id },
-      uploads,
-      params,
-      text: row.text_input,
-      url: row.url_input,
-      outDir,
-    });
+    const job = { toolId: row.tool_id, user: { id: row.user_id }, params, text: row.text_input, url: row.url_input };
+    // Одиночный инструмент (не склейка и не слоты) получил несколько файлов - обрабатываем каждый отдельно.
+    const catalogTool = require('./catalog').loadCatalog().byId.get(row.tool_id);
+    const batch = uploads.length > 1 && catalogTool && catalogTool.input === 'file' && !catalogTool.multi && !catalogTool.slots;
+    const result = batch
+      ? await runBatch(job, uploads, outDir, () => getTaskRow(id)?.status === 'cancelled')
+      : await runTool({ ...job, uploads, outDir });
 
     if (result.error) {
       finish({ status: 'error', error: result.error.slice(0, 600) });
@@ -243,6 +285,35 @@ async function process_(id) {
   } catch (err) {
     console.error(`task ${id} failed:`, err);
     finish({ status: 'error', error: String(err.message || 'Ошибка обработки').slice(0, 600) });
+  }
+}
+
+/**
+ * Задача, результат которой делается сразу, без очереди (Фейк-чат): вызывающий рисует файлы в папку out.
+ * Дальше это обычная задача: срок хранения, скачивание, отправка в чат, «Недавние задачи».
+ * Если produce бросит ошибку - запись и папка удаляются, в списке задач ничего не остаётся.
+ * @param {{ user: {id: number}, tool: {id: string, name: string}, title: string, produce: (outDir: string) => Promise<{ files: {name: string, path: string, size: number}[] }> }} opts
+ */
+async function createCompletedTask({ user, tool, title, produce }) {
+  const id = createTask({ user, tool, uploads: [], params: {}, text: title, url: '' });
+  const row = getTaskRow(id);
+  const outDir = path.join(row.work_dir, 'out');
+  try {
+    await fs.mkdir(outDir, { recursive: true });
+    const { files } = await produce(outDir);
+    const finishedAt = now();
+    patchTask(id, {
+      status: 'completed',
+      result: JSON.stringify({ files: files.map((f) => ({ name: f.name, size: f.size, path: f.path, as: null })), texts: [] }),
+      finished_at: finishedAt,
+      expires_at: finishedAt + storageMinutesFor(tierOf(user.id)) * 60 * 1000,
+    });
+    incrementOperations(user.id);
+    return serialize(getTaskRow(id));
+  } catch (err) {
+    getDb().prepare('DELETE FROM web_tasks WHERE id = ?').run(id);
+    await fs.rm(row.work_dir, { recursive: true, force: true }).catch(() => {});
+    throw err;
   }
 }
 
@@ -391,6 +462,6 @@ async function sendResultToChat(row, { asFile = false } = {}) {
 }
 
 module.exports = {
-  ACTIVE, createTask, getTaskRow, listTaskRows, countActive, patchTask, serialize, enqueue, cancelTask, retryTask,
+  ACTIVE, createCompletedTask, createTask, runBatch, getTaskRow, listTaskRows, countActive, patchTask, serialize, enqueue, cancelTask, retryTask,
   startTaskSystem, stopTaskSystem, sendResultToChat, cleanupExpired, previewKind, setBot, deliveryKind,
 };

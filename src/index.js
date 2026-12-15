@@ -99,6 +99,7 @@ registerStartCommand(bot);
 registerHelpCommand(bot);
 registerTextCommands(bot); // /cat /fact /excuse /toupper /tolower /howmanywords /caesar /uncaesar
 registerMiniAppCommands(bot); // /app
+require('./bot/commands/textFileCommands').registerTextFileCommands(bot); // /txt, /tomd с текстом и join (до mediaCommands: перехватывает /tomd с текстом)
 require('./bot/commands/mediaCommands').registerMediaCommands(bot); // слэш-команды-алиасы (/tomp3, /ocr...)
 registerMainMenuHandlers(bot);
 registerSettingsHandlers(bot);
@@ -148,6 +149,7 @@ configureBotMenu().catch((err) => {
 // а не когда он запустился — это особенность Telegraf. Поэтому лог о старте пишем сразу
 // после вызова launch() (он начинает поллинг синхронно), а .then() — для лога об остановке.
 const launchPromise = bot.launch();
+require('./services/epicFreeWatcher').startEpicFreeWatcher(bot); // уведомления о бесплатных раздачах Epic Games подписчикам
 console.log('🚀 Toolkit Bot запущен');
 
 let webServer = null;

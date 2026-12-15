@@ -60,7 +60,7 @@ async function step(name, fn) { await fn(); passed += 1; console.log(`  ok  ${na
 (async () => {
   getDb();
   trackUser({ id: 100, username: 'alice', first_name: 'Alice' });
-  const claim = store.createBankClaim({ userId: 100, amount: 100, currency: 'UAH', comment: 'Прем для @alice' }).payment;
+  const claim = store.createBankClaim({ userId: 100, amount: 100, currency: 'UAH', comment: 'Прем для @tag' }).payment;
   store.createBankClaim({ userId: 100, amount: 150, currency: 'XTR', comment: null }); // дубль игнорируется: открытая заявка уже есть
 
   await step('Список оплат: заявка видна, есть кнопка открыть и фильтр', async () => {

@@ -378,6 +378,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) load
 
 /* ------------------------------------------------------------------ создание */
 
+/** Готовая задача, созданная сервером сразу (Фейк-переписка): добавляем в список и открываем карточку результата. */
+export function showFinishedTask(task) {
+  state.tasks.unshift(stamp(task));
+  startPolling();
+  changed();
+  openTaskDetail(task.id);
+}
+
+
 /**
  * @param {object} tool - инструмент каталога
  * @param {{ files: File[], chatFileIds: number[], order: string[], params: object, text: string, url: string }} form

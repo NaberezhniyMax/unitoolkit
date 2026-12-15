@@ -327,7 +327,6 @@ function createApiRouter(bot) {
         const needed = tool.slots ? tool.slots.length : (tool.multi ? 1 : 1);
 
         if (total < needed) { await discard(); return fail(res, 400, tool.slots ? `Нужно файлов: ${needed}.` : 'Выберите файл.'); }
-        if (!tool.multi && !tool.slots && total > 1) { await discard(); return fail(res, 400, 'Этот инструмент принимает один файл.'); }
         if (tool.slots && total !== needed) { await discard(); return fail(res, 400, `Нужно файлов: ${needed}.`); }
 
         const chatEntries = new Map(ordered.map((r) => [`c:${r.id}`, { chatFile: { fileId: r.file_id, name: r.file_name, size: r.file_size } }]));
@@ -428,6 +427,7 @@ function createApiRouter(bot) {
   });
 
   router.use('/games', createGamesRouter());
+  router.use('/fakechat', require('./fakechat').createFakechatRouter());
   router.use('/durak', createDurakRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
   router.use('/pvp', createPvpRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
 
@@ -439,12 +439,40 @@ function createApiRouter(bot) {
     if (!tool || tool.runner !== 'view' || !hasView(tool.id)) return fail(res, 404, 'Раздел не найден.', 'not_found');
     if (!req.auth.isAdmin && !isToolEnabled(tool)) return fail(res, 403, 'Раздел временно отключён администратором.', 'disabled');
     try {
-      const data = await loadView(tool.id, req.params.tab, { force: req.query.refresh === '1' });
-      return res.json({ tab: req.params.tab, items: data.items, updatedAt: data.at, stale: Boolean(data.stale) });
+      const data = await loadView(tool.id, req.params.tab, {
+        force: req.query.refresh === '1', sort: String(req.query.sort || 'default'), offset: req.query.offset, limit: req.query.limit,
+      });
+      return res.json({
+        tab: req.params.tab, items: data.items, total: data.total, offset: data.offset, hasMore: data.hasMore, sort: data.sort,
+        updatedAt: data.at, stale: Boolean(data.stale),
+      });
     } catch (err) {
       if (err.status === 404) return fail(res, 404, err.message, 'not_found');
       return fail(res, 502, err.message || 'Не удалось получить данные.', 'upstream');
     }
+  });
+
+  /* ---------------------------------------- подписка на бесплатные раздачи Epic */
+
+  const epicSub = require('../../utils/epicSubscriptionStore');
+  const subLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, key: (req) => `epicsub:${req.auth.user.id}`, message: 'Слишком часто. Подождите минуту.' });
+
+  router.get('/epic/subscription', (req, res) => res.json({ subscribed: epicSub.isSubscribed(req.auth.user.id) }));
+
+  router.put('/epic/subscription', subLimiter, async (req, res) => {
+    const userId = req.auth.user.id;
+    const enabled = req.body?.enabled === true;
+    if (!enabled) { epicSub.unsubscribe(userId); return res.json({ subscribed: false }); }
+    if (epicSub.isSubscribed(userId)) return res.json({ subscribed: true });
+    if (!bot) return fail(res, 503, 'Уведомления сейчас недоступны.', 'unavailable');
+    try {
+      // Бот может писать пользователю только после «Старт»: проверяем сразу, а не молча теряем уведомления.
+      await bot.telegram.sendMessage(userId, '🔔 Подписка включена: напишу здесь, когда в Epic Games начнётся новая бесплатная раздача. Отключить можно в Mini App (Epic Games → Бесплатные) или в боте.');
+    } catch (err) {
+      return fail(res, 409, 'Не удалось написать вам в чат. Откройте чат с ботом, нажмите «Старт» и повторите.', 'bot_blocked');
+    }
+    epicSub.subscribe(userId);
+    return res.json({ subscribed: true });
   });
 
   /* -------------------------------------------------- tool -> bot handoff */
@@ -461,6 +489,7 @@ function createApiRouter(bot) {
 /* Скачивание: ссылки подписаны (HMAC), поэтому открываются без заголовка авторизации. */
 function createDownloadRouter() {
   const router = express.Router();
+  router.use(require('./fakechat').createFakechatDownloadRouter());
 
   router.get('/dl/:id/:part', async (req, res) => {
     const { id, part } = req.params;
