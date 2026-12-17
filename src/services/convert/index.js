@@ -5,7 +5,7 @@ const { getDb } = require('../../utils/db');
 
 // Цепочка конвертации: облачные провайдеры по порядку -> (если все недоступны) обработка на собственном сервере.
 //   CONVERT_PROVIDERS            порядок провайдеров (по умолчанию cloudconvert,ilovepdf); пусто или none - облако выключено
-//   CONVERT_CLOUD_OPS            какие операции можно отдавать в облако (по умолчанию wordToPdf,pdfToWord,compressPdf,toMarkdown)
+//   CONVERT_CLOUD_OPS            какие операции можно отдавать в облако (по умолчанию wordToPdf,pdfToWord,compressPdf,toMarkdown,extractPages)
 //   CONVERT_CLOUD_MAX_MB         файлы больше этого размера обрабатываются локально (по умолчанию 50)
 //   CONVERT_TIMEOUT_SEC          сколько ждать одного провайдера (по умолчанию 180)
 //   CONVERT_EXHAUSTED_COOLDOWN_MIN  на сколько минут отключать провайдера после исчерпания лимита (по умолчанию 360)
@@ -15,7 +15,7 @@ const PROVIDERS = {
   ilovepdf: require('./providers/ilovepdf'),
 };
 
-const OUT_EXT = { wordToPdf: 'pdf', pdfToWord: 'docx', compressPdf: 'pdf', toMarkdown: 'md' };
+const OUT_EXT = { wordToPdf: 'pdf', pdfToWord: 'docx', compressPdf: 'pdf', toMarkdown: 'md', extractPages: 'pdf' };
 const DEFAULT_OPS = Object.keys(OUT_EXT).join(',');
 const STATS_KEY = 'convertStats';
 
@@ -71,9 +71,10 @@ function activeCooldown(name, now = Date.now()) {
 /* ------------------------------------------------------------ цепочка */
 
 /**
- * @param {'wordToPdf'|'pdfToWord'|'compressPdf'|'toMarkdown'} op
+ * @param {'wordToPdf'|'pdfToWord'|'compressPdf'|'toMarkdown'|'extractPages'} op
  * @param {{ inputPath: string, fileName: string, outDir: string,
  *   local: () => Promise<string>,                       // обработка на своём сервере (последняя инстанция)
+ *   ranges?: string,                                     // для extractPages: "1-3,5" (страницы в порядке файла)
  *   accept?: (outPath: string) => Promise<boolean> }} job  // необязательная проверка результата облака
  * @returns {Promise<{ path: string, via: string }>} путь к результату и кто его сделал
  */

@@ -7,13 +7,19 @@ const { rateLimit } = require('../rateLimit');
 // Правила - в web/pvp/*.js, комнаты и таймеры - в web/pvp/rooms.js. Клиент получает изменения долгим опросом.
 
 const fail = (res, status, message, code = 'bad_request') => res.status(status).json({ error: code, message });
-const PREFIX = { ttt: 'ttt', bs: 'bs' };
+const PREFIX = { ttt: 'ttt', bs: 'bs', ck: 'ck' };
 
 function createPvpRouter(getBotUsername) {
   const router = express.Router();
   getConfig();
 
   router.use(rateLimit({ windowMs: 60 * 1000, max: 240, key: (req) => `pvp:${req.auth.user.id}`, message: 'Слишком быстро. Подождите немного.' }));
+
+  // Шашки можно выключить из админки (раздел «Игры Mini App»).
+  router.param('type', (req, res, next, type) => {
+    if (type === 'ck' && !req.auth.isAdmin && !require('../../utils/gameFlags').isGameEnabled('checkers')) return fail(res, 403, 'Игра временно отключена администратором.', 'disabled');
+    return next();
+  });
 
   const me = (req) => ({ id: req.auth.user.id, name: [req.auth.user.first_name, req.auth.user.last_name].filter(Boolean).join(' ') || req.auth.user.username || 'Игрок' });
 
@@ -99,6 +105,7 @@ function createPvpRouter(getBotUsername) {
       x: a.x,
       y: a.y,
       random: a.random === true,
+      path: Array.isArray(a.path) ? a.path.slice(0, 24).map(Number) : undefined, // шашки: цепочка клеток хода
       ships: Array.isArray(a.ships) ? a.ships.slice(0, 10) : undefined,
     });
   }));

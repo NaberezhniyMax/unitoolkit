@@ -165,6 +165,7 @@ export const demoApi = {
   async epicSubscription() { return { subscribed: demoEpicSub }; },
   async setEpicSubscription(enabled) { demoEpicSub = Boolean(enabled); return { subscribed: demoEpicSub }; },
 
+  poker: new Proxy({}, { get: () => async () => { throw new ApiError('Покер доступен только при подключении к серверу.', 501, 'demo'); } }),
   fakechat: new Proxy({}, { get: () => async () => { throw new ApiError('Фейк-переписка доступна только при подключении к серверу.', 501, 'demo'); } }),
 
   durak: new Proxy({}, { get: () => async () => { throw new ApiError('Дурак доступен только при подключении к серверу.', 501, 'demo'); } }),

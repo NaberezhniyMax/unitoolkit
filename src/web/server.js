@@ -88,12 +88,14 @@ async function startWebServer(bot) {
 
   require('./stakes').refundOrphans();
   await startTaskSystem(bot);
+  require('./routes/crash').startCrashSweeper(); // закрывает раунды Crash, завершившиеся без участия игрока
   const app = createApp(bot);
 
   return new Promise((resolve, reject) => {
     const server = app.listen(cfg.port, () => {
       console.log(`📱 Mini App: http://localhost:${cfg.port}/app/${cfg.url ? `  (публичный адрес: ${cfg.url}/app/)` : ''}`);
       warnIfNginxMismatch();
+      require('../games/poker/boot').start(bot, server); // покер: схема, WebSocket /ws, возврат стеков после аварийной остановки
       resolve(server);
     });
     server.on('error', reject);
@@ -113,6 +115,7 @@ function warnIfNginxMismatch() {
 
 function stopWebServer(server) {
   stopTaskSystem();
+  try { require('../games/poker/boot').stop(); } catch (err) { console.error('poker stop error:', err.message); } // возвращает фишки со столов на баланс
   if (server) server.close();
 }
 

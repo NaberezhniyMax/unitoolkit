@@ -69,6 +69,8 @@ function createAdminRouter(bot) {
 
   /* --------------------------------------------------------------- overview */
 
+  require('./poker').mountAdmin(router, { audit });
+
   router.get('/overview', (req, res) => {
     const users = userStore.getAllUsers();
     const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
@@ -236,12 +238,15 @@ function createAdminRouter(bot) {
 
   // Отдельная функция (id из catalog.json). Раздел при этом не трогается: функция работает, только когда включены оба.
   router.put('/availability/tool/:toolId', (req, res) => {
+    const gameFlags = require('../../utils/gameFlags');
     const tool = loadCatalog().byId.get(req.params.toolId);
-    if (!tool || !sectionOfTool(tool)) return fail(res, 404, 'Функция не найдена.', 'not_found');
+    const gameId = gameFlags.isGameToolId(req.params.toolId) ? req.params.toolId : null;
+    if (!gameId && (!tool || !sectionOfTool(tool))) return fail(res, 404, 'Функция не найдена.', 'not_found');
     if (typeof req.body.enabled !== 'boolean') return fail(res, 400, 'Поле enabled должно быть true или false.');
-    availability.setToolEnabled(tool.id, req.body.enabled);
-    audit(req, 'availability.tool', tool.id, { enabled: req.body.enabled });
-    return res.json({ id: tool.id, enabled: req.body.enabled });
+    const id = gameId || tool.id;
+    availability.setToolEnabled(id, req.body.enabled);
+    audit(req, 'availability.tool', id, { enabled: req.body.enabled });
+    return res.json({ id, enabled: req.body.enabled });
   });
 
   router.put('/availability/:id', (req, res) => {

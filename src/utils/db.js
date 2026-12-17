@@ -121,6 +121,112 @@ CREATE TABLE IF NOT EXISTS admin_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_admin_audit_at ON admin_audit(at DESC);
 
+-- Покер (схема версионируется в poker_meta.schema_version).
+CREATE TABLE IF NOT EXISTS poker_meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS poker_tables (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL,
+  host_id INTEGER NOT NULL,
+  mode TEXT NOT NULL,
+  sb INTEGER NOT NULL,
+  bb INTEGER NOT NULL,
+  seats INTEGER NOT NULL,
+  turn_seconds INTEGER NOT NULL,
+  bot_level TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at INTEGER NOT NULL,
+  closed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_poker_tables_status ON poker_tables(status, code);
+CREATE TABLE IF NOT EXISTS poker_seats (
+  table_id TEXT NOT NULL,
+  seat INTEGER NOT NULL,
+  user_id INTEGER,
+  bot_id TEXT,
+  name TEXT NOT NULL,
+  stack INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (table_id, seat)
+);
+CREATE INDEX IF NOT EXISTS idx_poker_seats_user ON poker_seats(user_id);
+CREATE TABLE IF NOT EXISTS poker_hands (
+  id TEXT PRIMARY KEY,
+  table_id TEXT NOT NULL,
+  hand_no INTEGER NOT NULL,
+  button INTEGER NOT NULL,
+  board TEXT,
+  deck TEXT,
+  result TEXT,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_poker_hands_table ON poker_hands(table_id, hand_no);
+CREATE TABLE IF NOT EXISTS poker_hand_players (
+  hand_id TEXT NOT NULL,
+  seat INTEGER NOT NULL,
+  user_id INTEGER,
+  bot_id TEXT,
+  hole TEXT,
+  invested INTEGER NOT NULL DEFAULT 0,
+  won INTEGER NOT NULL DEFAULT 0,
+  actions TEXT,
+  PRIMARY KEY (hand_id, seat)
+);
+CREATE INDEX IF NOT EXISTS idx_poker_hp_user ON poker_hand_players(user_id);
+CREATE TABLE IF NOT EXISTS poker_ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  table_id TEXT,
+  hand_id TEXT,
+  mode TEXT,
+  balance_before INTEGER,
+  balance_after INTEGER,
+  ts INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_poker_ledger_user ON poker_ledger(user_id, ts);
+CREATE INDEX IF NOT EXISTS idx_poker_ledger_table ON poker_ledger(table_id);
+CREATE TABLE IF NOT EXISTS poker_stats (
+  user_id INTEGER PRIMARY KEY,
+  hands INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  net INTEGER NOT NULL DEFAULT 0,
+  max_pot INTEGER NOT NULL DEFAULT 0,
+  best_hand TEXT,
+  best_score INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS poker_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS poker_flags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  users TEXT NOT NULL,
+  table_id TEXT,
+  detail TEXT,
+  ts INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_poker_flags_ts ON poker_flags(ts);
+
+-- Crash: раунды на общем балансе. crash_x100 - точка вылета ×100 (150 = 1.50x), известна только серверу до конца раунда.
+CREATE TABLE IF NOT EXISTS crash_rounds (
+  id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  bet INTEGER NOT NULL,
+  crash_x100 INTEGER NOT NULL,
+  salt TEXT NOT NULL,
+  auto_x100 INTEGER,
+  start_at INTEGER NOT NULL,
+  end_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'running',
+  cashed_x100 INTEGER,
+  payout INTEGER NOT NULL DEFAULT 0,
+  finished_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_crash_user ON crash_rounds(user_id, start_at DESC);
+CREATE INDEX IF NOT EXISTS idx_crash_running ON crash_rounds(status, end_at);
+
 -- Фейк-переписка: пользовательские обои чата (файлы лежат в data/fakechat/<user_id>/).
 CREATE TABLE IF NOT EXISTS fakechat_wallpapers (
   id TEXT PRIMARY KEY,

@@ -15,6 +15,7 @@ const MANAGEABLE_SECTIONS = [
   { id: 'network', label: '🌐 Сеть' },
   { id: 'fun', label: '🎉 Развлечения' },
   { id: 'utilities', label: '🧮 Утилиты' },
+  { id: 'games', label: '🎮 Игры Mini App (Покер, Crash, Шашки)' },
 ];
 
 function loadAvailability() {

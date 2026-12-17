@@ -12,6 +12,7 @@ import { syncBalance, stakeChips, stakeLabel, deltaHtml } from './bet.js';
 const GAMES = {
   ttt: { title: 'Крестики-нолики', invite: 'Сыграем в крестики-нолики?', module: './tictactoe.js' },
   bs: { title: 'Морской бой', invite: 'Сыграем в морской бой?', module: './battleship.js' },
+  ck: { title: 'Шашки', invite: 'Сыграем в шашки?', module: './checkers.js' },
 };
 const impls = {};
 

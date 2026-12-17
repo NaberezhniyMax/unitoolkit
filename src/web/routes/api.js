@@ -426,7 +426,11 @@ function createApiRouter(bot) {
     }
   });
 
+  // Какие игры Mini App выключены администратором (клиент прячет их в списке).
+  router.get('/games/flags', (req, res) => res.json({ disabled: req.auth.isAdmin ? [] : require('../../utils/gameFlags').disabledGames() }));
   router.use('/games', createGamesRouter());
+  router.use('/crash', require('./crash').createCrashRouter());
+  router.use('/poker', require('./poker').createPokerRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
   router.use('/fakechat', require('./fakechat').createFakechatRouter());
   router.use('/durak', createDurakRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
   router.use('/pvp', createPvpRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));

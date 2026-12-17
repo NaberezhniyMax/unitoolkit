@@ -52,6 +52,8 @@ const TEXT_COMMAND_GROUPS = [
       ['toupper', 'ВЕРХНИЙ РЕГИСТР: /toupper текст'],
       ['tolower', 'нижний регистр: /tolower текст'],
       ['howmanywords', 'сколько слов и символов: /howmanywords текст'],
+      ['poker', 'открыть Покер (Texas Hold\'em) в Mini App'],
+      ['extract', 'извлечь страницы из PDF: /extract 1-3,5 (с файлом или ответом на PDF)'],
       ['txt', 'файл .txt из текста: /txt текст; дописать в файл: /txt join текст (ответом на .txt/.md или с файлом)'],
     ],
   },

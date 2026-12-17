@@ -99,6 +99,8 @@ registerStartCommand(bot);
 registerHelpCommand(bot);
 registerTextCommands(bot); // /cat /fact /excuse /toupper /tolower /howmanywords /caesar /uncaesar
 registerMiniAppCommands(bot); // /app
+require('./bot/commands/pdfCommands').registerPdfCommands(bot); // /extract 1-3,5
+require('./bot/commands/pokerCommand').registerPokerCommand(bot); // /poker
 require('./bot/commands/textFileCommands').registerTextFileCommands(bot); // /txt, /tomd с текстом и join (до mediaCommands: перехватывает /tomd с текстом)
 require('./bot/commands/mediaCommands').registerMediaCommands(bot); // слэш-команды-алиасы (/tomp3, /ocr...)
 registerMainMenuHandlers(bot);

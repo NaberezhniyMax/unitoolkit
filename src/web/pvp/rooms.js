@@ -3,13 +3,14 @@ const stakes = require('../stakes');
 const { peekBalance } = require('../../utils/economyStore');
 const ttt = require('./ttt');
 const battleship = require('./battleship');
+const checkers = require('./checkers');
 const { RuleError: EngineRuleError } = require('./common');
 
-/* Комнаты для игр на двоих: крестики-нолики ("ttt") и морской бой ("bs").
+/* Комнаты для игр на двоих: крестики-нолики ("ttt"), морской бой ("bs") и шашки ("ck").
    Лобби по коду/ссылке, игра с ботом (морской бой), таймер хода, реванш, переподключение.
    Состояние живёт в памяти процесса. Клиенты получают изменения долгим опросом (как в "Дураке"). */
 
-const ENGINES = { ttt, bs: battleship };
+const ENGINES = { ttt, bs: battleship, ck: checkers };
 const TYPES = Object.keys(ENGINES);
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -195,7 +196,7 @@ function createRoom(user, type, { vsBot = false, skill = 'hard', bet = 0 } = {})
     code: newCode(), type, status: 'lobby',
     seats: [{ userId: user.id, name: cleanName(user.name), bot: false, lastSeen: Date.now(), afk: 0 }],
     game: null, version: 1, updated: Date.now(), created: Date.now(), waiters: [], deadline: null, turnTimer: null, botTimer: null,
-    score: [0, 0, 0], rematch: [false, false], first: 0, bet: stake, stakers: null, results: null, skill: skill === 'easy' ? 'easy' : 'hard',
+    score: [0, 0, 0], rematch: [false, false], first: 0, bet: stake, stakers: null, results: null, skill: ['easy', 'medium', 'hard'].includes(skill) ? skill : 'hard',
   };
   rooms.set(room.code, room);
   userRoom.set(user.id, room.code);

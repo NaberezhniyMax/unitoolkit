@@ -11,7 +11,7 @@ const ROLE_TAG = { admin: 'role-admin', premium: 'role-premium', default: 'role-
 const ROLE_LABEL = { admin: 'admin', premium: 'premium', default: 'default' };
 const ACTION_LABEL = {
   'user.update': 'Изменён пользователь', 'error.status': 'Статус ошибки', 'error.delete': 'Удалена ошибка', 'error.clear': 'Очищен журнал ошибок',
-  'error.group.status': 'Статус группы ошибок', 'error.group.delete': 'Удалена группа ошибок', 'availability.set': 'Доступность раздела', 'availability.tool': 'Доступность функции',
+  'error.group.status': 'Статус группы ошибок', 'error.group.delete': 'Удалена группа ошибок', 'availability.set': 'Доступность раздела', 'availability.tool': 'Доступность функции', 'poker.table.close': 'Закрыт стол покера', 'poker.settings': 'Настройки покера',
   'payment.approve': 'Выдан Premium по заявке', 'payment.reject': 'Отклонена заявка на оплату', 'payment.message': 'Сообщение по оплате',
   'feedback.reply': 'Ответ на отзыв', 'broadcast.start': 'Запущена рассылка', 'content.set': 'Обновлён список игр',
   'limits.set': 'Изменены лимиты', 'providers.reset': 'Сброшена пауза провайдеров',
@@ -76,11 +76,12 @@ function renderAdminPanel(content) {
         ${row('feedback', 'msg', 'Отзывы', 'Переписка с пользователями', o.feedbackNew)}
         ${row('broadcast', 'send', 'Рассылка', 'Сообщение пользователям бота')}
         ${row('content', 'game', 'Контент игр', 'Словари для игр бота')}
+        ${row('poker', 'game', 'Покер', 'Столы, раздачи, подозрительная активность, настройки')}
         ${row('audit', 'list', 'Журнал действий', 'Кто и что менял в панели')}
       </div>`;
     const screens = {
       users: ['Пользователи', renderUsers], errors: ['Журнал ошибок', renderErrors], avail: ['Доступность разделов и функций', renderAvailability], payments: ['Оплаты', renderPayments], limits: ['Лимиты и конвертация', renderLimits],
-      feedback: ['Отзывы', renderFeedback], broadcast: ['Рассылка', renderBroadcast], content: ['Контент игр', renderContent], audit: ['Журнал действий', renderAudit],
+      poker: ['Покер', renderPokerAdmin], feedback: ['Отзывы', renderFeedback], broadcast: ['Рассылка', renderBroadcast], content: ['Контент игр', renderContent], audit: ['Журнал действий', renderAudit],
     };
     $$('[data-section]', holder).forEach((b) => { b.onclick = () => pushScreen(...screens[b.dataset.section], b.dataset.section === 'users' ? 'admin-users' : null); });
   });
@@ -924,6 +925,61 @@ function openContentEdit(key) {
 }
 
 /* ------------------------------------------------------------------ журнал действий */
+
+function renderPokerAdmin(content) {
+  const holder = document.createElement('div');
+  holder.className = 'stack';
+  content.appendChild(holder);
+  loadInto(holder, () => Promise.all([api.admin.pokerTables(), api.admin.pokerFlags(), api.admin.pokerSettings()]), ([tables, flags, settings]) => {
+    const s = settings.settings;
+    const FLAG = { same_ip: 'Один IP за столом', chip_dumping: 'Подозрение на перевод фишек', invariant: 'Нарушен инвариант фишек' };
+    holder.innerHTML = `
+      <div class="card"><h3>Активные столы (${tables.tables.length})</h3>
+        ${tables.tables.length ? tables.tables.map((t) => `<div class="kv"><span><b>${esc(t.code)}</b> · ${t.mode === 'bots' ? 'с ботами' : 'с друзьями'} · ${t.sb}/${t.bb} · раздача ${t.handNo}<br><small class="note">${t.players.map((p) => `${esc(p.name)} (${fmtNum(p.stack)})`).join(', ')}</small></span>
+          <button class="btn small alt" data-close="${esc(t.id)}">Закрыть</button></div>`).join('') : '<p class="note">Столов нет.</p>'}</div>
+      <div class="card"><h3>Разбор раздачи</h3>
+        <div class="row"><input id="pk-a-hand" type="text" placeholder="ID раздачи" autocomplete="off"><button class="btn" id="pk-a-find" style="flex:none;width:auto;padding:0 18px">Найти</button></div>
+        <pre id="pk-a-out" class="note" style="white-space:pre-wrap;overflow-x:auto"></pre></div>
+      <div class="card"><h3>Игрок</h3>
+        <div class="row"><input id="pk-a-user" type="text" inputmode="numeric" placeholder="ID пользователя" autocomplete="off"><button class="btn" id="pk-a-user-go" style="flex:none;width:auto;padding:0 18px">Показать</button></div>
+        <pre id="pk-a-user-out" class="note" style="white-space:pre-wrap"></pre></div>
+      <div class="card"><h3>Подозрительная активность (${flags.flags.length})</h3>
+        ${flags.flags.length ? flags.flags.slice(0, 30).map((f) => `<div class="kv"><span>${esc(FLAG[f.kind] || f.kind)}<br><small class="note">игроки: ${f.users.join(', ') || '-'} · стол ${esc(f.table_id || '-')}${f.detail ? ` · ${esc(f.detail)}` : ''}</small></span><span>${fmtDate(f.ts)}</span></div>`).join('') : '<p class="note">Флагов нет.</p>'}</div>
+      <div class="card"><h3>Настройки</h3>
+        <label class="field"><span class="lab"><span>Уровни блайндов (JSON: sb, bb, min, max)</span></span><textarea id="pk-s-levels" rows="7" spellcheck="false">${esc(JSON.stringify(s.levels, null, 1))}</textarea></label>
+        <label class="field"><span class="lab"><span>Время на ход (список, секунды)</span></span><input id="pk-s-turns" value="${esc(s.turnSeconds.join(','))}"></label>
+        <label class="field"><span class="lab"><span>Время на ход по умолчанию</span></span><input id="pk-s-defturn" type="number" value="${s.defaultTurnSeconds}"></label>
+        <label class="field"><span class="lab"><span>Одновременных столов на игрока</span></span><input id="pk-s-tables" type="number" value="${s.maxTablesPerUser}"></label>
+        <label class="field"><span class="lab"><span>Суточный выигрыш у ботов, который становится валютой</span></span><input id="pk-s-botlimit" type="number" value="${s.botDailyWinLimit}"></label>
+        <label class="field"><span class="lab"><span>«Ваш ход» в чат, не более в сутки</span></span><input id="pk-s-notify" type="number" value="${s.turnNotificationsPerDay}"></label>
+        <button class="btn" id="pk-s-save">Сохранить</button></div>`;
+
+    $$('[data-close]', holder).forEach((b) => { b.onclick = async () => {
+      if (!(await confirmSheet({ title: 'Закрыть стол?', text: 'Фишки игроков вернутся на баланс, текущая раздача отменяется.', confirmLabel: 'Закрыть', danger: true }))) return;
+      try { await api.admin.pokerCloseTable(b.dataset.close); toast('Стол закрыт'); b.closest('.kv').remove(); } catch (err) { toast(err.message); }
+    }; });
+    $('#pk-a-find', holder).onclick = async () => {
+      try {
+        const r = await api.admin.pokerHand($('#pk-a-hand', holder).value.trim());
+        $('#pk-a-out', holder).textContent = JSON.stringify({ раздача: r.hand.hand_no, борд: r.hand.board, колода: r.hand.deck.slice(0, 30), итог: r.hand.result, игроки: r.players.map((p) => ({ место: p.seat, user: p.user_id, бот: p.bot_id, карты: p.hole, вложено: p.invested, выиграно: p.won })), ledger: r.ledger }, null, 1);
+      } catch (err) { $('#pk-a-out', holder).textContent = err.message; }
+    };
+    $('#pk-a-user-go', holder).onclick = async () => {
+      try { const r = await api.admin.pokerUser($('#pk-a-user', holder).value.trim()); $('#pk-a-user-out', holder).textContent = `Раздач: ${r.stats.hands}, побед: ${r.stats.wins}, итог: ${r.stats.net}, у ботов за сутки: ${r.botNetToday}`; } catch (err) { $('#pk-a-user-out', holder).textContent = err.message; }
+    };
+    $('#pk-s-save', holder).onclick = async () => {
+      let levels;
+      try { levels = JSON.parse($('#pk-s-levels', holder).value); } catch (err) { toast('Уровни: некорректный JSON'); return; }
+      try {
+        await api.admin.pokerSaveSettings({
+          levels, turnSeconds: $('#pk-s-turns', holder).value.split(',').map((x) => Number(x.trim())).filter(Boolean), defaultTurnSeconds: Number($('#pk-s-defturn', holder).value),
+          maxTablesPerUser: Number($('#pk-s-tables', holder).value), botDailyWinLimit: Number($('#pk-s-botlimit', holder).value), turnNotificationsPerDay: Number($('#pk-s-notify', holder).value),
+        });
+        toast('Сохранено');
+      } catch (err) { toast(err.message); }
+    };
+  });
+}
 
 function renderAudit(content) {
   const holder = document.createElement('div');

@@ -13,7 +13,7 @@ function registerStartCommand(bot) {
     if (/^t_[a-z0-9]{1,12}$/i.test(payload) && await openToolInChat(ctx, payload.slice(2))) return undefined;
 
     // Приглашение в комнату игры: https://t.me/<bot>?start=durak_КОД (ttt_КОД, bs_КОД) - отвечаем кнопкой, открывающей Mini App в комнате.
-    const room = payload.match(/^(durak|ttt|bs)_([A-Za-z0-9]{4,8})$/i);
+    const room = payload.match(/^(durak|ttt|bs|ck|poker)_([A-Za-z0-9]{4,8})$/i);
     if (room) {
       const url = webAppRoomUrl(`${room[1].toLowerCase()}_${room[2].toUpperCase()}`);
       if (url) {

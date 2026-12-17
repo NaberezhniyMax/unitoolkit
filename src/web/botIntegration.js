@@ -27,6 +27,13 @@ function webAppRoomUrl(payload) {
   return `${base}/app/?room=${encodeURIComponent(payload)}`;
 }
 
+/** Ссылка на Mini App сразу на экране игры: ?game=poker (читает main.js). */
+function webAppGameUrl(game) {
+  const base = String(process.env.WEBAPP_URL || '').replace(/\/+$/, '');
+  if (!/^https:\/\//i.test(base)) return null;
+  return `${base}/app/?game=${encodeURIComponent(game)}`;
+}
+
 function isMiniAppEnabled() {
   return Boolean(webAppUrl());
 }
@@ -97,4 +104,5 @@ function registerMiniAppCommands(bot) {
   });
 }
 
-module.exports = { webAppRoomUrl, webAppUrl, isMiniAppEnabled, webAppButtonRow, chatFilesMiddleware, openToolInChat, registerMiniAppCommands };
+module.exports = {
+  webAppGameUrl, webAppRoomUrl, webAppUrl, isMiniAppEnabled, webAppButtonRow, chatFilesMiddleware, openToolInChat, registerMiniAppCommands };

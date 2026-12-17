@@ -14,6 +14,9 @@ import { renderTod } from './games/tod.js';
 import { renderCities } from './games/cities.js';
 import { renderGame2048 } from './games/game2048.js';
 import { renderTetris } from './games/tetris.js';
+import { renderCrash } from './games/crash.js';
+import { renderPoker } from './games/poker.js';
+import { renderCheckers } from './games/checkers.js';
 
 /* Раздел «Игры»: браузерные игры прямо в приложении. Вордл заменяет виселицу из бота.
    Казино-игры (слоты, блэкджек) используют общий с ботом баланс. */
@@ -41,11 +44,14 @@ const GROUPS = [
       { id: 'blackjack', icon: '🃏', title: 'Блэкджек', desc: 'Против дилера, выплата 3:2', render: renderBlackjack },
       { id: 'roulette', icon: '🎡', title: 'Рулетка', desc: 'Классика, ставки на числа и цвета до ×35', render: renderRoulette },
       { id: 'slots', icon: '🎰', title: 'Слот-машина', desc: 'Слоты до Х50! Быстрее депать!', render: renderSlots },
+      { id: 'poker', icon: '♠️', title: 'Покер', desc: 'Texas Hold\'em: с ботами или с друзьями', render: renderPoker },
+      { id: 'crash', icon: '🚀', title: 'Crash', desc: 'Множитель растёт - успейте забрать до вылета', render: renderCrash },
     ],
   },
   {
     title: 'Для компании',
     games: [
+      { id: 'ck', icon: '⚪', title: 'Шашки', desc: 'Русские шашки: с ботом трёх уровней или с другом', render: renderCheckers },
       { id: 'bs', icon: '⚓', title: 'Морской бой', desc: 'С ботом или с другом по ссылке', render: renderBattleship },
       { id: 'durak', icon: '🃏', title: 'Дурак подкидной', desc: 'С друзьями по ссылке или с ботами', render: renderDurakMenu },
       { id: 'tod', icon: '🎭', title: 'Правда или действие', desc: 'Вопросы и задания для друзей', render: renderTod },
@@ -77,6 +83,12 @@ export function renderGames() {
       </div>`).join('')}`;
 
   $$('[data-game]', $('#main')).forEach((b) => { b.onclick = () => openGame(b.dataset.game); });
+
+  // Игры, выключенные администратором, прячем (сервер всё равно откажет).
+  api.games.flags().then(({ disabled }) => {
+    (disabled || []).forEach((id) => $(`[data-game="${id === 'checkers' ? 'ck' : id}"]`, $('#main'))?.remove());
+    $$('.games-list', $('#main')).forEach((list) => { if (!list.children.length) { list.previousElementSibling?.remove(); list.remove(); } });
+  }).catch(() => { /* список остаётся полным */ });
 
   // Баланс мог измениться (начисления, игры в боте) - тихо обновляем.
   api.games.wallet().then((w) => {

@@ -37,7 +37,7 @@ async function connect() {
     setApi(demoApi);
     state.demo = true;
   }
-  try {
+ /* try {
     [state.me, state.config] = await Promise.all([api.me(), api.config()]);
     return;
   } catch (err) {
@@ -49,7 +49,7 @@ async function connect() {
       throw redirect;
     }
     throw err;
-  }
+  } */
 }
 
 async function loadChatFiles() {
@@ -71,7 +71,16 @@ function openStartTool() {
     return;
   }
   // приглашения в крестики-нолики (ttt_КОД) и морской бой (bs_КОД)
-  const pvp = launch.match(/^(ttt|bs)_([A-Za-z0-9]{4,8})$/);
+  const pvp = launch.match(/^(ttt|bs|ck)_([A-Za-z0-9]{4,8})$/);
+  const poker = launch.match(/^poker_([A-Za-z0-9]{4,8})$/);
+  if (poker) {
+    import('./games/poker.js').then((m) => setTimeout(() => m.joinPokerInvite(poker[1].toUpperCase()), 350));
+    return;
+  }
+  if (params.get('game') === 'poker' || launch === 'poker') { // команда /poker
+    import('./games/poker.js').then((m) => setTimeout(() => m.openPoker(), 350));
+    return;
+  }
   if (pvp) {
     import('./games/pvp.js').then((m) => setTimeout(() => m.joinPvpInvite(pvp[1], pvp[2].toUpperCase()), 350));
     return;

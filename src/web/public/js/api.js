@@ -104,6 +104,20 @@ export const realApi = {
   deleteTask: (id) => request('DELETE', `/tasks/${id}`),
   sendTask: (id, asFile = false) => request('POST', `/tasks/${id}/send`, { asFile }),
   view: (toolId, tab, { refresh = false, sort = 'default', offset = 0, limit = 30 } = {}) => request('GET', `/view/${toolId}/${tab}?${new URLSearchParams({ sort, offset: String(offset), limit: String(limit), ...(refresh ? { refresh: '1' } : {}) })}`),
+  poker: {
+    config: () => request('GET', '/poker/config'),
+    create: (body) => request('POST', '/poker/create', body),
+    join: (code, buyin) => request('POST', '/poker/join', { code, buyin }),
+    table: (code) => request('GET', `/poker/table/${encodeURIComponent(code)}`),
+    history: () => request('GET', '/poker/history'),
+    hand: (id) => request('GET', `/poker/hand/${encodeURIComponent(id)}`),
+    prefs: (patch) => request('POST', '/poker/prefs', patch),
+  },
+  crash: {
+    state: () => request('GET', '/crash/state'),
+    start: (bet, auto) => request('POST', '/crash/start', { bet, auto: auto || null }),
+    cashout: (id) => request('POST', '/crash/cashout', { id }),
+  },
   fakechat: {
     config: () => request('GET', '/fakechat/config'),
     wallpapers: () => request('GET', '/fakechat/wallpapers'),
@@ -147,6 +161,7 @@ export const realApi = {
   },
   games: {
     wallet: () => request('GET', '/games/wallet'),
+    flags: () => request('GET', '/games/flags'),
     wordleNew: () => request('POST', '/games/wordle/new'),
     wordleGuess: (token, guess) => request('POST', '/games/wordle/guess', { token, guess }),
     wordleHint: (token) => request('POST', '/games/wordle/hint', { token }),
@@ -216,6 +231,13 @@ export const realApi = {
     contentItem: (key) => request('GET', `/admin/content/${key}`),
     saveContent: (key, items) => request('PUT', `/admin/content/${key}`, { items }),
     audit: (p) => request('GET', `/admin/audit${query(p)}`),
+    pokerTables: () => request('GET', '/admin/poker/tables'),
+    pokerCloseTable: (id) => request('POST', `/admin/poker/tables/${encodeURIComponent(id)}/close`),
+    pokerHand: (id) => request('GET', `/admin/poker/hands/${encodeURIComponent(id)}`),
+    pokerSettings: () => request('GET', '/admin/poker/settings'),
+    pokerSaveSettings: (patch) => request('PUT', '/admin/poker/settings', patch),
+    pokerFlags: () => request('GET', '/admin/poker/flags'),
+    pokerUser: (id) => request('GET', `/admin/poker/user/${encodeURIComponent(id)}`),
   },
 };
 
