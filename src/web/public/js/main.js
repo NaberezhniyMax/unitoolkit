@@ -37,7 +37,7 @@ async function connect() {
     setApi(demoApi);
     state.demo = true;
   }
- /* try {
+  try {
     [state.me, state.config] = await Promise.all([api.me(), api.config()]);
     return;
   } catch (err) {
@@ -49,7 +49,7 @@ async function connect() {
       throw redirect;
     }
     throw err;
-  } */
+  } 
 }
 
 async function loadChatFiles() {
