@@ -4,12 +4,12 @@ const os = require('os');
 const path = require('path');
 
 process.env.DB_PATH = path.join(os.tmpdir(), `poker-store-${process.pid}.db`);
-const { getDb } = require('../../../utils/db');
-const economy = require('../../../utils/economyStore');
-const store = require('../pokerStore');
-const manager = require('../tableManager');
-const { createPokerRouter } = require('../../../web/routes/poker');
-const { cardToStr } = require('../engine/deck');
+const { getDb } = require('../src/utils/db');
+const economy = require('../src/utils/economyStore');
+const store = require('../src/games/poker/pokerStore');
+const manager = require('../src/games/poker/tableManager');
+const { createPokerRouter } = require('../src/web/routes/poker');
+const { cardToStr } = require('../src/games/poker/engine/deck');
 
 store.init();
 manager.configure({ speed: 0.002, send: () => {}, isOnline: () => true, logError: () => {} });

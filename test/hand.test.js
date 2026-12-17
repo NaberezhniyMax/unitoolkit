@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { newHand, play, stackOf, applyAction, legalActions, checkInvariant, cards } = require('./helpers');
-const { RuleError } = require('../engine/hand');
+const { RuleError } = require('../src/games/poker/engine/hand');
 
 const throwsRule = (fn, re) => assert.throws(fn, (e) => e instanceof RuleError && (!re || re.test(e.message)));
 const act = (st, seat, type, amount) => applyAction(st, { seat, type, amount });
@@ -244,9 +244,9 @@ function randomAction(st, rnd) {
 }
 
 test('property: 100 000 случайных раздач - фишки сохраняются, колода без дублей, никто не выигрывает больше вложенного всеми', () => {
-  const { applyActionMut } = require('../engine/hand');
-  const { shuffledDeck, seededRandomInt } = require('../engine/deck');
-  const { startHand } = require('../engine/hand');
+  const { applyActionMut } = require('../src/games/poker/engine/hand');
+  const { shuffledDeck, seededRandomInt } = require('../src/games/poker/engine/deck');
+  const { startHand } = require('../src/games/poker/engine/hand');
   const int = seededRandomInt(20261215);
   let seed = 1;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };

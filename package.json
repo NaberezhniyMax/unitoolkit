@@ -7,7 +7,9 @@
     "node": ">=18"
   },
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js",
+    "test:watch": "node --test --watch test/*.test.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.3",
@@ -25,6 +27,7 @@
     "telegraf": "^4.16.3",
     "tesseract.js": "^5.1.0",
     "uuid": "^9.0.1",
+    "ws": "^8.23.3",
     "xlsx": "^0.18.5"
   }
 }

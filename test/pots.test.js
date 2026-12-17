@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { refundUncalled, buildPots, distribute } = require('../engine/pots');
+const { refundUncalled, buildPots, distribute } = require('../src/games/poker/engine/pots');
 
 const P = (seat, total, folded = false) => ({ seat, total, folded });
 const sum = (pots) => pots.reduce((s, p) => s + p.amount, 0);

@@ -59,10 +59,14 @@ function createApp(bot) {
 
   // Статика Mini App. no-cache + ETag: обновления приложения подхватываются сразу после деплоя.
   app.use('/app', express.static(cfg.publicDir, {
-    etag: true,
+    etag: false,
     maxAge: 0,
     setHeaders: (res, file) => {
-      res.setHeader('Cache-Control', 'no-cache');
+      // no-store нужен для старых Telegram WebView: no-cache иногда всё равно сохраняет
+      // JS-модули и при обновлении релиза пользователь продолжает видеть старый интерфейс.
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       if (file.endsWith('.json')) res.setHeader('Content-Type', 'application/json; charset=utf-8');
     },
   }));

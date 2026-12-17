@@ -143,7 +143,7 @@ test('слишком большой файл не уходит в облако',
 
 test('markdown: front matter и нормализация', () => {
   const { normalizeMarkdown } = require('../src/services/convert/markdown');
-  const out = normalizeMarkdown('\uFEFF# Заголовок  \r\n\r\n\r\n\r\nТекст\u200B', { sourceName: 'a "b".pdf', via: 'cloudconvert', now: new Date('2026-11-25T10:00:00Z') });
+  const out = normalizeMarkdown('\uFEFF# Заголовок  \r\n\r\n\r\n\r\nТекст\u200B', { sourceName: 'a "b".pdf', via: 'cloudconvert', frontMatter: true, now: new Date('2026-11-25T10:00:00Z') });
   assert.match(out, /^---\nsource: "a \\"b\\"\.pdf"\nconverted_with: cloudconvert\nconverted_at: 2026-11-25T10:00:00.000Z\n---\n\n# Заголовок\n\nТекст\n$/);
   assert.ok(!normalizeMarkdown('x', { sourceName: 'a', via: 'local', frontMatter: false }).startsWith('---'));
 });

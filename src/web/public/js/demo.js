@@ -173,6 +173,7 @@ export const demoApi = {
   pvp: new Proxy({}, { get: () => async () => { throw new ApiError('Эта игра доступна только при подключении к серверу.', 501, 'demo'); } }),
 
   games: {
+    async flags() { return { disabled: [] }; },
     async wallet() { return { balance: me.balance, minBet: 10, presets: [10, 50, 100, 500], accrual: me.accrual }; },
     async wordleHint(token) {
       const [, answer, t, h = '0'] = token.split(':');

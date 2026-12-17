@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { wrapText, placeMeta, groupFlags, lineStats } = require('../layout');
-const { normalizeModel, ValidationError } = require('../model');
-const { plural } = require('../i18n');
+const { wrapText, placeMeta, groupFlags, lineStats } = require('../src/tools/fakechat/layout');
+const { normalizeModel, ValidationError } = require('../src/tools/fakechat/model');
+const { plural } = require('../src/tools/fakechat/i18n');
 
 // Моноширинный «измеритель»: каждый символ шириной 10.
 const measure = (s) => Array.from(s).length * 10;

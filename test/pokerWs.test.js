@@ -10,11 +10,11 @@ process.env.DB_PATH = path.join(os.tmpdir(), `poker-ws-${process.pid}.db`);
 process.env.BOT_TOKEN = '123456:TESTTOKEN';
 delete process.env.WEBAPP_DEV_USER_ID;
 
-const economy = require('../utils/economyStore');
-const store = require('../games/poker/pokerStore');
-const manager = require('../games/poker/tableManager');
-const hub = require('../web/ws/hub');
-const wsHandler = require('../games/poker/wsHandler');
+const economy = require('../src/utils/economyStore');
+const store = require('../src/games/poker/pokerStore');
+const manager = require('../src/games/poker/tableManager');
+const hub = require('../src/web/ws/hub');
+const wsHandler = require('../src/games/poker/wsHandler');
 
 /** Подписанные данные Mini App, как их выдаёт Telegram. */
 function initDataFor(user) {

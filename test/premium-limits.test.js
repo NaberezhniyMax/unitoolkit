@@ -41,13 +41,13 @@ test('подписка Stars: активация, продление, идемп
   user(1);
   const now = Date.now();
   const first = { telegram_payment_charge_id: 'c1', total_amount: 150, currency: 'XTR', invoice_payload: 'premium', is_recurring: true, is_first_recurring: true, subscription_expiration_date: Math.floor((now + 30 * DAY) / 1000) };
-  assert.match(applyPayment(1, first, now), /Premium активирован/);
+  assert.match(applyPayment(1, first, now).text, /Premium активирован/);
   assert.strictEqual(tierOf(1), 'premium');
   assert.strictEqual(applyPayment(1, first, now), null, 'повторная доставка не должна начислять');
   const until1 = premiumInfo(1).until;
 
   const renewal = { ...first, telegram_payment_charge_id: 'c2', is_first_recurring: false, subscription_expiration_date: Math.floor((now + 60 * DAY) / 1000) };
-  assert.match(applyPayment(1, renewal, now), /продлён/);
+  assert.match(applyPayment(1, renewal, now).text, /продлён/);
   assert.ok(premiumInfo(1).until > until1);
 });
 
@@ -63,7 +63,7 @@ test('истёкшая подписка возвращает обычный та
 test('донат записывается как donate и не даёт Premium', () => {
   user(4);
   const msg = applyPayment(4, { telegram_payment_charge_id: 'd1', total_amount: 50, currency: 'XTR', invoice_payload: 'donate' });
-  assert.match(msg, /Спасибо/);
+  assert.match(msg.text, /Спасибо/);
   assert.strictEqual(tierOf(4), 'default');
   assert.strictEqual(getDb().prepare("SELECT kind FROM payments WHERE charge_id='d1'").get().kind, 'donate');
 });

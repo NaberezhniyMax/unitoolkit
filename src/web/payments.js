@@ -48,6 +48,7 @@ async function createDonateInvoice(bot, amount) {
 
 /** Проверка перед списанием: на неё нужно ответить за 10 секунд, иначе платёж отменится. */
 function checkPreCheckout(query) {
+  if (query.currency !== 'XTR') return 'Оплата поддерживается только в Telegram Stars.';
   if (query.invoice_payload === PAYLOAD_PREMIUM) {
     return query.total_amount === getConfig().premiumStars ? null : 'Цена Premium изменилась. Откройте оформление в приложении заново.';
   }

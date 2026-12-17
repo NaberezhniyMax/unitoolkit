@@ -1,7 +1,7 @@
-process.env.DB_PATH = require('os').tmpdir() + '/test-toolkit.db';
-require('fs').rmSync('/tmp/test-toolkit.db', { force: true });
+process.env.DB_PATH = require('path').join(require('os').tmpdir(), 'test-toolkit.db');
+require('fs').rmSync(process.env.DB_PATH, { force: true });
 const assert = require('assert');
-const { parseSearchRows } = require(require('path').join(__dirname, '..', 'bot/tools/fun/steamSales.js'));
+const { parseSearchRows } = require(require('path').join(__dirname, '..', 'src/bot/tools/fun/steamSales.js'));
 const html = `
 <a href="https://store.steampowered.com/app/1245620/ELDEN_RING/?snr=1_7_7" data-ds-appid="1245620" class="search_result_row ds_collapse_flag ">
  <div class="responsive_search_name_combined"><div class="col search_name ellipsis"><span class="title">ELDEN RING &amp; Co</span></div>
@@ -17,14 +17,14 @@ console.log(rows);
 assert.equal(rows.length, 3); assert.equal(rows[0].priceNum, 29.99); assert.equal(rows[0].discount, 50); assert.equal(rows[0].oldPrice, '$59.99');
 assert.equal(rows[1].free, true); assert.equal(rows[2].priceNum, null);
 
-const { sortItems } = require(require('path').join(__dirname, '..', 'web/viewData.js'));
+const { sortItems } = require(require('path').join(__dirname, '..', 'src/web/viewData.js'));
 const s = sortItems(rows, 'priceAsc').map(r => r.title); console.log(s);
 assert.deepEqual(s, ['Free Game','ELDEN RING & Co','No price yet']);
 assert.deepEqual(sortItems(rows, 'priceDesc').map(r=>r.title), ['ELDEN RING & Co','Free Game','No price yet']);
 
 // watcher
-const store = require(require('path').join(__dirname, '..', 'utils/epicSubscriptionStore.js'));
-const { checkOnce } = require(require('path').join(__dirname, '..', 'services/epicFreeWatcher.js'));
+const store = require(require('path').join(__dirname, '..', 'src/utils/epicSubscriptionStore.js'));
+const { checkOnce } = require(require('path').join(__dirname, '..', 'src/services/epicFreeWatcher.js'));
 (async () => {
   store.subscribe(1); store.subscribe(2); store.subscribe(3);
   const sent = [];

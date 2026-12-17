@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const os = require('os');
-const engine = require('../web/crash/engine');
+const engine = require('../src/web/crash/engine');
 
 test('множитель и обратная функция согласованы', () => {
   assert.equal(engine.multiplierX100At(0), 100);
@@ -68,9 +68,9 @@ test('payoutFor округляет вниз', () => assert.equal(engine.payoutFo
 
 /* ---- роутер: деньги, идемпотентность, фоновое закрытие ---- */
 process.env.DB_PATH = path.join(os.tmpdir(), `crash-${process.pid}.db`);
-const { getDb } = require('../utils/db');
-const economy = require('../utils/economyStore');
-const { createCrashRouter, settle } = require('../web/routes/crash');
+const { getDb } = require('../src/utils/db');
+const economy = require('../src/utils/economyStore');
+const { createCrashRouter, settle } = require('../src/web/routes/crash');
 
 function call(router, method, url, body, userId = 1) {
   return new Promise((resolve) => {

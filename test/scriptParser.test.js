@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseScript, serializeScript, seededRandom } = require('../scriptParser');
+const { parseScript, serializeScript, seededRandom } = require('../src/tools/fakechat/scriptParser');
 
 const NOW = new Date(2026, 11, 14, 12, 0);
 const parse = (src, opts = {}) => parseScript(src, { now: NOW, random: seededRandom(1), ...opts });

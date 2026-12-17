@@ -1,6 +1,6 @@
 process.env.DB_PATH = require('os').tmpdir() + '/t5.db';
 const assert = require('assert');
-const { registerTextFileCommands } = require(require('path').join(__dirname, '..', 'bot/commands/textFileCommands.js'));
+const { registerTextFileCommands } = require(require('path').join(__dirname, '..', 'src/bot/commands/textFileCommands.js'));
 let mw; registerTextFileCommands({ use: (fn) => { mw = fn; } });
 const files = { f1: 'первая строка\n', f2: '---\nsource: "Контекст.txt"\nconverted_with: cloudconvert\nconverted_at: 2026-12-13T17:08:19.870Z\n---\n\n# Заголовок\nтекст' };
 global.fetch = async (url) => ({ ok: true, arrayBuffer: async () => Buffer.from(files[String(url).split('/').pop()]) });

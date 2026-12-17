@@ -7,9 +7,9 @@ const path = require('path');
 const { PDFDocument } = require('pdf-lib');
 
 process.env.DB_PATH = path.join(os.tmpdir(), `extract-${process.pid}.db`);
-const { extractPdfPages, parsePageRanges, indicesToRanges } = require('../bot/tools/documents/extractPages');
-const { resetCooldowns } = require('../services/convert');
-const { parseExtractCommand } = require('../bot/commands/pdfCommands');
+const { extractPdfPages, parsePageRanges, indicesToRanges } = require('../src/bot/tools/documents/extractPages');
+const { resetCooldowns } = require('../src/services/convert');
+const { parseExtractCommand } = require('../src/bot/commands/pdfCommands');
 
 async function makePdf(pages) {
   const doc = await PDFDocument.create();

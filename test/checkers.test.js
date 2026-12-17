@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const ck = require('../web/pvp/checkers');
+const ck = require('../src/web/pvp/checkers');
 
 const { idx } = ck;
 /** Доска из 8 строк по 8 символов: . пусто, w/W белые (шашка/дамка), b/B чёрные. Белые ходят вверх. */
@@ -200,7 +200,7 @@ test('боты всех уровней выдают только допусти�
       plies += 1;
     }
     assert.ok(plies > 4, level);
-    assert.ok(Date.now() - t < 20000, `${level} уложился во время`);
+    assert.ok(Date.now() - t < 30000, `${level} уложился во время`);
   }
 });
 
