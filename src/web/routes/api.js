@@ -167,6 +167,7 @@ function createApiRouter(bot) {
     const cfg = getConfig();
     res.json({
       version: cfg.version,
+      build: cfg.build,
       bot: bot?.botInfo?.username || process.env.BOT_USERNAME || 'toolkit_tgbot',
       maxUploadMb: cfg.maxUploadMb,
       premiumMaxUploadMb: Math.max(cfg.maxUploadMb, cfg.premiumMaxUploadMb),
@@ -427,7 +428,7 @@ function createApiRouter(bot) {
   });
 
   // Какие игры Mini App выключены администратором (клиент прячет их в списке).
-  router.get('/games/flags', (req, res) => res.json({ disabled: req.auth.isAdmin ? [] : require('../../utils/gameFlags').disabledGames() }));
+  router.get('/games/flags', (req, res) => res.json({ disabled: req.auth.isAdmin ? [] : require('../gameFlags').disabledGames() }));
   router.use('/games', createGamesRouter());
   router.use('/crash', require('./crash').createCrashRouter());
   router.use('/poker', require('./poker').createPokerRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));

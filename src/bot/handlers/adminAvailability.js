@@ -40,7 +40,8 @@ async function showSectionTools(ctx, sectionId, requestedPage = 0) {
 function register(bot, guarded) {
   bot.action(/^admin:avail:sec:(\w+)$/, guarded((ctx) => showSectionTools(ctx, ctx.match[1], 0)));
   bot.action(/^admin:avail:p:(\w+):(\d+)$/, guarded((ctx) => showSectionTools(ctx, ctx.match[1], Number(ctx.match[2]))));
-  bot.action(/^admin:avail:tool:(\w+):(\w+):(\d+)$/, guarded(async (ctx) => {
+  // id игр содержит двоеточие (games:poker): \w+ его не пропускал, и кнопки раздела «Игры» молча ничего не делали.
+  bot.action(/^admin:avail:tool:([\w:]+):(\w+):(\d+)$/, guarded(async (ctx) => {
     const [, toolId, sectionId, page] = ctx.match;
     const known = (toolsBySection()[sectionId] || []).some((t) => t.id === toolId);
     if (known) toggleToolId(toolId);

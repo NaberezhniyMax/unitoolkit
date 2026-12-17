@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { getDb } = require('../../utils/db');
 const { getBalance, addBalance, touchActivity } = require('../../utils/economyStore');
-const { isGameEnabled } = require('../../utils/gameFlags');
+const { isGameEnabled } = require('../gameFlags');
 const { rateLimit } = require('../rateLimit');
 const engine = require('../crash/engine');
 

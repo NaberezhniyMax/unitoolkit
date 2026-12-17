@@ -1,6 +1,6 @@
 const { Markup } = require('telegraf');
 const { webAppGameUrl } = require('../../web/botIntegration');
-const { isGameEnabled } = require('../../utils/gameFlags');
+const { isGameEnabled } = require('../../web/gameFlags');
 const { isAdminCtx } = require('../../utils/admins');
 
 // /poker - открывает Mini App сразу на экране покера. Текст без разметки: никаких пользовательских данных в нём нет.

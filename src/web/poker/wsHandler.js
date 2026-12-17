@@ -1,5 +1,5 @@
 const manager = require('./tableManager');
-const hub = require('../../web/ws/hub');
+const hub = require('../ws/hub');
 
 // Сообщения покера по WebSocket: poker.join / leave / action / sit_out / sit_in / rebuy / react.
 // Каждый запрос может нести id - в ответ придёт { t: 'poker.ack', id, ok, error?, code? }.

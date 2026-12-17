@@ -1,4 +1,5 @@
 require('dotenv').config();
+const https = require('https');
 const { Telegraf, session } = require('telegraf');
 
 const { registerStartCommand } = require('./bot/commands/start');
@@ -42,7 +43,11 @@ if (!token) {
 // Все console.error(..., err) из инструментов попадают в журнал ошибок админ-панели.
 installConsoleCapture();
 
-const bot = new Telegraf(token);
+// Пустой "reason:" в ошибках вида "request to https://api.telegram.org/... failed, reason:" - это AggregateError Node 20+,
+// когда и IPv6, и IPv4-соединение с api.telegram.org не удались (на многих VPS IPv6 "есть, но не ходит").
+// Принудительно ходим к Telegram по IPv4; отключается переменной TELEGRAM_IPV4=0.
+const telegramAgent = new https.Agent({ keepAlive: true, keepAliveMsecs: 10000, ...(process.env.TELEGRAM_IPV4 === '0' ? {} : { family: 4 }) });
+const bot = new Telegraf(token, { telegram: { agent: telegramAgent } });
 recordActions(bot); // реестр bot.action: нужен Mini App и deep link t_<tool>
 
 // Контекст апдейта (пользователь, раздел) нужен журналу ошибок и счётчику операций в любом
@@ -138,29 +143,92 @@ async function configureBotMenu() {
   }
 }
 
+/* ------------------------------------------------------------------ запуск и остановка */
+
+let stopping = false;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 30000]; // дальше - каждые 30 секунд
+
+/** Текст причины для лога. У node-fetch при сетевом сбое message бывает пустым - тогда берём code/type/cause. */
+function describeError(err) {
+  if (err?.response?.error_code === 409) {
+    return '409 Conflict: этот токен уже опрашивает другой экземпляр бота (старый процесс ещё не завершился или бот запущен где-то ещё)';
+  }
+  const parts = [err?.message, err?.code, err?.type, err?.cause?.code, err?.cause?.message].filter(Boolean);
+  return [...new Set(parts)].join(' | ') || String(err);
+}
+
+/**
+ * Запускает long polling и перезапускает его при сбое. Промис Telegraf bot.launch() резолвится ТОЛЬКО когда бот
+ * остановлен, а при ошибке (409 Conflict при перезапуске/деплое, таймаут getMe/deleteWebhook) отклоняется. Раньше отказ
+ * никто не обрабатывал: Mini App-сервер жил дальше, а бот молча оставался незапущенным, и при остановке
+ * bot.stop() добавлял ошибку "Bot is not running!". Теперь запуск повторяется с нарастающей паузой.
+ * Служебные повторы пишутся через console.warn, чтобы не засорять журнал ошибок админ-панели.
+ */
+async function runBotWithRetry() {
+  for (let attempt = 0; !stopping; attempt += 1) {
+    try {
+      await bot.launch(); // возвращается только после остановки бота
+      return;
+    } catch (err) {
+      if (stopping) return;
+      if (err?.response?.error_code === 401) {
+        console.error('❌ Telegram отклонил BOT_TOKEN (401 Unauthorized). Проверьте токен в .env - бот не будет запущен.', err);
+        return;
+      }
+      const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+      console.warn(`⚠️ Бот не запустился (попытка ${attempt + 1}): ${describeError(err)}. Повтор через ${delay / 1000} с.`);
+      if (attempt === 9) console.error(`Бот не может запуститься уже ${attempt + 1} раз подряд: ${describeError(err)}`);
+      // после неудачного запуска Telegraf мог оставить полузапущенное состояние: чистим (stop() без запущенного бота бросает ошибку - это нормально)
+      try { bot.stop('retry'); } catch (stopErr) { /* бот и не был запущен */ }
+      await sleep(delay);
+    }
+  }
+}
+
+/** Меню и команды бота. Сетевой сбой при старте не должен оставлять бота без меню: несколько повторов. */
+async function configureBotMenuWithRetry() {
+  const attempts = 6;
+  for (let attempt = 0; attempt < attempts && !stopping; attempt += 1) {
+    try {
+      await configureBotMenu();
+      return;
+    } catch (err) {
+      if (attempt === attempts - 1) {
+        console.error('Не удалось настроить меню бота:', err);
+        return;
+      }
+      console.warn(`⚠️ Меню бота: попытка ${attempt + 1} не удалась (${describeError(err)}), повтор...`);
+      await sleep(RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]);
+    }
+  }
+}
+
 // Логи ошибок старше 20 дней удаляются автоматически: при старте и затем раз в час
 // (плюс при каждом открытии журнала в админ-панели).
 purgeOldErrors();
 setInterval(purgeOldErrors, 60 * 60 * 1000).unref();
 
-configureBotMenu().catch((err) => {
-  console.error('Не удалось настроить меню бота:', err);
-});
+async function main() {
+  const botTask = runBotWithRetry();
+  // Polling стартует не мгновенно: ошибка запуска (409, сеть) приходит в первые секунды. Если за это время
+  // bot.launch() не отказал - считаем, что бот работает.
+  const early = await Promise.race([botTask.then(() => 'stopped'), sleep(4000).then(() => 'running')]);
+  if (early === 'running') console.log('🚀 Toolkit Bot запущен');
 
-// ВАЖНО: promise от bot.launch() резолвится только когда бот ОСТАНОВЛЕН (после bot.stop()),
-// а не когда он запустился — это особенность Telegraf. Поэтому лог о старте пишем сразу
-// после вызова launch() (он начинает поллинг синхронно), а .then() — для лога об остановке.
-const launchPromise = bot.launch();
-require('./services/epicFreeWatcher').startEpicFreeWatcher(bot); // уведомления о бесплатных раздачах Epic Games подписчикам
-console.log('🚀 Toolkit Bot запущен');
+  configureBotMenuWithRetry();
+  require('./services/epicFreeWatcher').startEpicFreeWatcher(bot); // уведомления о бесплатных раздачах Epic Games подписчикам
+
+  botTask.then(() => console.log('🛑 Toolkit Bot остановлен'));
+}
 
 let webServer = null;
 startWebServer(bot).then((server) => { webServer = server; }).catch((err) => {
   console.error('Не удалось запустить Mini App сервер:', err);
 });
 
-launchPromise.then(() => {
-  console.log('🛑 Toolkit Bot остановлен');
+main().catch((err) => {
+  console.error('Ошибка при запуске бота:', err);
 });
 
 // Необработанные отказы промисов не должны ронять бота: логируем и продолжаем работу.
@@ -169,8 +237,15 @@ process.on('unhandledRejection', (reason) => {
 });
 
 function shutdown(signal) {
-  stopWebServer(webServer);
-  bot.stop(signal);
+  if (stopping) return;
+  stopping = true;
+  try { stopWebServer(webServer); } catch (err) { console.error('Ошибка остановки Mini App сервера:', err); }
+  // bot.stop() бросает "Bot is not running!", если polling ещё не стартовал (например, во время ретраев запуска) - это не ошибка.
+  try {
+    bot.stop(signal);
+  } catch (err) {
+    if (!/not running/i.test(err?.message || '')) console.error('Ошибка остановки бота:', err);
+  }
   closeDb();
 }
 

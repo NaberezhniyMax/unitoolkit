@@ -85,8 +85,8 @@ function createAdminRouter(bot) {
       paymentsPending: paymentStore.pendingCount(),
       tasks24h: db.prepare('SELECT COUNT(*) AS n FROM web_tasks WHERE created_at > ?').get(dayAgo).n,
       tasksActive: db.prepare(`SELECT COUNT(*) AS n FROM web_tasks WHERE status IN ('queued','processing')`).get().n,
-      fakechat7d: require('../tools/fakechat/service').stats(7), // { ok, error, too_tall } за 7 дней
-      epicSubscribers: require('../utils/epicSubscriptionStore').countSubscribers(),
+      fakechat7d: require('../../tools/fakechat/service').stats(7), // { ok, error, too_tall } за 7 дней
+      epicSubscribers: require('../../utils/epicSubscriptionStore').countSubscribers(),
     });
   });
 
@@ -238,7 +238,7 @@ function createAdminRouter(bot) {
 
   // Отдельная функция (id из catalog.json). Раздел при этом не трогается: функция работает, только когда включены оба.
   router.put('/availability/tool/:toolId', (req, res) => {
-    const gameFlags = require('../../utils/gameFlags');
+    const gameFlags = require('../gameFlags');
     const tool = loadCatalog().byId.get(req.params.toolId);
     const gameId = gameFlags.isGameToolId(req.params.toolId) ? req.params.toolId : null;
     if (!gameId && (!tool || !sectionOfTool(tool))) return fail(res, 404, 'Функция не найдена.', 'not_found');

@@ -7,6 +7,7 @@ const { createApiRouter, createDownloadRouter } = require('./routes/api');
 const { createAdminRouter } = require('./routes/admin');
 const { startTaskSystem, stopTaskSystem } = require('./tasks');
 const { rateLimit } = require('./rateLimit');
+const { createVersionedAssets } = require('./assetVersioning');
 
 const CSP = [
   "default-src 'self'",
@@ -57,6 +58,10 @@ function createApp(bot) {
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'Метод не найден.' }));
 
+  // index.html и js-модули отдаются с ?v=<сборка> в адресах (см. assetVersioning.js): после деплоя WebView Telegram не может
+  // показать старую версию из своего кэша. Остальная статика - ниже.
+  app.use('/app', createVersionedAssets(cfg.publicDir, cfg.build));
+
   // Статика Mini App. no-cache + ETag: обновления приложения подхватываются сразу после деплоя.
   app.use('/app', express.static(cfg.publicDir, {
     etag: false,
@@ -99,7 +104,13 @@ async function startWebServer(bot) {
     const server = app.listen(cfg.port, () => {
       console.log(`📱 Mini App: http://localhost:${cfg.port}/app/${cfg.url ? `  (публичный адрес: ${cfg.url}/app/)` : ''}`);
       warnIfNginxMismatch();
-      require('../games/poker/boot').start(bot, server); // покер: схема, WebSocket /ws, возврат стеков после аварийной остановки
+      // Исключение внутри этого колбэка уронило бы весь процесс (uncaughtException), поэтому покер стартует под try/catch:
+      // при сбое покера бот и остальной Mini App продолжают работать.
+      try {
+        require('./poker/boot').start(bot, server); // покер: схема, WebSocket /ws, возврат стеков после аварийной остановки
+      } catch (err) {
+        console.error('Покер не запустился:', err);
+      }
       resolve(server);
     });
     server.on('error', reject);
@@ -119,7 +130,7 @@ function warnIfNginxMismatch() {
 
 function stopWebServer(server) {
   stopTaskSystem();
-  try { require('../games/poker/boot').stop(); } catch (err) { console.error('poker stop error:', err.message); } // возвращает фишки со столов на баланс
+  try { require('./poker/boot').stop(); } catch (err) { console.error('poker stop error:', err.message); } // возвращает фишки со столов на баланс
   if (server) server.close();
 }
 

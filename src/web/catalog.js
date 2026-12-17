@@ -44,7 +44,7 @@ function toolsBySection() {
     if (!section) return;
     (groups[section] ||= []).push({ id: t.id, name: t.name, enabled: !off.has(t.id) });
   });
-  groups.games = require('../utils/gameFlags').gameTools();
+  groups.games = require('./gameFlags').gameTools();
   return groups;
 }
 

@@ -17,7 +17,7 @@ function createPvpRouter(getBotUsername) {
 
   // Шашки можно выключить из админки (раздел «Игры Mini App»).
   router.param('type', (req, res, next, type) => {
-    if (type === 'ck' && !req.auth.isAdmin && !require('../../utils/gameFlags').isGameEnabled('checkers')) return fail(res, 403, 'Игра временно отключена администратором.', 'disabled');
+    if (type === 'ck' && !req.auth.isAdmin && !require('../gameFlags').isGameEnabled('checkers')) return fail(res, 403, 'Игра временно отключена администратором.', 'disabled');
     return next();
   });
 

@@ -14,6 +14,9 @@ const { getLimit } = require('../utils/limitsStore');
 //   WEBAPP_MAX_REQUEST_MB   необязательно: потолок размера ВСЕГО запроса загрузки (все файлы вместе).
 //                           По умолчанию = самый большой лимит файла * 2 (+2 МБ служебных).
 
+// Идентификатор сборки: меняется при каждом запуске сервера (деплое). Нужен для обхода кэша WebView и для диагностики "старой версии".
+const BUILD_ID = process.env.APP_BUILD || Date.now().toString(36);
+
 function intEnv(name, fallback, min = 1) {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value >= min ? Math.floor(value) : fallback;
@@ -66,6 +69,7 @@ function getConfig() {
     production,
     trustProxy: process.env.WEBAPP_TRUST_PROXY !== '0',
     version: process.env.APP_VERSION || '1.0.0',
+    build: BUILD_ID,
     links: {
       // По умолчанию - те же ссылки, что в настройках бота (bot/keyboards/settingsKeyboard.js).
       dev: process.env.WEBAPP_LINK_DEV || 'https://telegra.ph/DevBlog-08-11',

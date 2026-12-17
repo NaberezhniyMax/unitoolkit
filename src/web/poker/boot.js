@@ -1,7 +1,7 @@
 const store = require('./pokerStore');
 const manager = require('./tableManager');
 const wsHandler = require('./wsHandler');
-const hub = require('../../web/ws/hub');
+const hub = require('../ws/hub');
 const { getAdminIds } = require('../../utils/admins');
 
 // Запуск покера при старте веб-сервера: схема, подключение транспорта и бота, возврат фишек со столов, оставшихся после аварийного завершения.

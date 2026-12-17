@@ -1,12 +1,12 @@
 const express = require('express');
-const store = require('../../games/poker/pokerStore');
-const manager = require('../../games/poker/tableManager');
-const { isGameEnabled } = require('../../utils/gameFlags');
+const store = require('../poker/pokerStore');
+const manager = require('../poker/tableManager');
+const { isGameEnabled } = require('../gameFlags');
 const { getBalance, touchActivity } = require('../../utils/economyStore');
 const { rateLimit } = require('../rateLimit');
-const { cardToStr } = require('../../games/poker/engine/deck');
+const { cardToStr } = require('../poker/engine/deck');
 
-// REST покера: лобби, создание стола, вход по коду, история, настройки. Игра идёт по WebSocket (games/poker/wsHandler.js).
+// REST покера: лобби, создание стола, вход по коду, история, настройки. Игра идёт по WebSocket (web/poker/wsHandler.js).
 
 const fail = (res, status, message, code = 'bad_request') => res.status(status).json({ error: code, message });
 
