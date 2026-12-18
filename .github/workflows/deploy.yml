@@ -22,4 +22,6 @@ jobs:
 
             cd ~/unitoolkit
             git pull origin main
+            export APP_BUILD="$(git rev-parse --short=12 HEAD)"
+            sed -i "s/^APP_BUILD=.*/APP_BUILD=${APP_BUILD}/" .env
             pm2 restart unitool || pm2 start src/index.js --name unitool
