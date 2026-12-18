@@ -92,6 +92,7 @@ function media(key, options = {}) {
       if (mode === 'two') {
         if (files.length < 2) throw new UserFacingError('Нужны оба файла.');
         await press(ctx, `media:tool:${key}`);
+        mergeAwaitingParams(ctx, extra);
         await feedFile(ctx, tool, files[0]);
         await feedFile(ctx, tool, files[1]);
         return;
@@ -190,6 +191,18 @@ function plainText(toolModule, entry, step) {
     },
   };
 }
+
+/** Code Insight: тип кода приходит параметром Mini App, сам код - текстом. */
+const codeInsightRunner = {
+  botAction: 'dev:tool:codeInsight',
+  async run(ctx, input) {
+    const tool = require('../bot/tools/developer/codeInsight');
+    const code = String(input.text || '').trim();
+    if (!code) throw new UserFacingError('Вставьте код для анализа.');
+    setAwaitingInput(ctx, tool.TOOL_NAME, 'awaitCode', { type: input.params.type === 'disassembled' ? 'disassembled' : 'decompiled' });
+    await feedText(ctx, tool, code);
+  },
+};
 
 /* ---------------------------------------------------------------- fun */
 
@@ -293,7 +306,7 @@ const RUNNERS = {
   vrev: media('reverseVideo'),
   vsize: media('resizeVideo', { extra: (p) => ({ width: num(p.width, 1280) }) }),
   vconv: media('convertVideo'),
-  vwm: media('addWatermarkVideo', { mode: 'two' }),
+  vwm: media('addWatermarkVideo', { mode: 'two', extra: (p) => ({ options: { position: p.position } }) }),
   vmerge: media('mergeVideos'),
   vfps: media('changeFps', { extra: (p) => ({ fps: num(p.fps, 30) }) }),
   vmeta: media('videoMetadata'),
@@ -319,7 +332,7 @@ const RUNNERS = {
   i2st: media('imageToSticker'),
   isize: media('resizeImage', { caption: (p) => String(p.size || '1280') }),
   icomp: media('compressImage', { extra: (p) => ({ qscale: QSCALE_BY_QUALITY[p.quality] || 8 }) }),
-  iwm: media('watermarkImage', { mode: 'two' }),
+  iwm: media('watermarkImage', { mode: 'two', extra: (p) => ({ options: { position: p.position } }) }),
   iconv: media('convertImage'),
   imeta: media('imageMetadata'),
   irm: media('removeImageMetadata'),
@@ -415,6 +428,7 @@ const RUNNERS = {
   anycrap: funPress('fun:tool:anycrap'),
   excuse: { ...funCall('../bot/tools/fun/excuser', 'showExcuse'), botAction: 'fun:tool:excuser' },
   fact: { ...funCall('../bot/tools/fun/uselessFact', 'showFact'), botAction: 'fun:tool:uselessFact' },
+  codeins: codeInsightRunner,
   dltt: tiktokRunner,
   dlyt: reelsRunner,
 };

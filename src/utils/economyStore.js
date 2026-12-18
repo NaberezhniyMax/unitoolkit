@@ -103,7 +103,7 @@ function getAccrualStatus(userId) {
   const entry = getEntry(userId);
   const { amount, intervalMs } = accrualFor(tierOf(userId));
   const msUntilNext = Math.max(0, intervalMs - (Date.now() - entry.lastAccrual));
-  return { balance: entry.balance, msUntilNext, amount };
+  return { balance: entry.balance, msUntilNext, amount, intervalMs, inactivityDays: INACTIVITY_LIMIT_MS / (24 * 60 * 60 * 1000) };
 }
 
 function setBalance(userId, amount) {

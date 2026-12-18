@@ -6,7 +6,7 @@ const path = require('path');
 
 process.env.DB_PATH = path.join(os.tmpdir(), `game-catalog-${process.pid}.db`);
 
-const gameFlags = require('../src/utils/gameFlags');
+const gameFlags = require('../src/web/gameFlags');
 
 test('в каталоге Mini App есть Crash, Покер и Шашки', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'src/web/public/js/games.js'), 'utf8');

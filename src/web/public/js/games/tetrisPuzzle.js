@@ -27,6 +27,9 @@ const normalize = (cells) => {
   return cells.map(([r, c]) => [r - minR, c - minC]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 };
 const rotate = (cells) => normalize(cells.map(([r, c]) => [c, -r]));
+const rotateBack = (cells) => normalize(cells.map(([r, c]) => [-c, r]));
+/** Поворот фигуры на 90°: dir > 0 - по часовой, иначе против. */
+export const rotatePiece = (cells, dir = 1) => (dir > 0 ? rotate(cells) : rotateBack(cells));
 
 /** Все различные повороты фигуры: у квадрата один, у палочки два, у L четыре. */
 export function orientations(cells) {
@@ -99,6 +102,7 @@ export function startPuzzle(content, { onMenu }) {
   let over = false;
   let drag = null;
   let alive = true;
+  let selected = 0; // фигура, которую вращают клавиши, когда ничего не перетаскивается
 
   content.innerHTML = `
     <div class="game-wrap">
@@ -109,7 +113,7 @@ export function startPuzzle(content, { onMenu }) {
           <div class="g2048-score"><small>Рекорд</small><b id="bp-best">0</b></div>
         </div>
       </div>
-      <p class="note game-hint">Перетащите фигуру на поле. Заполненные строки и столбцы сгорают - чем больше линий за раз, тем больше очков.</p>
+      <p class="note game-hint">Перетащите фигуру на поле. Повернуть: касание фигуры или кнопка ↻ (на ПК - клавиши R, Пробел, ↑ / Q, ←). Заполненные строки и столбцы сгорают - чем больше линий за раз, тем больше очков.</p>
       <div class="bp-boardwrap">
         <div class="bp-board" id="bp-board">${'<i class="bp-cell"></i>'.repeat(N * N)}</div>
         <div class="g2048-over" id="bp-over" hidden></div>
@@ -151,7 +155,7 @@ export function startPuzzle(content, { onMenu }) {
       const filled = new Set(piece.cells.map(([r, c]) => `${r},${c}`));
       const cells = [];
       for (let r = 0; r < h; r += 1) for (let c = 0; c < w; c += 1) cells.push(filled.has(`${r},${c}`) ? `<i style="background:${piece.color}"></i>` : '<i class="blank"></i>');
-      return `<div class="bp-slot" data-i="${i}"><div class="bp-piece" style="grid-template-columns:repeat(${w},var(--pc))">${cells.join('')}</div></div>`;
+      return `<div class="bp-slot ${i === selected ? 'sel' : ''}" data-i="${i}"><div class="bp-piece" style="grid-template-columns:repeat(${w},var(--pc))">${cells.join('')}</div><button class="bp-rot" data-rot="${i}" aria-label="Повернуть фигуру">↻</button></div>`;
     }).join('');
   }
 
@@ -202,8 +206,19 @@ export function startPuzzle(content, { onMenu }) {
   }
 
   function preview(t) {
-    if (!t.ok) { paintBoard(); return; }
     const placed = drag.piece.cells.map(([r, c]) => [t.r0 + r, t.c0 + c]);
+    drag.float.classList.toggle('bad', !t.ok);
+    if (!t.ok) {
+      // Позиция видна и когда ставить нельзя: клетки, которые попадают на занятые, перекрашиваются в красный.
+      paintBoard();
+      placed.forEach(([r, c]) => {
+        if (r < 0 || c < 0 || r >= N || c >= N) return;
+        const el = cellAt(r, c);
+        if (board[r][c] !== null) el.classList.add('clash');
+        else { el.classList.add('ghost'); el.style.setProperty('--gc', drag.piece.color); }
+      });
+      return;
+    }
     const trial = board.map((row) => row.slice());
     placed.forEach(([r, c]) => { trial[r][c] = drag.piece.color; });
     const { rows, cols } = findClears(trial);
@@ -252,7 +267,73 @@ export function startPuzzle(content, { onMenu }) {
     if (!hasMove(board, tray)) finish();
   }
 
+  /** Перерисовывает «плавающую» фигуру под текущий поворот. */
+  function buildFloat() {
+    const { piece, geo, float } = drag;
+    const { w, h } = sizeOf(piece.cells);
+    const gap = geo.pitch - geo.size;
+    const filled = new Set(piece.cells.map(([r, c]) => `${r},${c}`));
+    float.style.gridTemplateColumns = `repeat(${w}, ${geo.size}px)`;
+    float.style.gap = `${gap}px`;
+    float.innerHTML = '';
+    for (let r = 0; r < h; r += 1) {
+      for (let c = 0; c < w; c += 1) {
+        const cell = document.createElement('i');
+        if (filled.has(`${r},${c}`)) cell.style.background = piece.color; else cell.className = 'blank';
+        float.appendChild(cell);
+      }
+    }
+    drag.floatW = w * geo.size + (w - 1) * gap;
+    drag.floatH = h * geo.size + (h - 1) * gap;
+  }
+
+  /** Поворот фигуры из лотка (в том числе в момент перетаскивания). */
+  function rotateSlot(index, dir = 1) {
+    const piece = tray[index];
+    if (!piece || over) return;
+    piece.cells = rotatePiece(piece.cells, dir);
+    haptic('light');
+    if (drag && drag.index === index) {
+      buildFloat();
+      drag.last = target({ clientX: drag.x, clientY: drag.y });
+      preview(drag.last);
+    }
+    // Лоток перерисовываем, не трогая перетаскиваемый слот (иначе пропадёт захват указателя).
+    const slot = trayEl.querySelector(`.bp-slot[data-i="${index}"]`);
+    if (slot) {
+      const { w, h } = sizeOf(piece.cells);
+      const filled = new Set(piece.cells.map(([r, c]) => `${r},${c}`));
+      const cells = [];
+      for (let r = 0; r < h; r += 1) for (let c = 0; c < w; c += 1) cells.push(filled.has(`${r},${c}`) ? `<i style="background:${piece.color}"></i>` : '<i class="blank"></i>');
+      const el = slot.querySelector('.bp-piece');
+      el.style.gridTemplateColumns = `repeat(${w},var(--pc))`;
+      el.innerHTML = cells.join('');
+    }
+    // Если фигура уже негде поставить - возможно, игра окончена.
+    if (!drag && !hasMove(board, tray)) finish();
+  }
+
+  const nextSelected = () => (tray[selected] ? selected : tray.findIndex(Boolean));
+
+  const onKey = (e) => {
+    if (!alive || over || !content.isConnected) return;
+    if (e.target && /^(input|textarea|select)$/i.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    let dir = 0;
+    if (['r', 'к', ' ', 'arrowup', 'arrowright'].includes(k)) dir = 1;
+    else if (['q', 'й', 'arrowleft', 'arrowdown'].includes(k)) dir = -1;
+    if (!dir) return;
+    const index = drag ? drag.index : nextSelected();
+    if (index < 0) return;
+    e.preventDefault();
+    selected = index;
+    rotateSlot(index, dir);
+    trayEl.querySelectorAll('.bp-slot').forEach((el) => el.classList.toggle('sel', Number(el.dataset.i) === selected));
+  };
+  document.addEventListener('keydown', onKey);
+
   trayEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('[data-rot]')) return;
     const slot = e.target.closest('.bp-slot[data-i]');
     if (!slot || over || drag) return;
     const index = Number(slot.dataset.i);
@@ -261,23 +342,12 @@ export function startPuzzle(content, { onMenu }) {
     e.preventDefault();
 
     const geo = geometry();
-    const { w, h } = sizeOf(piece.cells);
-    const gap = geo.pitch - geo.size;
-    const filled = new Set(piece.cells.map(([r, c]) => `${r},${c}`));
     const float = document.createElement('div');
     float.className = 'bp-float';
-    float.style.gridTemplateColumns = `repeat(${w}, ${geo.size}px)`;
-    float.style.gap = `${gap}px`;
-    for (let r = 0; r < h; r += 1) {
-      for (let c = 0; c < w; c += 1) {
-        const cell = document.createElement('i');
-        if (filled.has(`${r},${c}`)) cell.style.background = piece.color; else cell.className = 'blank';
-        float.appendChild(cell);
-      }
-    }
     document.body.appendChild(float);
-
-    drag = { index, piece, slot, float, geo, floatW: w * geo.size + (w - 1) * gap, floatH: h * geo.size + (h - 1) * gap, last: null };
+    selected = index;
+    drag = { index, piece, slot, float, geo, floatW: 0, floatH: 0, last: null, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+    buildFloat();
     slot.classList.add('lifted');
     slot.setPointerCapture(e.pointerId);
     haptic('light');
@@ -287,6 +357,8 @@ export function startPuzzle(content, { onMenu }) {
 
   trayEl.addEventListener('pointermove', (e) => {
     if (!drag) return;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 8) drag.moved = true;
     drag.last = target(e);
     preview(drag.last);
   });
@@ -294,9 +366,14 @@ export function startPuzzle(content, { onMenu }) {
   trayEl.addEventListener('pointerup', (e) => {
     if (!drag) return;
     const t = target(e);
-    const { index } = drag;
+    const { index, moved } = drag;
     endDrag();
+    if (!moved) { rotateSlot(index, 1); return; } // короткое касание без движения - поворот
     if (t.ok) place(index, t.r0, t.c0);
+  });
+  trayEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rot]');
+    if (b) rotateSlot(Number(b.dataset.rot), 1);
   });
   trayEl.addEventListener('pointercancel', endDrag);
 
@@ -309,6 +386,7 @@ export function startPuzzle(content, { onMenu }) {
   return {
     stop() {
       alive = false;
+      document.removeEventListener('keydown', onKey);
       endDrag();
     },
   };

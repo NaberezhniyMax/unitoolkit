@@ -5,6 +5,7 @@ const passwordGenerator = require('./passwordGenerator');
 const timestampConverter = require('./timestampConverter');
 const caesarTool = require('./caesarTool');
 const jwtDecoder = require('./jwtDecoder');
+const codeInsight = require('./codeInsight');
 
 // Ключи должны совпадать с TOOL_NAME внутри каждого модуля —
 // именно по этому ключу textInputRouter находит нужный обработчик текста
@@ -16,4 +17,5 @@ module.exports = {
   timestampConverter,
   caesarTool,
   jwtDecoder,
+  codeInsight,
 };

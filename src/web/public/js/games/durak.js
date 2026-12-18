@@ -3,7 +3,7 @@ import { $, $$, esc, copyText } from '../util.js';
 import { toast, pushScreen, popScreen, navigate } from '../ui.js';
 import { haptic, openTelegramLink } from '../tg.js';
 import { confetti, playClass, reducedMotion } from './fx.js';
-import { syncBalance, stakeChips, stakeLabel, deltaHtml } from './bet.js';
+import { syncBalance, stakeChips, stakeLabel, deltaHtml, bindStakeInput, STAKE_PRESETS, stakeInputHtml } from './bet.js';
 
 /* Дурак подкидной (36 карт): игра с друзьями по ссылке-приглашению либо с ботами.
    Все правила и колода - на сервере (web/durak). Здесь только отрисовка и отправка ходов;
@@ -58,6 +58,7 @@ export function renderDurakMenu(content, screen) {
         $$(`[data-opt="${b.dataset.opt}"]`, content).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       };
     });
+    bindStakeInput(content, (n) => { opt.bet = n; });
     if (resume) $('#d-resume', content).onclick = () => openDurakRoom(resume.code);
 
     const guard = async (btn, fn) => {
@@ -190,7 +191,7 @@ function renderRoom(content, screen, code) {
         ${r.isHost ? `
           <div class="param-group"><span class="plabel">Игроков</span><div class="opts">${[2, 3, 4].map((v) => chip('max', v, v, v < r.seats.length)).join('')}</div></div>
           <div class="param-group"><span class="plabel">Время на ход</span><div class="opts">${[30, 60, 90].map((v) => chip('turnSec', v, `${v} с`)).join('')}</div></div>
-          <div class="param-group"><span class="plabel">Ставка с каждого</span><div class="opts">${[0, 50, 100, 500, 1000].map((v) => chip('bet', v, stakeLabel(v))).join('')}</div></div>
+          <div class="param-group"><span class="plabel">Ставка с каждого</span><div class="opts">${STAKE_PRESETS.map((v) => chip('bet', v, stakeLabel(v))).join('')}</div>${stakeInputHtml(r.bet || 0)}</div>
           ${r.bet ? '<p class="note">Ставка списывается со всех в начале партии, банк делят те, кто не остался в дураках. Со ставкой играют только люди - без ботов.</p>' : ''}
           <div class="row">
             <button class="btn alt" id="d-addbot" ${r.seats.length >= r.max ? 'disabled' : ''}>🤖 Добавить бота</button>
@@ -207,6 +208,7 @@ function renderRoom(content, screen, code) {
     $('#d-leave', content).onclick = leaveRoom;
     $$('[data-kick]', content).forEach((b) => { b.onclick = () => call(() => api.durak.kick(code, Number(b.dataset.kick))); });
     $$('[data-cfg]', content).forEach((b) => { b.onclick = () => call(() => api.durak.settings(code, { [b.dataset.cfg]: Number(b.dataset.v) })); });
+    bindStakeInput(content, (n) => call(() => api.durak.settings(code, { bet: n })), '[data-cfg="bet"]');
     $('#d-addbot', content)?.addEventListener('click', () => call(() => api.durak.addBot(code)));
     $('#d-start', content)?.addEventListener('click', () => call(() => api.durak.start(code)));
   };
@@ -331,6 +333,7 @@ function renderRoom(content, screen, code) {
 
     $('#d-hand', content).scrollLeft = handScroll;
     flyFromOpponents();
+    flyFromDeck();
     g.hand.forEach((c) => S.seenHand.add(c.id));
     S.seenHand.forEach((id) => { if (!g.hand.some((c) => c.id === id)) S.seenHand.delete(id); });
     S.seenTable.clear();
@@ -343,6 +346,26 @@ function renderRoom(content, screen, code) {
       haptic(g.loserSeat === me ? 'error' : 'success');
       if (g.loserSeat !== me) setTimeout(() => active && confetti($('.felt', content), { count: 60 }), 250);
     } else if (!g.finished && mine && S.data) haptic('light');
+  };
+
+  /** Раздача: новые карты руки по очереди плавно перелетают из колоды на своё место. */
+  const flyFromDeck = () => {
+    if (reducedMotion()) return;
+    const deck = $('.deck', content);
+    if (!deck || !deck.animate) return;
+    const from = deck.getBoundingClientRect();
+    let n = 0;
+    $$('.hand-row .dcard.deal', content).forEach((el) => {
+      const b = el.getBoundingClientRect();
+      const dx = from.left + from.width / 2 - (b.left + b.width / 2);
+      const dy = from.top + from.height / 2 - (b.top + b.height / 2);
+      el.animate([
+        { transform: `translate(${dx}px,${dy}px) scale(.55) rotate(-18deg)`, opacity: 0 },
+        { opacity: 1, offset: 0.2 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 560, delay: n * 110, easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' });
+      n += 1;
+    });
   };
 
   /** Плавный вылет карты соперника: от его аватара к месту на столе. */

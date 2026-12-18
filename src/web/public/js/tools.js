@@ -1,13 +1,14 @@
 import { state, byId, uploadLimitMb, filesLimit, storageMin } from './state.js';
 import { $, $$, esc, ic, fmtSize, extOf, copyText, debounce, avatarHtml, bindAvatars, statusBadgeHtml } from './util.js';
 import { toast, openSheet, closeSheet, pushScreen, setMain, navigate, goTab } from './ui.js';
-import { haptic } from './tg.js';
+import { haptic, downloadFile } from './tg.js';
 import { deepLink, openExternal } from './links.js';
 import { api } from './api.js';
 import { renderHelp } from './help.js';
-import { allTasks, isActive, taskCard, bindTaskActions, openTaskDetail, openAllTasks, statusLabel, submitTask } from './tasks.js';
+import { allTasks, isActive, taskCard, bindTaskActions, openTaskDetail, openAllTasks, statusLabel, submitTask, resultBlock, bindResultBlock, expiryTipHtml, stamp } from './tasks.js';
 import { CLIENT_TOOLS } from './clientTools.js';
 import { detect } from './smart.js';
+import { readClipboardText } from './clipboard.js';
 
 /* Главная, каталог инструментов и экран запуска инструмента. */
 
@@ -202,12 +203,10 @@ function bindSmartInput() {
   input.addEventListener('input', debounce(paint, 120));
   clear.onclick = () => { input.value = ''; paint(); input.focus(); };
   $('#smart-paste').onclick = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (!text) return toast('Буфер обмена пуст');
-      input.value = text.slice(0, 2000);
-      paint();
-    } catch (err) { toast('Нет доступа к буферу обмена'); }
+    const text = await readClipboardText();
+    if (!text) return;
+    input.value = text.slice(0, 2000);
+    paint();
   };
   paint();
 }
@@ -352,7 +351,114 @@ function renderTool(content, tool) {
   if (runner === 'view') return renderViewTool(content, tool);
   if (runner === 'fakechat') return import('./fakechat.js').then((m) => m.renderFakeChat(content, tool));
   if (runner === 'bot') return renderBotTool(content, tool);
+  if (tool.instant) return renderInstantTool(content, tool);
   return renderServerTool(content, tool, prefill);
+}
+
+/* --- «получающие» инструменты (котик, факт, отмазка, Anycrap): результат сразу при входе --- */
+
+const INSTANT_COOLDOWN_S = 5; // пауза между нажатиями «Обновить» на устройстве (на сервере есть свой лимит)
+// Результат живёт, пока открыто приложение: повторный вход в инструмент показывает его без запроса.
+// Новый запрос - только по кнопке «Обновить» или при новом запуске Mini App.
+const instantCache = new Map(); // toolId -> task
+
+function renderInstantTool(content, tool) {
+  content.innerHTML = `
+    ${toolHeader(tool)}
+    <div id="inst-result" class="stack"></div>
+    <div class="inst-actions" id="inst-actions"></div>`;
+  const resultBox = $('#inst-result', content);
+  const actions = $('#inst-actions', content);
+  let task = instantCache.get(tool.id) || null;
+  let busy = false;
+  let cooldown = 0;
+  let cooldownTimer = null;
+  const alive = () => content.isConnected;
+
+  const paintResult = (error) => {
+    if (!alive()) return;
+    if (busy && !task) { resultBox.innerHTML = '<div class="center-box" style="min-height:30vh"><div class="spinner"></div><p>Загружаем…</p></div>'; return; }
+    if (error && !task) { resultBox.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(error)}</span></div>`; return; }
+    if (!task) { resultBox.innerHTML = ''; return; }
+    if (task.status === 'error') { resultBox.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(task.error || 'Не удалось выполнить')}</span></div>`; return; }
+    // Файл-дубликат текста (synthetic) в предпросмотре не показываем: он нужен только кнопкам «Скачать» и «В чат».
+    const view = { ...task, result: { ...task.result, files: (task.result?.files || []).filter((f) => !f.synthetic || f.kind) } };
+    resultBox.innerHTML = `${resultBlock(view)}${error ? `<div class="banner err">${ic('error')}<span>${esc(error)}</span></div>` : ''}`;
+    // resultBlock нумерует файлы по списку без synthetic - привязываем к тому же списку.
+    bindResultBlock(resultBox, view);
+  };
+
+  const paintActions = () => {
+    if (!alive()) return;
+    const files = task?.result?.files || [];
+    const live = task?.status === 'completed' && !task.filesExpired && files.length;
+    const asFileDefault = localStorage.getItem('sendAsFile') === '1';
+    actions.innerHTML = `
+      <div class="row">
+        <button class="btn" id="inst-refresh" ${busy || cooldown > 0 ? 'disabled' : ''}>${ic('retry')} ${busy ? 'Загружаем…' : cooldown > 0 ? `Обновить (${cooldown})` : 'Обновить'}</button>
+        ${live ? `<button class="btn alt" id="inst-download">${ic('download')} Скачать</button>` : ''}
+      </div>
+      ${live ? `<button class="btn alt" id="inst-send">${ic('send')} Отправить в чат с ботом</button>
+        <div class="inst-foot">
+          <label class="check-row"><input type="checkbox" id="inst-asfile" ${asFileDefault ? 'checked' : ''}><span>Отправить как файл</span></label>
+          ${expiryTipHtml(task)}
+        </div>` : ''}`;
+
+    $('#inst-refresh', actions)?.addEventListener('click', () => run());
+    $('#inst-download', actions)?.addEventListener('click', () => {
+      const f = files[0];
+      downloadFile(f.url, f.name);
+    });
+    $('#inst-asfile', actions)?.addEventListener('change', (e) => { try { localStorage.setItem('sendAsFile', e.currentTarget.checked ? '1' : '0'); } catch (err) { /* без запоминания */ } });
+    $('#inst-send', actions)?.addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      button.disabled = true;
+      try { await api.sendTask(task.id, Boolean($('#inst-asfile', actions)?.checked)); toast('Отправлено в чат с ботом'); haptic('success'); } catch (err) { toast(err.message); haptic('error'); }
+      button.disabled = false;
+    });
+  };
+
+  const tickCooldown = () => {
+    clearInterval(cooldownTimer);
+    cooldownTimer = setInterval(() => {
+      if (!alive()) { clearInterval(cooldownTimer); return; }
+      cooldown -= 1;
+      if (cooldown <= 0) { cooldown = 0; clearInterval(cooldownTimer); }
+      paintActions();
+    }, 1000);
+  };
+
+  async function run() {
+    if (busy) return;
+    busy = true;
+    paintResult();
+    paintActions();
+    let error = null;
+    try {
+      let data = await api.instant(tool.id);
+      // Инструмент дольше обычного - дожидаемся завершения задачи.
+      for (let i = 0; i < 30 && data.task && isActive(data.task) && alive(); i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => { setTimeout(resolve, 1000); });
+        // eslint-disable-next-line no-await-in-loop
+        data = { ...data, task: await api.task(data.task.id) };
+      }
+      task = stamp(data.task);
+      if (task.status === 'completed') { instantCache.set(tool.id, task); haptic('success'); } else if (task.status === 'error') haptic('error');
+    } catch (err) {
+      error = err.message || 'Не удалось загрузить';
+      haptic('error');
+    }
+    busy = false;
+    if (!error) { cooldown = INSTANT_COOLDOWN_S; tickCooldown(); }
+    paintResult(error);
+    paintActions();
+  }
+
+  paintResult();
+  paintActions();
+  setMain(null);
+  if (!task) run(); // первый вход за этот запуск приложения - выполняем сразу
 }
 
 /* --- инструмент работает в чате --- */
@@ -388,25 +494,47 @@ function dealHtml(item) {
 
 const SORT_OPTIONS = [
   { id: 'default', label: 'Как в магазине' },
-  { id: 'priceAsc', label: 'Дешевле' },
-  { id: 'priceDesc', label: 'Дороже' },
+  { id: 'priceAsc', label: 'Сначала дешёвые' },
+  { id: 'priceDesc', label: 'Сначала дорогие' },
   { id: 'discount', label: 'Скидка %' },
   { id: 'name', label: 'По названию' },
 ];
 const viewSort = new Map(); // toolId -> выбранная сортировка
+
+// Выбор валюты (сейчас только Steam): грн или доллары. Запоминается между открытиями.
+const CURRENCY_OPTIONS = [{ id: 'uah', label: '₴ грн' }, { id: 'usd', label: '$ USD' }];
+const CURRENCY_TOOLS = new Set(['steam']);
+const CURRENCY_KEY = 'view_currency_v1';
+const viewCurrency = new Map(); // toolId -> 'uah' | 'usd'
+function loadCurrency(toolId) {
+  if (viewCurrency.has(toolId)) return viewCurrency.get(toolId);
+  let saved = null;
+  try { saved = localStorage.getItem(`${CURRENCY_KEY}:${toolId}`); } catch (err) { /* хранилище недоступно */ }
+  const value = CURRENCY_OPTIONS.some((o) => o.id === saved) ? saved : 'uah';
+  viewCurrency.set(toolId, value);
+  return value;
+}
+function saveCurrency(toolId, value) {
+  viewCurrency.set(toolId, value);
+  try { localStorage.setItem(`${CURRENCY_KEY}:${toolId}`, value); } catch (err) { /* не критично */ }
+}
+// Подпись вкладки «дешёвые» зависит от валюты (порог в Steam задан в единицах валюты).
+const tabLabel = (toolId, tab, currency) => (toolId === 'steam' && tab.id === 'under10' ? (currency === 'uah' ? '🎯 До 400 ₴' : '🎯 До $10') : tab.label);
 
 function renderViewTool(content, tool) {
   const tabs = tool.tabs || [];
   if (!tabs.length) { content.innerHTML = `${toolHeader(tool)}<div class="empty">Нет доступных разделов.</div>`; return; }
   let current = tabs.some((t) => t.id === viewTab.get(tool.id)) ? viewTab.get(tool.id) : tabs[0].id;
   let sort = viewSort.get(tool.id) || 'default';
+  const hasCurrency = CURRENCY_TOOLS.has(tool.id);
+  let currency = hasCurrency ? loadCurrency(tool.id) : null;
   const tabDef = (id) => tabs.find((t) => t.id === id) || {};
   const hasSubscription = tool.id === 'epic';
 
   content.innerHTML = `
     ${toolHeader(tool)}
     <div class="chat-chips view-tabs" role="tablist">
-      ${tabs.map((t) => `<button class="ch" role="tab" data-vtab="${t.id}" aria-pressed="${t.id === current}">${esc(t.label)}</button>`).join('')}
+      ${tabs.map((t) => `<button class="ch" role="tab" data-vtab="${t.id}" aria-pressed="${t.id === current}">${esc(tabLabel(tool.id, t, currency))}</button>`).join('')}
     </div>
     <div id="view-extra" class="stack"></div>
     <div id="view-sort"></div>
@@ -437,10 +565,24 @@ function renderViewTool(content, tool) {
 
   const paintSort = () => {
     const showSort = !tabDef(current).nosort;
-    sortBox.innerHTML = showSort ? `
+    const currencyHtml = hasCurrency ? `
+      <div class="chat-chips view-currency" role="group" aria-label="Валюта">
+        ${CURRENCY_OPTIONS.map((o) => `<button class="ch" data-vcur="${o.id}" aria-pressed="${o.id === currency}">${esc(o.label)}</button>`).join('')}
+      </div>` : '';
+    sortBox.innerHTML = currencyHtml + (showSort ? `
       <div class="chat-chips view-sorts" aria-label="Сортировка">
         ${SORT_OPTIONS.map((o) => `<button class="ch" data-vsort="${o.id}" aria-pressed="${o.id === sort}">${esc(o.label)}</button>`).join('')}
-      </div>` : '';
+      </div>` : '');
+    $$('[data-vcur]', sortBox).forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.vcur === currency) return;
+        currency = b.dataset.vcur;
+        saveCurrency(tool.id, currency);
+        $$('[data-vtab]', content).forEach((x) => { const def = tabDef(x.dataset.vtab); x.textContent = tabLabel(tool.id, def, currency); });
+        paintSort();
+        load(current);
+      };
+    });
     $$('[data-vsort]', sortBox).forEach((b) => {
       b.onclick = () => {
         sort = b.dataset.vsort;
@@ -481,12 +623,12 @@ function renderViewTool(content, tool) {
   const effectiveSort = () => (tabDef(current).nosort ? 'default' : sort);
 
   const load = async (tab, { refresh = false } = {}) => {
-    const key = `${tool.id}:${tab}:${effectiveSort()}`;
+    const key = `${tool.id}:${tab}:${effectiveSort()}:${currency || ''}`;
     const cached = viewCache.get(key);
     if (cached && !refresh && Date.now() - cached.updatedAt < 5 * 60 * 1000) { paint(cached, tab); return; }
     body.innerHTML = '<div class="center-box" style="min-height:30vh"><div class="spinner"></div><p>Загружаем…</p></div>';
     try {
-      const data = await api.view(tool.id, tab, { refresh, sort: effectiveSort(), offset: 0 });
+      const data = await api.view(tool.id, tab, { refresh, sort: effectiveSort(), offset: 0, currency: currency || undefined });
       const entry = { items: data.items, total: data.total ?? data.items.length, hasMore: Boolean(data.hasMore), updatedAt: data.updatedAt || Date.now(), stale: data.stale };
       viewCache.set(key, entry);
       paint(entry, tab);
@@ -499,7 +641,7 @@ function renderViewTool(content, tool) {
     button.disabled = true;
     button.textContent = 'Загружаем…';
     try {
-      const data = await api.view(tool.id, tab, { sort: effectiveSort(), offset: entry.items.length });
+      const data = await api.view(tool.id, tab, { sort: effectiveSort(), offset: entry.items.length, currency: currency || undefined });
       entry.items = [...entry.items, ...data.items];
       entry.total = data.total ?? entry.items.length;
       entry.hasMore = Boolean(data.hasMore);
@@ -679,6 +821,8 @@ function addFiles(tool, fileList, slotIndex) {
   const accepted = [];
   for (const file of incoming) {
     const allowed = (tool.slots ? tool.slots[slotIndex]?.formats : tool.formats) || [];
+    const slotMax = tool.slots?.[slotIndex]?.maxMb;
+    if (slotMax && file.size > slotMax * MB) { toast(`Файл «${file.name}» больше ${slotMax} МБ - для этого слота это максимум`); continue; }
     if (file.size > maxBytes(tool)) { toast(`Файл «${file.name}» больше ${Math.round(maxBytes(tool) / MB)} МБ`); continue; }
     if (allowed.length && !allowed.includes(extOf(file.name))) { toast(`Формат «${extOf(file.name) || 'без расширения'}» не подходит для этого инструмента`); continue; }
     accepted.push({ file, name: file.name, size: file.size });
@@ -698,6 +842,7 @@ function addChatFile(tool, chat) {
   if (tool.slots) {
     const idx = tool.slots.findIndex((slot, i) => !state.toolFiles[i] && slot.formats.includes(extOf(chat.name)));
     if (idx < 0) return toast('Все подходящие слоты уже заполнены');
+    if (tool.slots[idx].maxMb && chat.size > tool.slots[idx].maxMb * MB) return toast(`Файл больше ${tool.slots[idx].maxMb} МБ - для этого слота это максимум`);
     state.toolFiles[idx] = entry;
   } else if (state.toolFiles.length >= filesLimit()) return toast(`За раз можно не больше ${filesLimit()} файлов`);
   else state.toolFiles = [...state.toolFiles, entry];
@@ -736,10 +881,8 @@ function renderServerTool(content, tool, prefill = null) {
   $$('[data-paste]', content).forEach((b) => {
     b.onclick = async () => {
       const el = $(`#${b.dataset.paste}`, content);
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) { el.value = text; el.focus(); toast('Вставлено'); } else toast('Буфер обмена пуст');
-      } catch (err) { toast('Нет доступа к буферу обмена'); }
+      const text = await readClipboardText();
+      if (text) { el.value = text; el.focus(); toast('Вставлено'); }
     };
   });
 
@@ -876,10 +1019,8 @@ function renderClientTool(content, tool, prefill = null) {
   content.addEventListener('input', (e) => { if (e.target.matches('input[data-prange], input[data-ptext], input[data-pcombo]')) debounced(); });
   $$('[data-paste]', content).forEach((b) => {
     b.onclick = async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) { $('#tool-text', content).value = text; run(); toast('Вставлено'); } else toast('Буфер обмена пуст');
-      } catch (err) { toast('Нет доступа к буферу обмена'); }
+      const text = await readClipboardText();
+      if (text) { $('#tool-text', content).value = text; run(); toast('Вставлено'); }
     };
   });
   $('#regen', content)?.addEventListener('click', () => { run(); haptic('light'); });

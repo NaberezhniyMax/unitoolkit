@@ -1,6 +1,6 @@
 import { state } from './state.js';
-import { $, $$, esc, ic, copyText } from './util.js';
-import { toast, openSheet, closeSheet, setMain } from './ui.js';
+import { $, $$, esc, ic, copyText, fmtNum } from './util.js';
+import { toast, openSheet, closeSheet, setMain, confirmSheet } from './ui.js';
 import { api } from './api.js';
 import { showFinishedTask } from './tasks.js';
 import { haptic } from './tg.js';
@@ -13,12 +13,15 @@ const LANGS = ['ru', 'uk', 'en'];
 const LANG_NAMES = { ru: 'Русский', uk: 'Українська', en: 'English' };
 const STATUS_MODES = ['online', 'recently', 'at', 'minutesAgo', 'hoursAgo', 'daysAgo', 'longAgo'];
 const STATUS_LABEL_KEY = { online: 'statusOnline', recently: 'statusRecently', at: 'statusAt', minutesAgo: 'statusMinutes', hoursAgo: 'statusHours', daysAgo: 'statusDays', longAgo: 'statusLong' };
+const CLIP_SVG = '<svg viewBox="-9 -9 18 18" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45) scale(1.05)"><path d="M1.5 -2.5V4.5A1.5 1.5 0 0 1 -1.5 4.5V-5.5A2.5 2.5 0 0 1 3.5 -5.5V6A3.5 3.5 0 0 1 -3.5 6V-3"/></g></svg>';
+const MIC_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="8.5" y="3" width="7" height="13" rx="3.5"/><path d="M5 12a7 7 0 0 0 14 0M12 19v3"/></svg>';
 const DEFAULT_BUBBLES = { outFrom: '#3E8B3A', outTo: '#7CA640', in: '#2B2638', inAlpha: 0.9 };
 
 let theme = null;
 const dictionaries = {};
 let limits = { maxMessages: 50, maxText: 1000, maxImageMb: 5, maxWallpapers: 3 };
 let wallpapers = { presets: [], mine: [], max: 3 };
+let pricing = null; // { free, freeLeft, freeTotal, freePeriod, resetAt, price, fullPrice, discountPct, balance }
 
 const pad = (n) => String(n).padStart(2, '0');
 const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -120,7 +123,7 @@ function previewHtml() {
       <span class="bat" style="--c:${fc.phone.charging ? T.battery.charging : fc.phone.lowPower ? T.battery.lowPower : fc.phone.battery <= T.battery.lowAt ? T.battery.low : '#fff'};--p:${fc.phone.battery}%"><b>${fc.phone.battery}</b></span></div>` : '';
 
   const input = fc.options.inputBar ? `
-    <div class="fcp-input"><span class="g c">📎</span><span class="g p">${esc(img.placeholder)}</span><span class="g c">🎙</span></div>` : '';
+    <div class="fcp-input"><span class="g c">${CLIP_SVG}</span><span class="g p">${esc(img.placeholder)}</span><span class="g c">${MIC_SVG}</span></div>` : '';
 
   const wpStyle = wp ? `background-image:url('${esc(wp.url)}')` : '';
   return `
@@ -538,6 +541,34 @@ function renderTab(root) {
   drawPreview(root);
 }
 
+/* ------------------------------------------------------------------ цена генерации */
+
+const fill = (str, vars) => Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)), str);
+
+function generateLabel() {
+  if (!pricing) return t('generate');
+  return pricing.price > 0 ? fill(t('genPaid'), { p: fmtNum(pricing.price) }) : t('genFree');
+}
+
+function priceNoteHtml() {
+  if (!pricing) return '';
+  const lines = [];
+  if (pricing.freePeriod === 'week') lines.push(fill(t('pricePremium'), { n: pricing.freeTotal, p: fmtNum(Math.round(pricing.fullPrice * (100 - pricing.discountPct) / 100)), d: pricing.discountPct }));
+  else lines.push(fill(t('priceOnce'), { p: fmtNum(pricing.fullPrice) }));
+  if (pricing.free) lines.push(fill(t('freeLeft'), { n: pricing.freeLeft }));
+  else {
+    lines.push(fill(t('priceCurrent'), { p: fmtNum(pricing.price) }));
+    if (pricing.resetAt) lines.push(fill(t('freeReset'), { d: new Date(pricing.resetAt).toLocaleDateString(fc.lang === 'uk' ? 'uk-UA' : fc.lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long' }) }));
+  }
+  return lines.map((l) => `<div>${esc(l)}</div>`).join('');
+}
+
+function refreshPrice(root) {
+  const box = $('#fc-price', root);
+  if (box) box.innerHTML = priceNoteHtml();
+  setMain(generateLabel(), () => generate(root));
+}
+
 /* ------------------------------------------------------------------ генерация */
 
 function buildPayload() {
@@ -550,29 +581,93 @@ function buildPayload() {
 
 async function generate(root) {
   if (!realMessages().length) return toast(t('empty'));
+  if (pricing && pricing.price > 0) {
+    const ok = await confirmSheet({
+      title: t('payTitle'),
+      text: fill(t('payText'), { p: fmtNum(pricing.price), b: fmtNum(pricing.balance) }),
+      confirmLabel: t('payConfirm'),
+    });
+    if (!ok) return;
+  }
   setMain(t('generating'), () => {}, { disabled: true });
   try {
-    const { task } = await api.fakechat.render(buildPayload(), fc.contact.avatar.type === 'photo' ? fc.avatarBlob : null);
+    const res = await api.fakechat.render(buildPayload(), fc.contact.avatar.type === 'photo' ? fc.avatarBlob : null);
     haptic('success');
+    if (res.pricing) pricing = res.pricing;
+    if (state.me && Number.isFinite(res.balance)) state.me.balance = res.balance;
+    refreshPrice(root);
     // Экран результата открывается поверх конструктора; при возврате конструктор перерисуется сам (черновик хранится в fc).
-    showFinishedTask(task);
+    showFinishedTask(res.task);
   } catch (err) {
     haptic('error');
+    if (err.code === 'no_funds') {
+      try { pricing = (await api.fakechat.config()).pricing || pricing; } catch (e) { /* оставляем прежнюю цену */ }
+      if (pricing && state.me) state.me.balance = pricing.balance;
+      toast(pricing ? fill(t('noFunds'), { p: fmtNum(pricing.price), b: fmtNum(pricing.balance) }) : err.message);
+      refreshPrice(root);
+      return;
+    }
     toast(err.message || t('fail'));
-    setMain(t('generate'), () => generate(root));
+    setMain(generateLabel(), () => generate(root));
   }
+}
+
+/* ------------------------------------------------------------------ предупреждение */
+
+const WARN_KEY = 'fc_warning_seen_v1';
+const WARN_SECONDS = 5;
+let warnSeenMemory = false;
+
+function warningSeen() {
+  if (warnSeenMemory) return true;
+  try { return localStorage.getItem(WARN_KEY) === '1'; } catch (err) { return false; }
+}
+function markWarningSeen() {
+  warnSeenMemory = true;
+  try { localStorage.setItem(WARN_KEY, '1'); } catch (err) { /* хранилище недоступно: до перезапуска приложения не показываем снова */ }
+}
+
+/** Баннер с ознакомительным текстом: закрыть можно только через 5 секунд, показывается один раз.
+    Потом его можно перечитать по кнопке «i» в заголовке. */
+function mountWarning(root) {
+  const info = $('#fc-info', root);
+  if (info) {
+    info.onclick = () => openSheet(`<h3>${esc(t('warningTitle'))}</h3><p>${esc(t('warning'))}</p><button class="btn" data-close-sheet>${esc(t('warningOk'))}</button>`);
+  }
+  const slot = $('#fc-warn-slot', root);
+  if (!slot || warningSeen()) return;
+  slot.innerHTML = `<div class="banner fc-warn" role="note">${ic('info')}<div class="fc-warn-body"><b>${esc(t('warningTitle'))}</b><span>${esc(t('warning'))}</span>
+    <button class="btn small alt" id="fc-warn-close" disabled>${esc(t('warningWait').replace('{n}', WARN_SECONDS))}</button></div></div>`;
+  const btn = $('#fc-warn-close', slot);
+  let left = WARN_SECONDS;
+  const timer = setInterval(() => {
+    if (!btn.isConnected) { clearInterval(timer); return; }
+    left -= 1;
+    if (left > 0) { btn.textContent = t('warningWait').replace('{n}', left); return; }
+    clearInterval(timer);
+    btn.disabled = false;
+    btn.textContent = t('warningOk');
+  }, 1000);
+  btn.onclick = () => {
+    markWarningSeen();
+    const box = $('.fc-warn', slot);
+    box.classList.add('gone');
+    setTimeout(() => { slot.innerHTML = ''; }, 300);
+  };
 }
 
 function renderAll(root) {
   root.innerHTML = `
-    <div class="tool-header"><span class="cat">${esc(state.catalog?.categories?.uti?.n || '')}</span><h2>${esc(t('title'))}</h2></div>
-    <div class="banner">${ic('info')}<span>${esc(t('warning'))}</span></div>
+    <div class="tool-header"><span class="cat">${esc(state.catalog?.categories?.uti?.n || '')}</span><h2>${esc(t('title'))}</h2><button class="fc-info" id="fc-info" aria-label="${esc(t('warningInfo'))}">${ic('info')}</button></div>
+    <div id="fc-warn-slot"></div>
     <div class="fc-preview-wrap"><div id="fc-preview" aria-label="${esc(t('preview'))}"></div></div>
     <div class="chat-chips view-tabs" role="tablist"><button class="ch" data-fctab="chat" role="tab">${esc(t('tabChat'))}</button><button class="ch" data-fctab="look" role="tab">${esc(t('tabLook'))}</button></div>
-    <div id="fc-tab-body" class="stack"></div>`;
+    <div id="fc-tab-body" class="stack"></div>
+    <div id="fc-price" class="fc-price" aria-live="polite">${priceNoteHtml()}</div>`;
   $$('[data-fctab]', root).forEach((b) => { b.onclick = () => { fc.tab = b.dataset.fctab; renderTab(root); }; });
   renderTab(root);
-  setMain(t('generate'), () => generate(root));
+  setMain(generateLabel(), () => generate(root));
+  mountWarning(root);
 }
 
 export async function renderFakeChat(root) {
@@ -581,6 +676,7 @@ export async function renderFakeChat(root) {
     await loadAssets();
     const [cfg, wps] = await Promise.all([api.fakechat.config(), api.fakechat.wallpapers()]);
     limits = cfg.limits;
+    pricing = cfg.pricing || null;
     wallpapers = wps;
   } catch (err) {
     root.innerHTML = `<div class="banner err">${ic('error')}<span>${esc(err.message || 'Не удалось загрузить')}</span></div>`;

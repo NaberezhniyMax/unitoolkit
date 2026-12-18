@@ -1,17 +1,17 @@
 const path = require('path');
 const { createTwoFileMediaTool } = require('../common/twoFileToolFactory');
 const { runFfmpeg } = require('../common/mediaProcessor');
-const { safeOutputName } = require('../common/mediaUtils');
+const { safeOutputName, overlayPosition } = require('../common/mediaUtils');
 
-async function combine(baseFile, watermarkFile) {
+async function combine(baseFile, watermarkFile, options = {}) {
   const outputName = safeOutputName(baseFile.fileName, '.jpg');
   const outputPath = path.join(baseFile.workDir, outputName);
 
-  // Ватермарк уменьшается до 25% ширины основного изображения и прижимается в правый нижний угол
+  // Ватермарк уменьшается до 25% ширины основного изображения и ставится в выбранное положение (по умолчанию правый нижний угол)
   await runFfmpeg([
     '-i', baseFile.localPath,
     '-i', watermarkFile.localPath,
-    '-filter_complex', '[1:v]scale=iw*0.25:-1[wm];[0:v][wm]overlay=W-w-24:H-h-24',
+    '-filter_complex', `[1:v]scale=iw*0.25:-1[wm];[0:v][wm]overlay=${overlayPosition(options.position)}`,
     '-q:v', '3',
     outputPath,
   ]);
@@ -28,6 +28,7 @@ module.exports = createTwoFileMediaTool({
   firstPrompt: '✏️ Пришлите изображение, на которое нужно наложить ватермарк:',
   secondMediaType: 'image',
   secondPrompt: '✏️ Теперь пришлите изображение-ватермарк (будет наложено в правый нижний угол):',
+  secondMaxMb: 5,
   outputAs: 'photo',
   combine,
 });

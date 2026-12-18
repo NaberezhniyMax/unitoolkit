@@ -8,6 +8,15 @@ const TITLE = '🏷 *Steam Sales*';
 // стороннего агрегатора используем официальный (хоть и недокументированный) Steam Store
 // API, который не требует ключа и отдаёт те же витринные подборки, что и сайт store.steampowered.com.
 const API_URL = 'https://store.steampowered.com/api/featuredcategories/?cc=us&l=russian';
+const featuredUrl = (cc) => `https://store.steampowered.com/api/featuredcategories/?cc=${cc}&l=russian`;
+
+// Валюты витрины Mini App: код региона Steam, символ и порог категории «дешёвые» (в единицах той же валюты).
+const CURRENCIES = {
+  usd: { cc: 'us', symbol: '$', code: 'USD', under: 10 },
+  uah: { cc: 'ua', symbol: '₴', code: 'UAH', under: 400 },
+};
+const currencyOf = (key) => CURRENCIES[key] || CURRENCIES.usd;
+const symbolFor = (code) => ({ USD: '$', UAH: '₴', EUR: '€' }[code] || `${code || ''} `);
 const ITEMS_COUNT = 15;
 const UNDER_PRICE_CENTS = 1000; // $10.00
 
@@ -85,12 +94,12 @@ const searchMax = () => envInt('STEAM_MAX_ITEMS', 200, 15, 500);
 const SEARCH_URL = 'https://store.steampowered.com/search/results/';
 const SEARCH_PAGE_SIZE = 100;
 const SEARCH_MAX_PAGES = 6;
-const SEARCH_FILTERS = {
+const searchFilters = (categoryKey, currency) => ({
   popular: { filter: 'topsellers' },
   bigDiscounts: { specials: '1' },
   newReleases: { filter: 'popularnew' },
-  under10: { specials: '1', maxprice: '10' },
-};
+  under10: { specials: '1', maxprice: String(currency.under) },
+}[categoryKey]);
 
 const decodeHtml = (s) => String(s || '')
   .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&amp;/g, '&')
@@ -101,7 +110,7 @@ const decodeHtml = (s) => String(s || '')
  * Цены берутся из data-price-final (центы), текст цены - как показывает магазин.
  * Экспортируется для тестов: вёрстка Steam меняется, разбор должен быть проверяемым.
  */
-function parseSearchRows(html) {
+function parseSearchRows(html, symbol = '$') {
   const items = [];
   const chunks = String(html || '').split('<a href="').slice(1);
   for (const chunk of chunks) {
@@ -121,7 +130,7 @@ function parseSearchRows(html) {
     items.push({
       title,
       free,
-      price: free ? 'Бесплатно' : (finalText || (cents === null ? '' : `$${(cents / 100).toFixed(2)}`)),
+      price: free ? 'Бесплатно' : (finalText || (cents === null ? '' : `${symbol}${(cents / 100).toFixed(2)}`)),
       oldPrice: discount ? originalText : '',
       discount,
       priceNum: cents === null ? null : cents / 100,
@@ -131,19 +140,20 @@ function parseSearchRows(html) {
   return items;
 }
 
-async function fetchFeaturedItems(categoryKey) {
+async function fetchFeaturedItems(categoryKey, currency = CURRENCIES.usd) {
   const config = CATEGORIES[categoryKey];
-  const payload = await fetchJson(API_URL);
+  const payload = await fetchJson(featuredUrl(currency.cc));
   const root = payload?.[config.sourceKey] ? payload : payload?.data;
   const section = root?.[config.sourceKey];
   let items = Array.isArray(section?.items) ? section.items : [];
 
-  if (typeof config.filter === 'function') items = items.filter(config.filter);
+  if (categoryKey === 'under10') items = items.filter((item) => typeof item.final_price === 'number' && item.final_price <= currency.under * 100);
+  else if (typeof config.filter === 'function') items = items.filter(config.filter);
   if (typeof config.sort === 'function') items = [...items].sort(config.sort);
   if (!items.length) throw new FunApiError('Ничего не нашлось в этой категории.');
 
   return items.map((item) => {
-    const prefix = item.currency === 'USD' ? '$' : `${item.currency || ''} `;
+    const prefix = symbolFor(item.currency || currency.code);
     const final = typeof item.final_price === 'number' ? item.final_price : null;
     const discount = item.discounted ? Number(item.discount_percent) || 0 : 0;
     return {
@@ -163,20 +173,21 @@ async function fetchFeaturedItems(categoryKey) {
  * Основной источник - поиск Steam (страницы по 100); если он недоступен или ответил иначе, чем ожидалось,
  * берём короткую витрину featuredcategories, чтобы раздел не оставался пустым.
  */
-async function fetchCategoryItems(categoryKey, { max = searchMax() } = {}) {
+async function fetchCategoryItems(categoryKey, { max = searchMax(), currency: currencyKey = 'usd' } = {}) {
   const config = CATEGORIES[categoryKey];
   if (!config) throw new FunApiError('Неизвестная категория.');
+  const currency = currencyOf(currencyKey);
 
   const all = [];
   const seen = new Set();
   try {
     for (let page = 0; page < SEARCH_MAX_PAGES && all.length < max; page += 1) {
       const query = new URLSearchParams({
-        query: '', start: String(page * SEARCH_PAGE_SIZE), count: String(SEARCH_PAGE_SIZE), cc: 'us', l: 'russian', infinite: '1', ...SEARCH_FILTERS[categoryKey],
+        query: '', start: String(page * SEARCH_PAGE_SIZE), count: String(SEARCH_PAGE_SIZE), cc: currency.cc, l: 'russian', infinite: '1', ...searchFilters(categoryKey, currency),
       });
       // eslint-disable-next-line no-await-in-loop
       const payload = await fetchJson(`${SEARCH_URL}?${query}`, { timeoutMs: 12000 });
-      const rows = parseSearchRows(payload?.results_html);
+      const rows = parseSearchRows(payload?.results_html, currency.symbol);
       if (!rows.length) break;
       rows.forEach((row) => { if (row.url && !seen.has(row.url)) { seen.add(row.url); all.push(row); } });
       const total = Number(payload?.total_count);
@@ -186,7 +197,7 @@ async function fetchCategoryItems(categoryKey, { max = searchMax() } = {}) {
     if (!all.length) console.warn(`steam search failed (${categoryKey}), fallback to featured:`, err.message);
   }
   if (all.length) return all.slice(0, max);
-  return fetchFeaturedItems(categoryKey);
+  return fetchFeaturedItems(categoryKey, currency);
 }
 
 async function showCategoryMenu(ctx) {
@@ -243,4 +254,4 @@ function registerActions(bot) {
   });
 }
 
-module.exports = { TOOL_NAME, registerActions, fetchCategoryItems, parseSearchRows, CATEGORY_KEYS: Object.keys(CATEGORIES) };
+module.exports = { TOOL_NAME, registerActions, fetchCategoryItems, parseSearchRows, CURRENCIES, CATEGORY_KEYS: Object.keys(CATEGORIES) };

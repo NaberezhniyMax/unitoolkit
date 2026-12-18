@@ -62,7 +62,7 @@ function sweep(cards, deck) {
 }
 
 export async function renderBlackjack(content) {
-  const picker = betPicker(50);
+  const picker = betPicker(100);
   let view = null;
   let busy = false;
   let shownBalance = null;

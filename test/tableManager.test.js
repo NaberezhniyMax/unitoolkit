@@ -6,8 +6,8 @@ const path = require('path');
 process.env.DB_PATH = path.join(os.tmpdir(), `poker-tm-${process.pid}.db`);
 const { getDb } = require('../src/utils/db');
 const economy = require('../src/utils/economyStore');
-const store = require('../src/games/poker/pokerStore');
-const manager = require('../src/games/poker/tableManager');
+const store = require('../src/web/poker/pokerStore');
+const manager = require('../src/web/poker/tableManager');
 
 store.init();
 const sent = new Map(); // userId -> сообщения

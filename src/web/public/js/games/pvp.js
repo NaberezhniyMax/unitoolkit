@@ -3,7 +3,7 @@ import { $, $$, esc, copyText } from '../util.js';
 import { toast, pushScreen, popScreen, navigate } from '../ui.js';
 import { haptic, openTelegramLink } from '../tg.js';
 import { confetti, wait } from './fx.js';
-import { syncBalance, stakeChips, stakeLabel, deltaHtml } from './bet.js';
+import { syncBalance, stakeChips, stakeLabel, deltaHtml, bindStakeInput } from './bet.js';
 
 /* Общий каркас игр на двоих (крестики-нолики и морской бой): меню "с другом", лобби с приглашением,
    опрос сервера, шапка с игроками/счётом/таймером, экран итога с реваншем.
@@ -46,6 +46,7 @@ export function renderPvpMenu(host, type) {
         host.querySelectorAll('[data-opt="bet"]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       };
     });
+    bindStakeInput(host, (n) => { opt.bet = n; });
     if (resume) $('#pv-resume', host).onclick = () => openPvpRoom(type, resume.code);
 
     const guard = async (btn, fn) => {

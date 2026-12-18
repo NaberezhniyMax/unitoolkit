@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { decide, botView, makeRng, chen, equity, DECISION_BUDGET_MS } = require('../src/games/poker/bots/botBrain');
-const { simulate } = require('../src/games/poker/bots/sim');
+const { decide, botView, makeRng, chen, equity, DECISION_BUDGET_MS } = require('../src/web/poker/bots/botBrain');
+const { simulate } = require('../src/web/poker/bots/sim');
 const { newHand, cards, legalActions, applyAction } = require('./helpers');
 
 function viewFor(holes, board, { stacks = [2000, 2000], seat = 0, button = 0 } = {}) {
@@ -53,8 +53,8 @@ test('Средний: рейзит премиум префлоп и сбрасы
 });
 
 test('любой уровень на 3000 случайных ситуаций выдаёт только допустимые действия', () => {
-  const { shuffledDeck, seededRandomInt } = require('../src/games/poker/engine/deck');
-  const { startHand, applyActionMut } = require('../src/games/poker/engine/hand');
+  const { shuffledDeck, seededRandomInt } = require('../src/web/poker/engine/deck');
+  const { startHand, applyActionMut } = require('../src/web/poker/engine/hand');
   const int = seededRandomInt(77);
   const rng = makeRng(8);
   let n = 0;
@@ -77,8 +77,8 @@ test('любой уровень на 3000 случайных ситуаций в
 
 test('время решения: Средний и Сложный укладываются в 150 мс (p95)', () => {
   const times = [];
-  const { shuffledDeck, seededRandomInt } = require('../src/games/poker/engine/deck');
-  const { startHand, applyActionMut } = require('../src/games/poker/engine/hand');
+  const { shuffledDeck, seededRandomInt } = require('../src/web/poker/engine/deck');
+  const { startHand, applyActionMut } = require('../src/web/poker/engine/hand');
   const int = seededRandomInt(5);
   for (let h = 0; h < 25; h += 1) {
     const players = Array.from({ length: 6 }, (_, seat) => ({ seat, id: `p${seat}`, stack: 2000 }));

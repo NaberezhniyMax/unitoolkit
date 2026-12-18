@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { evaluate, nameOf, categoryOf, bestFive } = require('../src/games/poker/engine/evaluator');
+const { evaluate, nameOf, categoryOf, bestFive } = require('../src/web/poker/engine/evaluator');
 const { cards, c } = require('./helpers');
-const { shuffledDeck, seededRandomInt, cardToStr } = require('../src/games/poker/engine/deck');
+const { shuffledDeck, seededRandomInt, cardToStr } = require('../src/web/poker/engine/deck');
 
 const ev = (s) => evaluate(cards(s));
 const name = (s) => nameOf(ev(s));

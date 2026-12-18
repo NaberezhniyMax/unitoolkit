@@ -9,6 +9,8 @@ const cache = new Map(); // ключ -> { at, items } (весь список в�
 const PAGE_SIZE = 30;
 const MAX_PAGE_SIZE = 100;
 const SORTS = new Set(['default', 'priceAsc', 'priceDesc', 'discount', 'name']);
+const CURRENCY_VIEWS = new Set(['steam']); // витрины, где можно выбрать валюту (у Epic цены не переключаются)
+const CURRENCIES = new Set(['usd', 'uah']);
 
 const lazy = (fn) => { let value; return () => { if (value === undefined) value = fn(); return value; }; };
 const steam = lazy(() => require('../bot/tools/fun/steamSales'));
@@ -17,10 +19,10 @@ const epic = lazy(() => require('../bot/tools/fun/epicGames'));
 const VIEWS = {
   steam: {
     tabs: {
-      popular: () => steam().fetchCategoryItems('popular'),
-      bigDiscounts: () => steam().fetchCategoryItems('bigDiscounts'),
-      newReleases: () => steam().fetchCategoryItems('newReleases'),
-      under10: () => steam().fetchCategoryItems('under10'),
+      popular: (o) => steam().fetchCategoryItems('popular', { currency: o.currency }),
+      bigDiscounts: (o) => steam().fetchCategoryItems('bigDiscounts', { currency: o.currency }),
+      newReleases: (o) => steam().fetchCategoryItems('newReleases', { currency: o.currency }),
+      under10: (o) => steam().fetchCategoryItems('under10', { currency: o.currency }),
     },
   },
   epic: {
@@ -54,17 +56,18 @@ function sortItems(items, sort) {
 
 /**
  * @param {{ force?: boolean, sort?: string, offset?: number, limit?: number }} options
- * @returns {Promise<{ items: object[], total: number, offset: number, hasMore: boolean, sort: string, cached: boolean, at: number, stale?: boolean }>}
+ * @returns {Promise<{ items: object[], total: number, offset: number, hasMore: boolean, sort: string, currency: string, cached: boolean, at: number, stale?: boolean }>}
  * @throws {Error} с пользовательским сообщением (FunApiError) либо 404-подобной ошибкой с полем status
  */
-async function loadView(toolId, tab, { force = false, sort = 'default', offset = 0, limit = PAGE_SIZE } = {}) {
+async function loadView(toolId, tab, { force = false, sort = 'default', offset = 0, limit = PAGE_SIZE, currency = 'usd' } = {}) {
   const loader = VIEWS[toolId]?.tabs?.[tab];
   if (!loader) {
     const err = new Error('Вкладка не найдена.');
     err.status = 404;
     throw err;
   }
-  const key = `${toolId}:${tab}`;
+  const cur = CURRENCY_VIEWS.has(toolId) && CURRENCIES.has(currency) ? currency : 'usd';
+  const key = `${toolId}:${tab}:${cur}`;
   const hit = cache.get(key);
   let entry = hit;
   let cached = true;
@@ -72,7 +75,7 @@ async function loadView(toolId, tab, { force = false, sort = 'default', offset =
 
   if (force || !hit || Date.now() - hit.at >= CACHE_TTL_MS) {
     try {
-      entry = { at: Date.now(), items: await loader() };
+      entry = { at: Date.now(), items: await loader({ currency: cur }) };
       cache.set(key, entry);
       cached = false;
     } catch (err) {
@@ -96,6 +99,7 @@ async function loadView(toolId, tab, { force = false, sort = 'default', offset =
     offset: from,
     hasMore: from + size < sorted.length,
     sort: mode,
+    currency: cur,
     cached,
     stale,
     at: entry.at,

@@ -1,5 +1,5 @@
-const { startHand, applyAction, applyActionMut, legalActions, checkInvariant, orderAfter } = require('../src/games/poker/engine/hand');
-const { strToCard, seededRandomInt, shuffledDeck } = require('../src/games/poker/engine/deck');
+const { startHand, applyAction, applyActionMut, legalActions, checkInvariant, orderAfter } = require('../src/web/poker/engine/hand');
+const { strToCard, seededRandomInt, shuffledDeck } = require('../src/web/poker/engine/deck');
 
 const c = (s) => strToCard(s);
 const cards = (str) => str.trim().split(/\s+/).map(c);

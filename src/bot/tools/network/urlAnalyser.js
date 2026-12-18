@@ -2,6 +2,7 @@ const { backOnly } = require('../../keyboards/navigationKeyboard');
 const { setAwaitingInput, clearAwaitingInput } = require('../../../utils/session');
 const { sendProcessingMessage, deleteProcessingMessage } = require('../../../utils/progressMessage');
 const { normalizeUrl, requestWithRedirects } = require('./common/httpClient');
+const virustotal = require('../../../services/virustotal');
 
 const TOOL_NAME = 'urlAnalyser';
 // Что принимает инструмент на шаге ввода адреса: проверка делается централизованно
@@ -16,6 +17,24 @@ async function startFlow(ctx) {
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });
+}
+
+/** Блок «Репутация (VirusTotal)». Без ключа API молчит; при сбое VirusTotal - короткая заметка, остальной разбор не страдает. */
+async function reputationText(href) {
+  if (!virustotal.isConfigured()) return '';
+  try {
+    const r = await virustotal.scanUrl(href);
+    if (r.pending) return `\n*Репутация (VirusTotal):*\n⏳ Анализ ещё идёт. [Открыть отчёт](${r.link})`;
+    const { malicious, suspicious, harmless, undetected } = r.stats;
+    const total = malicious + suspicious + harmless + undetected;
+    const icon = malicious ? '🚨' : suspicious ? '⚠️' : '✅';
+    const lines = ['', '*Репутация (VirusTotal):*', `${icon} Опасной считают: ${malicious} из ${total}, подозрительной: ${suspicious}`];
+    r.flagged.forEach((f) => lines.push(`  • ${escapeMarkdown(f.engine)}: ${escapeMarkdown(f.result || f.category)}`));
+    lines.push(`[Полный отчёт](${r.link})`);
+    return lines.join('\n');
+  } catch (err) {
+    return `\n*Репутация (VirusTotal):*\n⚠️ ${escapeMarkdown(err instanceof virustotal.VtError ? err.message : 'Не удалось получить репутацию.')}`;
+  }
 }
 
 function escapeMarkdown(value) {
@@ -50,6 +69,7 @@ async function showResult(ctx, rawUrl) {
   const url = normalizeUrl(rawUrl);
   const staticText = describeUrl(url);
 
+  const reputationPromise = reputationText(url.href); // идёт параллельно с проверкой доступности
   let liveText;
   try {
     const result = await requestWithRedirects(url.href, { method: 'GET' });
@@ -65,7 +85,9 @@ async function showResult(ctx, rawUrl) {
     liveText = '\n*Проверка доступности:*\n❌ сайт недоступен или не отвечает вовремя';
   }
 
-  await ctx.reply(`${TITLE}\n\n${staticText}\n${liveText}`.slice(0, 3900), {
+  const reputation = await reputationPromise;
+  await ctx.reply(`${TITLE}\n\n${staticText}\n${liveText}\n${reputation}`.slice(0, 3900), {
+    disable_web_page_preview: true,
     parse_mode: 'Markdown',
     ...backOnly('network:home'),
   });

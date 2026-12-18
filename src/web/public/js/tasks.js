@@ -32,7 +32,7 @@ const iconFor = (t) => ic(taskIcon(t));
 
 /* Сколько ещё хранится результат. Сервер присылает остаток в мс на момент ответа (expiresInMs) -
    считаем от времени получения, поэтому неточные часы устройства не мешают. */
-function stamp(t) { t._recvAt = Date.now(); return t; }
+export function stamp(t) { t._recvAt = Date.now(); return t; }
 const leftMs = (t) => (t.expiresInMs == null ? 0 : t.expiresInMs - (Date.now() - (t._recvAt || Date.now())));
 const leftText = (t) => {
   const left = leftMs(t);
@@ -131,7 +131,7 @@ function paramsRows(t) {
   return rows.join('');
 }
 
-function resultBlock(t) {
+export function resultBlock(t) {
   const result = t.result;
   if (!result) return '';
   const parts = [];
@@ -161,6 +161,27 @@ function resultBlock(t) {
 
   if (t.filesExpired) parts.push('<div class="banner">Файлы уже удалены с сервера. Запустите инструмент заново.</div>');
   return parts.join('');
+}
+
+/** Подсказка-иконка «Выполнено. Файлы хранятся ещё …»: текст показывается при наведении (на телефоне - по касанию). */
+export function expiryTipHtml(t) {
+  const left = leftMs(t);
+  if (t.filesExpired || left <= 0) return `<span class="info-tip" tabindex="0" role="note" data-tip="Выполнено. Файлы уже удалены с сервера.">${ic('info')}</span>`;
+  return `<span class="info-tip" tabindex="0" role="note" data-tip="Выполнено. Файлы хранятся ещё ${esc(fmtDuration(left))}, затем удаляются с сервера.">${ic('info')}</span>`;
+}
+
+/** Обработчики блока результата (скачать файл, ZIP, скопировать текст) - общие для экрана задачи и «мгновенных» инструментов. */
+export function bindResultBlock(content, t) {
+  content.querySelectorAll('[data-dl-file]').forEach((b) => {
+    b.onclick = () => { const f = t.result.files[Number(b.dataset.dlFile)]; downloadFile(f.url, f.name); };
+  });
+  content.querySelector('[data-dl-zip]')?.addEventListener('click', () => downloadFile(t.result.zipUrl, 'result.zip'));
+  content.querySelectorAll('[data-copy-text]').forEach((b) => {
+    b.onclick = async () => {
+      const item = t.result.texts.filter((x) => !x.plain)[Number(b.dataset.copyText)] || t.result.texts[Number(b.dataset.copyText)];
+      toast((await copyText(item.text.replace(/[*_`]/g, ''))) ? 'Скопировано' : 'Не удалось скопировать');
+    };
+  });
 }
 
 export function renderTaskDetail(content, t) {
@@ -217,16 +238,7 @@ export function renderTaskDetail(content, t) {
     const f = t.result.files[0];
     openInBrowser(t.result.files.length > 1 && t.result.zipUrl ? t.result.zipUrl : f.url);
   });
-  content.querySelectorAll('[data-dl-file]').forEach((b) => {
-    b.onclick = () => { const f = t.result.files[Number(b.dataset.dlFile)]; downloadFile(f.url, f.name); };
-  });
-  content.querySelector('[data-dl-zip]')?.addEventListener('click', () => downloadFile(t.result.zipUrl, 'result.zip'));
-  content.querySelectorAll('[data-copy-text]').forEach((b) => {
-    b.onclick = async () => {
-      const item = t.result.texts.filter((x) => !x.plain)[Number(b.dataset.copyText)] || t.result.texts[Number(b.dataset.copyText)];
-      toast((await copyText(item.text.replace(/[*_`]/g, ''))) ? 'Скопировано' : 'Не удалось скопировать');
-    };
-  });
+  bindResultBlock(content, t);
 }
 
 export function openTaskDetail(requestedId) {

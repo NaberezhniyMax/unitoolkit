@@ -78,7 +78,7 @@ function renderPremium(content) {
         <h3>Что даёт Premium</h3>
         <div class="profile-detail">
           <div class="row-item"><span class="lab">Размер файла</span><span class="val">${d.maxUploadMb} → <b>${p.maxUploadMb} МБ</b></span></div>
-          <div class="row-item"><span class="lab">Файлов в задаче</span><span class="val">${d.maxFiles} → <b>${p.maxFiles}</b></span></div>
+          <div class="row-item"><span class="lab">Файлов за раз</span><span class="val">до ${d.maxFiles} → <b>до ${p.maxFiles}</b></span></div>
           <div class="row-item"><span class="lab">Хранение результатов</span><span class="val">${d.storageMinutes} → <b>${p.storageMinutes} мин</b></span></div>
           <div class="row-item"><span class="lab">Баланс для игр</span><span class="val">+${fmtNum(d.accrualAmount)} → <b>+${fmtNum(p.accrualAmount)}</b></span></div>
           <div class="row-item"><span class="lab">Как часто начисляется</span><span class="val">каждые ${hours(p.accrualHours)} ч</span></div>

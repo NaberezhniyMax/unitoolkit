@@ -48,7 +48,7 @@ function createTask({ user, tool, uploads, params, text, url }) {
   getDb().prepare(`INSERT INTO web_tasks
     (id, user_id, tool_id, tool_name, status, file_name, file_size, params, text_input, url_input, uploads, work_dir, created_at, updated_at, expires_at)
     VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, user.id, tool.id, tool.name, fileName, fileSize, JSON.stringify(params || {}), (text || '').slice(0, MAX_TEXT), (url || '').slice(0, 2000),
+    .run(id, user.id, tool.id, tool.name, fileName, fileSize, JSON.stringify(params || {}), (text || '').slice(0, tool.maxText || MAX_TEXT), (url || '').slice(0, 2000),
       JSON.stringify(uploads), workDir, ts, ts, ts + storageMinutesFor(tierOf(user.id)) * 60 * 1000);
   return id;
 }
@@ -110,6 +110,7 @@ function serialize(row) {
       files: (result.files || []).map((file, index) => ({
         name: file.name,
         size: file.size,
+        synthetic: Boolean(file.synthetic),
         kind: previewKind(file.name),
         url: expired ? null : link(index),
         previewUrl: expired || !previewKind(file.name) ? null : link(index, '&inline=1'),
@@ -451,10 +452,15 @@ async function sendResultToChat(row, { asFile = false } = {}) {
   if (!botRef) throw new Error('Бот недоступен');
   const result = parse(row.result, null);
   if (!result) throw new Error('Нет результата');
+  // «Синтетический» файл - текстовый результат, который сервер сам сложил в .txt, чтобы его можно было скачать файлом
+  // («Случайный факт» и подобные). Отправляется либо он (asFile), либо сам текст - не оба сразу.
+  const hasSynthetic = (result.files || []).some((f) => f.synthetic);
   for (const file of result.files || []) {
+    if (file.synthetic && !asFile) continue;
     // eslint-disable-next-line no-await-in-loop
     await sendFileToChat(row.user_id, file, asFile);
   }
+  if (hasSynthetic && asFile) return;
   for (const t of result.texts || []) {
     // eslint-disable-next-line no-await-in-loop
     await botRef.telegram.sendMessage(row.user_id, String(t.text).slice(0, 4000));

@@ -11,7 +11,7 @@ import { confetti, floatText, playClass, reducedMotion } from './fx.js';
 const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 const colorOf = (n) => (n === 0 ? 'green' : RED.has(n) ? 'red' : 'black');
-const CHIPS = [10, 50, 100, 500, 1000];
+const CHIPS = [10, 100, 500, 1000];
 const STEP = 360 / ORDER.length;
 
 const short = (n) => (n >= 1000 ? `${Math.round(n / 100) / 10}k`.replace('.0k', 'k') : String(n));
@@ -40,7 +40,7 @@ function wheelSvg() {
 }
 
 export async function renderRoulette(content, screen) {
-  const game = { bets: new Map(), history: [], last: null, chip: 50, balance: 0, spinning: false, wheelRot: 0, ballRot: 0 };
+  const game = { bets: new Map(), history: [], last: null, chip: 100, balance: 0, spinning: false, wheelRot: 0, ballRot: 0 };
 
   content.innerHTML = '<div class="center-box" style="min-height:40vh"><div class="spinner"></div></div>';
   try {
@@ -100,6 +100,7 @@ export async function renderRoulette(content, screen) {
         <div class="chips" role="group" aria-label="Номинал фишки">
           ${CHIPS.map((c) => `<button class="chip ${c === game.chip ? 'on' : ''}" data-chip="${c}" aria-pressed="${c === game.chip}">${short(c)}</button>`).join('')}
         </div>
+        <label class="bet-field"><span>Своя фишка</span><input id="chip-input" type="number" inputmode="numeric" min="${MIN_BET}" step="1" placeholder="${game.chip}" autocomplete="off" aria-label="Своя сумма фишки"></label>
         <div id="rboard">${tableHtml()}</div>
         <div class="rsum"><span>Ставок на сумму</span><b id="rtotal">${fmtNum(total())}</b></div>
         <div class="row">
@@ -217,11 +218,23 @@ export async function renderRoulette(content, screen) {
     if (game.balance < MIN_BET) setTimeout(draw, 1800);
   };
 
+  const chipInput = $('#chip-input', content);
+  if (chipInput) {
+    chipInput.addEventListener('change', () => {
+      const n = Math.floor(Number(chipInput.value));
+      if (!chipInput.value.trim()) return;
+      game.chip = Number.isFinite(n) && n >= MIN_BET ? n : MIN_BET;
+      chipInput.value = String(game.chip);
+      $$('[data-chip]', content).forEach((b) => { const on = Number(b.dataset.chip) === game.chip; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    });
+  }
+
   content.addEventListener('click', (e) => {
     if (game.spinning) return;
     const chip = e.target.closest('[data-chip]');
     if (chip) {
       game.chip = Number(chip.dataset.chip);
+      if (chipInput) chipInput.value = '';
       $$('[data-chip]', content).forEach((b) => { b.classList.toggle('on', b === chip); b.setAttribute('aria-pressed', String(b === chip)); });
       haptic('light');
       return;

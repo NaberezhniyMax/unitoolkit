@@ -142,6 +142,20 @@ export const demoApi = {
     simulate(task);
     return clean(task);
   },
+  async instant(toolId) {
+    await wait(500);
+    const tool = state.catalog.byId.get(toolId);
+    const text = toolId === 'cat' ? null : `Демо-результат «${tool?.name || toolId}» №${taskSeq}.`;
+    const task = {
+      id: `demo_${taskSeq++}`, toolId, toolName: tool?.name || toolId, status: 'completed', fileName: 'Запрос', fileSize: 0, params: {}, text: '', url: '', error: null,
+      createdAt: now(), updatedAt: now(), finishedAt: now(), expiresAt: now() + 15 * MIN, filesExpired: false, canRetry: false,
+      result: text
+        ? { files: [{ name: `${toolId}.txt`, size: text.length, synthetic: true, kind: null, url: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), previewUrl: null }], zipUrl: null, texts: [{ text, markdown: false }] }
+        : { files: [{ name: 'cat.txt', size: 12, kind: null, url: URL.createObjectURL(new Blob(['Демо-котик'], { type: 'text/plain' })), previewUrl: null }], zipUrl: null, texts: [] },
+    };
+    tasks.unshift(task);
+    return { task: clean(task), reused: false };
+  },
   async cancelTask(id) { const t = tasks.find((x) => x.id === id); if (t) { clearTimeout(t._timer); t.status = 'cancelled'; t.canRetry = true; t.finishedAt = now(); } return clean(t); },
   async retryTask(id) {
     const old = tasks.find((x) => x.id === id);
@@ -153,10 +167,10 @@ export const demoApi = {
   async deleteTask(id) { const i = tasks.findIndex((x) => x.id === id); if (i >= 0) tasks.splice(i, 1); return { ok: true }; },
   async sendTask() { await wait(300); return { ok: true }; },
 
-  async view(toolId, tab, { sort = 'default', offset = 0, limit = 30 } = {}) {
+  async view(toolId, tab, { sort = 'default', offset = 0, limit = 30, currency = 'usd' } = {}) {
     await wait(350);
     if (toolId === 'epic' && tab === 'free') return { items: [{ title: 'Демо: бесплатно сейчас', price: 'Бесплатно', free: true, priceNum: 0, note: 'Успейте забрать до 20.11', url: 'https://store.epicgames.com/' }, { title: 'Демо: скоро', upcoming: true, priceNum: null, note: 'Станет бесплатной 21.11 - 28.11', url: 'https://store.epicgames.com/' }], total: 2, offset: 0, hasMore: false, updatedAt: now() };
-    const all = Array.from({ length: 75 }, (_, i) => ({ title: `Демо-игра ${i + 1}`, priceNum: 4.99 + ((i * 7) % 40), price: `$${(4.99 + ((i * 7) % 40)).toFixed(2)}`, oldPrice: `$${(14.99 + i).toFixed(2)}`, discount: 20 + (i % 60), url: 'https://store.steampowered.com/' }));
+    const all = Array.from({ length: 75 }, (_, i) => ({ title: `Демо-игра ${i + 1}`, priceNum: (4.99 + ((i * 7) % 40)) * (currency === 'uah' ? 41 : 1), price: `${currency === 'uah' ? '₴' : '$'}${((4.99 + ((i * 7) % 40)) * (currency === 'uah' ? 41 : 1)).toFixed(2)}`, oldPrice: `${currency === 'uah' ? '₴' : '$'}${((14.99 + i) * (currency === 'uah' ? 41 : 1)).toFixed(2)}`, discount: 20 + (i % 60), url: 'https://store.steampowered.com/' }));
     if (sort === 'priceAsc') all.sort((a, b) => a.priceNum - b.priceNum);
     if (sort === 'priceDesc') all.sort((a, b) => b.priceNum - a.priceNum);
     if (sort === 'discount') all.sort((a, b) => b.discount - a.discount);
@@ -174,7 +188,7 @@ export const demoApi = {
 
   games: {
     async flags() { return { disabled: [] }; },
-    async wallet() { return { balance: me.balance, minBet: 10, presets: [10, 50, 100, 500], accrual: me.accrual }; },
+    async wallet() { return { balance: me.balance, minBet: 10, presets: [10, 100, 500, 1000], accrual: me.accrual }; },
     async wordleHint(token) {
       const [, answer, t, h = '0'] = token.split(':');
       const n = Number(h);

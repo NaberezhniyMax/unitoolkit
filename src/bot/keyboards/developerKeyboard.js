@@ -9,6 +9,7 @@ function getDeveloperMenuKeyboard() {
     [Markup.button.callback('🕒 Конвертер времени (Unix)', 'dev:tool:timestamp')],
     [Markup.button.callback('🏛 Шифр Цезаря', 'dev:tool:caesar')],
     [Markup.button.callback('🎫 Расшифровка JWT', 'dev:tool:jwt')],
+    [Markup.button.callback('🧬 Анализ кода (Code Insight)', 'dev:tool:codeInsight')],
     [Markup.button.callback('⬅ Назад', 'main:home')],
   ]);
 }

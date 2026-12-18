@@ -50,7 +50,9 @@ function createTwoFileMediaTool(config) {
   }
 
   async function askSecond(ctx, firstFile) {
-    setAwaitingInput(ctx, config.toolName, 'awaitSecond', { firstFile });
+    // Доп. параметры (например, положение водяного знака из Mini App) переходят на второй шаг вместе с первым файлом.
+    const { options } = getAwaitingInput(ctx)?.params || {};
+    setAwaitingInput(ctx, config.toolName, 'awaitSecond', { firstFile, options });
     await ctx.reply(
       [
         config.title,
@@ -58,17 +60,17 @@ function createTwoFileMediaTool(config) {
         config.secondPrompt,
         '',
         `Поддерживаемые форматы: ${formatSupportedFormats(config.secondMediaType)}.`,
-        'Максимальный размер файла: 20 МБ.',
+        `Максимальный размер файла: ${config.secondMaxMb || 20} МБ.`,
       ].join('\n'),
       { parse_mode: 'Markdown', ...backKeyboard() },
     );
   }
 
-  async function finish(ctx, firstFile, secondFile) {
+  async function finish(ctx, firstFile, secondFile, options = {}) {
     const processingMessage = await sendProcessingMessage(ctx);
 
     try {
-      const result = await config.combine(firstFile, secondFile);
+      const result = await config.combine(firstFile, secondFile, options);
       await deleteProcessingMessage(ctx, processingMessage);
       await sendResult(ctx, { category: config.category, outputAs: config.outputAs, hideCaption: config.hideCaption }, result);
     } catch (err) {
@@ -118,7 +120,12 @@ function createTwoFileMediaTool(config) {
         await cleanupFiles([file]);
         return;
       }
-      await finish(ctx, firstFile, file);
+      if (config.secondMaxMb && (file.fileSize || 0) > config.secondMaxMb * 1024 * 1024) {
+        await ctx.reply(`⚠️ Файл больше ${config.secondMaxMb} МБ. Пришлите файл поменьше.`, backKeyboard());
+        await cleanupFiles([file]);
+        return;
+      }
+      await finish(ctx, firstFile, file, awaiting.params.options || {});
       return;
     }
 

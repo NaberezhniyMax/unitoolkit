@@ -58,7 +58,22 @@ function describeFile(file) {
   return `${file.fileName || 'file'} (${formatBytes(file.fileSize || 0)})`;
 }
 
+// Положение водяного знака в сетке 3x3: первая буква - вертикаль (t/m/b), вторая - горизонталь (l/c/r).
+const WATERMARK_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
+const WATERMARK_MARGIN = 24;
+
+/** Выражения x:y для фильтра overlay ffmpeg. Неизвестное значение - правый нижний угол (как было раньше). */
+function overlayPosition(position) {
+  const key = WATERMARK_POSITIONS.includes(position) ? position : 'br';
+  const m = WATERMARK_MARGIN;
+  const y = { t: `${m}`, m: '(H-h)/2', b: `H-h-${m}` }[key[0]];
+  const x = { l: `${m}`, c: '(W-w)/2', r: `W-w-${m}` }[key[1]];
+  return `${x}:${y}`;
+}
+
 module.exports = {
+  WATERMARK_POSITIONS,
+  overlayPosition,
   VIDEO_EXTENSIONS,
   AUDIO_EXTENSIONS,
   IMAGE_EXTENSIONS,

@@ -23,6 +23,7 @@ const { hasView, loadView } = require('../viewData');
 const { createGamesRouter } = require('./games');
 const { createDurakRouter } = require('./durak');
 const { createPvpRouter } = require('./pvp');
+const { createInstantRouter } = require('./instant');
 const { writeZip } = require('../zip');
 const { COMMAND_GROUPS, TEXT_COMMAND_GROUPS } = require('../../content/commandsContent');
 const { rateLimit } = require('../rateLimit');
@@ -158,7 +159,7 @@ function createApiRouter(bot) {
       },
       isAdmin: req.auth.isAdmin,
       balance: balance.balance,
-      accrual: { amount: balance.amount, msUntilNext: balance.msUntilNext },
+      accrual: { amount: balance.amount, msUntilNext: balance.msUntilNext, intervalMs: balance.intervalMs, inactivityDays: balance.inactivityDays },
       stats: { actions: row?.actionsCount || 0, operations: row?.operationsCount || 0 },
     });
   });
@@ -308,7 +309,7 @@ function createApiRouter(bot) {
       }
 
       const params = sanitizeParams(tool, parseJsonField(req.body.params, {}));
-      const text = String(req.body.text || '').slice(0, 4000);
+      const text = String(req.body.text || '').slice(0, tool.maxText || 4000);
       const url = String(req.body.url || '').trim().slice(0, 2000);
       const names = parseJsonField(req.body.fileNames, []);
       const chatIds = parseJsonField(req.body.chatFileIds, []).map(Number).filter(Number.isInteger).slice(0, req.maxFiles);
@@ -346,6 +347,12 @@ function createApiRouter(bot) {
           const entry = entries[i];
           const name = entry.chatFile ? entry.chatFile.name : entry.name;
           const allowed = (tool.slots ? tool.slots[i]?.formats : tool.formats) || [];
+          const slotMaxMb = tool.slots?.[i]?.maxMb;
+          const entrySize = entry.chatFile ? entry.chatFile.size : entry.tmp.size;
+          if (slotMaxMb && entrySize > slotMaxMb * MB) {
+            await discard();
+            return fail(res, 413, `Файл «${name}» больше ${slotMaxMb} МБ - для этого слота это максимум.`, 'too_large');
+          }
           if (allowed.length && !allowed.includes(extOf(name))) {
             await discard();
             return fail(res, 400, `Формат «${extOf(name) || 'без расширения'}» не поддерживается этим инструментом.`);
@@ -434,6 +441,7 @@ function createApiRouter(bot) {
   router.use('/poker', require('./poker').createPokerRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
   router.use('/fakechat', require('./fakechat').createFakechatRouter());
   router.use('/durak', createDurakRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
+  router.use('/instant', createInstantRouter());
   router.use('/pvp', createPvpRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME));
 
   /* ----------------------------------------------- витрины (Steam / Epic) */
@@ -445,10 +453,10 @@ function createApiRouter(bot) {
     if (!req.auth.isAdmin && !isToolEnabled(tool)) return fail(res, 403, 'Раздел временно отключён администратором.', 'disabled');
     try {
       const data = await loadView(tool.id, req.params.tab, {
-        force: req.query.refresh === '1', sort: String(req.query.sort || 'default'), offset: req.query.offset, limit: req.query.limit,
+        force: req.query.refresh === '1', sort: String(req.query.sort || 'default'), offset: req.query.offset, limit: req.query.limit, currency: String(req.query.currency || 'usd').toLowerCase(),
       });
       return res.json({
-        tab: req.params.tab, items: data.items, total: data.total, offset: data.offset, hasMore: data.hasMore, sort: data.sort,
+        tab: req.params.tab, items: data.items, total: data.total, offset: data.offset, hasMore: data.hasMore, sort: data.sort, currency: data.currency,
         updatedAt: data.at, stale: Boolean(data.stale),
       });
     } catch (err) {

@@ -245,6 +245,15 @@ CREATE TABLE IF NOT EXISTS fakechat_stats (
   PRIMARY KEY (day, outcome)
 );
 
+-- Фейк-переписка: учёт бесплатных генераций. free_used - сколько бесплатных использовано за всё время (обычные пользователи),
+-- week_start / week_used - окно в 7 дней и сколько бесплатных в нём потрачено (Premium).
+CREATE TABLE IF NOT EXISTS fakechat_usage (
+  user_id INTEGER PRIMARY KEY,
+  free_used INTEGER NOT NULL DEFAULT 0,
+  week_start INTEGER NOT NULL DEFAULT 0,
+  week_used INTEGER NOT NULL DEFAULT 0
+);
+
 -- Подписка на бесплатные раздачи Epic Games: уведомление приходит в чат с ботом.
 CREATE TABLE IF NOT EXISTS epic_subscriptions (
   user_id INTEGER PRIMARY KEY,

@@ -11,6 +11,8 @@ const service = require('../../tools/fakechat/service');
 const tasks = require('../tasks');
 const { LANGS } = require('../../tools/fakechat/i18n');
 const { logError } = require('../../utils/errorLogStore');
+const billing = require('../../utils/fakechatBilling');
+const economy = require('../../utils/economyStore');
 
 const TOOL_ID = 'fakechat';
 const WP_LINK_TTL_MS = 60 * 60 * 1000;
@@ -59,6 +61,7 @@ function createFakechatRouter() {
     res.json({
       limits: { maxMessages: limits.maxMessages, maxText: limits.maxText, maxImageMb: limits.maxImageMb, maxWallpapers: limits.maxWallpapers },
       langs: LANGS,
+      pricing: billing.quote(req.auth.user.id),
     });
   });
 
@@ -125,14 +128,25 @@ function createFakechatRouter() {
     let raw;
     try { raw = JSON.parse(String(req.body?.chat || '')); } catch (err) { return fail(res, 400, 'Некорректные данные чата.'); }
 
+    // Оплата списывается до рендера и возвращается, если картинку создать не удалось.
+    const reserved = billing.reserve(user.id);
+    if (!reserved.ok) {
+      return res.status(402).json({
+        error: 'no_funds',
+        message: `Не хватает монет: нужно ${reserved.need}, на балансе ${reserved.balance}.`,
+        pricing: billing.quote(user.id),
+      });
+    }
+
     try {
       const tool = loadCatalog().byId.get(TOOL_ID) || { id: TOOL_ID, name: 'Фейк-переписка' };
       const task = await tasks.createCompletedTask({
         user, tool: { id: tool.id, name: tool.name }, title: 'Фейк-переписка',
         produce: (outDir) => service.renderToDir({ userId: user.id, rawModel: raw, avatar: req.file?.buffer, limits, outDir }),
       });
-      return res.json({ task });
+      return res.json({ task, charge: reserved.charge, balance: economy.peekBalance(user.id), pricing: billing.quote(user.id) });
     } catch (err) {
+      billing.refund(user.id, reserved.charge);
       if (err instanceof service.BusyError) return fail(res, 503, 'Сервер занят, повторите через несколько секунд.', 'busy');
       if (err instanceof service.ValidationError) return fail(res, err.status || 400, err.message, err.status === 403 ? 'forbidden' : 'invalid');
       if (err.code === 'too_tall') return fail(res, 422, err.message, 'too_tall');

@@ -102,8 +102,9 @@ export const realApi = {
   cancelTask: (id) => request('POST', `/tasks/${id}/cancel`),
   retryTask: (id) => request('POST', `/tasks/${id}/retry`),
   deleteTask: (id) => request('DELETE', `/tasks/${id}`),
+  instant: (toolId) => request('POST', `/instant/${toolId}`, {}),
   sendTask: (id, asFile = false) => request('POST', `/tasks/${id}/send`, { asFile }),
-  view: (toolId, tab, { refresh = false, sort = 'default', offset = 0, limit = 30 } = {}) => request('GET', `/view/${toolId}/${tab}?${new URLSearchParams({ sort, offset: String(offset), limit: String(limit), ...(refresh ? { refresh: '1' } : {}) })}`),
+  view: (toolId, tab, { refresh = false, sort = 'default', offset = 0, limit = 30, currency } = {}) => request('GET', `/view/${toolId}/${tab}?${new URLSearchParams({ sort, offset: String(offset), limit: String(limit), ...(currency ? { currency } : {}), ...(refresh ? { refresh: '1' } : {}) })}`),
   poker: {
     config: () => request('GET', '/poker/config'),
     create: (body) => request('POST', '/poker/create', body),

@@ -14,7 +14,7 @@ const x2 = (x100) => (x100 / 100).toFixed(2);
 const chipClass = (x100) => (x100 >= 1000 ? 'hi' : x100 >= 200 ? 'mid' : 'lo');
 
 export async function renderCrash(content, screen) {
-  const picker = betPicker(50);
+  const picker = betPicker(100);
   let autoValue = '';
   let balance = 0;
   let cfg = { rate: 0.12, maxX: 500, history: [] };

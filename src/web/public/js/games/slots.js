@@ -11,7 +11,7 @@ import { confetti, floatText, reducedMotion } from './fx.js';
 const FALLBACK_ICONS = ['🍒', '🍋', '🍇', '🔔', '💎', '7️⃣'];
 
 export async function renderSlots(content) {
-  const picker = betPicker(50);
+  const picker = betPicker(100);
   let spinning = false;
   let balance = 0;
   let paytable = [];

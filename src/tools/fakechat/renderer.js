@@ -461,6 +461,28 @@ function drawHeader(ctx, model, glassInfo, topInset, avatarImage) {
   ctx.fillText(status, px + pw / 2, rowY + 35);
 }
 
+/** Векторная скрепка: центр (cx, cy), размер задаёт scale. Линия и цвет берутся из текущего ctx. */
+function drawPaperclip(ctx, cx, cy, scale = 1) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(Math.PI / 4);
+  ctx.scale(scale, scale);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(1.5, -2.5);
+  ctx.lineTo(1.5, 4.5);
+  ctx.arc(0, 4.5, 1.5, 0, Math.PI, false);
+  ctx.lineTo(-1.5, -5.5);
+  ctx.arc(1, -5.5, 2.5, Math.PI, 0, false);
+  ctx.lineTo(3.5, 6);
+  ctx.arc(0, 6, 3.5, 0, Math.PI, false);
+  ctx.lineTo(-3.5, -3);
+  ctx.lineWidth = 1.8 / scale;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawInputBar(ctx, model, glassInfo, height, phoneOn) {
   const B = T.inputBar;
   const y = height - B.height - (phoneOn ? B.bottom : 14);
@@ -482,13 +504,9 @@ function drawInputBar(ctx, model, glassInfo, height, phoneOn) {
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 1.8;
   ctx.lineCap = 'round';
-  // скрепка
+  // скрепка (как SF Symbol "paperclip": три вложенные петли, наклон 45°)
   const ax = side + circle / 2; const ay = y + circle / 2;
-  ctx.beginPath();
-  ctx.moveTo(ax + 4, ay - 7); ctx.lineTo(ax - 4.5, ay + 1.5);
-  ctx.arc(ax - 2.5, ay + 3.5, 2.8, Math.PI * 1.25, Math.PI * 0.35, true);
-  ctx.lineTo(ax + 6.5, ay - 4.5);
-  ctx.stroke();
+  drawPaperclip(ctx, ax, ay, 1.05);
   // микрофон
   const mx = W - side - circle / 2; const my = y + circle / 2;
   roundRectPath(ctx, mx - 3.5, my - 9, 7, 13, 3.5, 3.5, 3.5, 3.5);

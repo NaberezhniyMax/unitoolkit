@@ -655,11 +655,12 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .hand-row .dcard.ok.trump{box-shadow:0 0 0 2px #E8B230,0 8px 14px rgba(0,0,0,.4)}
 .hand-row .dcard.dim{opacity:.55}
 .hand-row .dcard.sel{transform:translateY(-22px) scale(1.06);box-shadow:0 0 0 3px #FFD166,0 12px 18px rgba(0,0,0,.45);z-index:3}
-.hand-row .dcard.deal{animation:handDeal .5s cubic-bezier(.2,.9,.3,1.1) backwards}
+.hand-row .dcard.deal{animation:none}
 @keyframes handDeal{0%{opacity:0;transform:translate(-120px,-220px) rotate(-40deg) scale(.6)}100%{opacity:1}}
-.dcard.nope{animation:shake .35s}
+.dcard.nope{animation:cardNope .45s ease-out}
+@keyframes cardNope{0%{box-shadow:0 0 0 3px rgba(255,92,92,.9),0 2px 6px rgba(0,0,0,.35)}100%{box-shadow:0 0 0 0 rgba(255,92,92,0),0 2px 6px rgba(0,0,0,.35)}}
 @media (min-width:420px){.hand-row{justify-content:center}}
-@media (prefers-reduced-motion:reduce){.opp.acting,.pair.target,.dcard.play,.dcard.beat,.hand-row .dcard.deal,.seat,.resume-card{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.opp.acting,.pair.target,.dcard.play,.dcard.beat,.dcard.nope,.hand-row .dcard.deal,.seat,.resume-card{animation:none!important}}
 
 /* ---------- блэкджек: колода, карты с переворотом ---------- */
 .bj-table{position:relative;overflow:hidden}
@@ -1067,3 +1068,40 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .pk-root.felt-burgundy .pk-felt{background:radial-gradient(ellipse at center,#8b2d46,#4e1426 70%)}
 .pk-root.back-red .pk-card.back{background:repeating-linear-gradient(45deg,#991b1b 0 4px,#dc2626 4px 8px)}
 .pk-root.back-black .pk-card.back{background:repeating-linear-gradient(45deg,#111827 0 4px,#374151 4px 8px)}
+
+/* фейк-чат: предупреждение и кнопка «i» */
+.fc-warn{transition:opacity .3s,max-height .3s,margin .3s,padding .3s;max-height:240px;overflow:hidden}
+.fc-warn.gone{opacity:0;max-height:0;padding-top:0;padding-bottom:0;margin:0}
+.fc-warn-body{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.fc-warn-body .btn{min-width:150px}
+.tool-header{position:relative}
+.fc-info{position:absolute;right:0;top:0;background:none;border:0;color:var(--hint);padding:6px;display:flex}
+.fc-info svg{width:20px;height:20px}
+.fc-price{font-size:13px;color:var(--hint);display:flex;flex-direction:column;gap:2px;margin-top:10px;padding:0 4px}
+.view-currency{margin-bottom:6px}
+
+/* «получающие» инструменты */
+.inst-actions{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.inst-actions .row{display:flex;gap:10px}
+.inst-actions .row .btn{flex:1}
+.inst-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* иконка-подсказка: текст появляется при наведении, фокусе и касании */
+.info-tip{position:relative;display:inline-flex;align-items:center;color:var(--hint);cursor:help;outline:none;flex:none}
+.info-tip svg{width:18px;height:18px}
+.info-tip::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 8px);width:max-content;max-width:min(260px,70vw);padding:8px 10px;border-radius:10px;background:var(--surface2);color:var(--text);font-size:12px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .15s,transform .15s,visibility .15s;z-index:20;pointer-events:none}
+.info-tip:hover::after,.info-tip:focus::after,.info-tip:focus-visible::after{opacity:1;visibility:visible;transform:none}
+
+/* ввод ставки */
+.bet-picker{display:flex;flex-direction:column;gap:8px}
+.bet-field{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:var(--radius);padding:6px 12px}
+.bet-field span{color:var(--hint);font-size:13px;flex:none}
+.bet-field input,.stake-input{flex:1;min-width:0;background:transparent;border:0;color:var(--text);font-size:18px;font-weight:600;text-align:right;outline:none}
+.stake-input{display:block;width:100%;margin-top:8px;background:var(--surface2);border-radius:var(--radius);padding:10px 12px;font-size:15px;text-align:left;box-sizing:border-box}
+
+/* тетрис-пазл: красная подсветка пересечения, выбранная фигура, кнопка поворота */
+.bp-cell.clash{background:#FF3B3B;opacity:.75;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.bp-float.bad{opacity:.8;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35)) saturate(.4) brightness(1.1)}
+.bp-slot{position:relative}
+.bp-slot.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.bp-rot{position:absolute;right:4px;top:4px;width:28px;height:28px;border-radius:50%;border:0;background:var(--surface2);color:var(--text);font-size:16px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer}
+.bp-slot.empty .bp-rot{display:none}
