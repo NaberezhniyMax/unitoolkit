@@ -37,12 +37,10 @@ async function showBrowserLogin() {
 
   showBoot(`
     <div class="center-box">
-      <div class="big">🛠</div>
       <h3>Unitoolkit</h3>
       <p>Войдите через Telegram, чтобы пользоваться приложением в браузере.</p>
       ${params.get('login') === 'failed' ? '<p class="note">Не удалось подтвердить вход. Попробуйте ещё раз.</p>' : ''}
       <div id="tg-login" style="min-height:48px"></div>
-      <p class="note">Данные входа проверяет Telegram, пароль не нужен.</p>
     </div>`);
   const script = document.createElement('script');
   script.async = true;

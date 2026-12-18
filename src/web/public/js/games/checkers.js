@@ -3,7 +3,7 @@ import { toast } from '../ui.js';
 import { haptic } from '../tg.js';
 import { registerPvpGame, renderPvpMenu, startSolo } from './pvp.js';
 
-/* Шашки (русские): с ботом трёх уровней или с другом по ссылке. Партия идёт на сервере (комнаты pvp):
+/* Шашки: с ботом трёх уровней или с другом по ссылке. Партия идёт на сервере (комнаты pvp):
    он проверяет каждый ход, считает обязательное взятие и ходы бота. Экран только показывает доску и собирает
    ход: фигура -> клетка приземления (для серии взятий - по клеткам цепочки). Белые внизу у того, кто играет белыми. */
 
@@ -35,7 +35,7 @@ export function renderCheckers(content) {
     if (mode === 'friend') { stop = renderPvpMenu(pane, 'ck'); return; }
     pane.innerHTML = `
       <div class="pvp-menu">
-        <p class="note game-hint">Русские шашки: бить обязательно, дамка ходит по всей диагонали. Бот играет по тем же правилам.</p>
+        <p class="note game-hint">Бить обязательно, дамка ходит по всей диагонали. Бот играет по тем же правилам.</p>
         <div class="param-group"><span class="plabel">Уровень бота</span>
           <div class="opts" role="group">${SKILLS.map(([id, label]) => `<button class="ch" data-skill="${id}" aria-pressed="${id === skill}">${label}</button>`).join('')}</div>
         </div>

@@ -44,14 +44,14 @@ const GROUPS = [
       { id: 'blackjack', icon: '🃏', title: 'Блэкджек', desc: 'Против дилера, выплата 3:2', render: renderBlackjack },
       { id: 'roulette', icon: '🎡', title: 'Рулетка', desc: 'Классика, ставки на числа и цвета до ×35', render: renderRoulette },
       { id: 'slots', icon: '🎰', title: 'Слот-машина', desc: 'Слоты до Х50! Быстрее депать!', render: renderSlots },
-      { id: 'poker', icon: '♠️', title: 'Покер', desc: 'Texas Hold\'em: с ботами или с друзьями', render: renderPoker },
       { id: 'crash', icon: '🚀', title: 'Crash', desc: 'Множитель растёт - успейте забрать до вылета', render: renderCrash },
     ],
   },
   {
     title: 'Для компании',
     games: [
-      { id: 'ck', icon: '⚪', title: 'Шашки', desc: 'Русские шашки: с ботом трёх уровней или с другом', render: renderCheckers },
+      { id: 'ck', icon: '⚪', title: 'Шашки', desc: 'Шашки: с ботом трёх уровней или с другом', render: renderCheckers },
+      { id: 'poker', icon: '♠️', title: 'Покер', desc: 'Texas Hold\'em: с ботами или с друзьями', render: renderPoker },     
       { id: 'bs', icon: '⚓', title: 'Морской бой', desc: 'С ботом или с другом по ссылке', render: renderBattleship },
       { id: 'durak', icon: '🃏', title: 'Дурак подкидной', desc: 'С друзьями по ссылке или с ботами', render: renderDurakMenu },
       { id: 'tod', icon: '🎭', title: 'Правда или действие', desc: 'Вопросы и задания для друзей', render: renderTod },
