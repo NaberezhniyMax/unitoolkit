@@ -6,6 +6,22 @@ export const inTelegram = Boolean(webApp && webApp.initData);
 export const initData = webApp?.initData || '';
 export const startParam = webApp?.initDataUnsafe?.start_param || '';
 
+/* Вход из обычного браузера: сессия, выданная сервером после Telegram Login Widget ("web.<...>"). В Telegram не используется. */
+const WEB_TOKEN_KEY = 'unitoolkit_web_session';
+const readWebToken = () => { try { return localStorage.getItem(WEB_TOKEN_KEY) || ''; } catch (err) { return ''; } };
+export let webToken = inTelegram ? '' : readWebToken();
+
+export function setWebToken(token) {
+  webToken = token || '';
+  try {
+    if (webToken) localStorage.setItem(WEB_TOKEN_KEY, webToken);
+    else localStorage.removeItem(WEB_TOKEN_KEY);
+  } catch (err) { /* хранилище недоступно: сессия живёт до закрытия вкладки */ }
+}
+
+/** Что подписывает запросы: initData Mini App или веб-сессия браузера. */
+export const authValue = () => initData || webToken;
+
 export function ready() {
   if (!inTelegram) return;
   webApp.ready();

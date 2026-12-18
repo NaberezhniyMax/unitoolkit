@@ -2,7 +2,7 @@ import { api, setApi } from './api.js';
 import { demoApi } from './demo.js';
 import { state, byId } from './state.js';
 import { $, esc, ic } from './util.js';
-import { ready, inTelegram, startParam } from './tg.js';
+import { ready, inTelegram, startParam, setWebToken, webToken } from './tg.js';
 import { applyTheme, initShell, renderNav, renderMain, registerRenderers, refreshMain, toast } from './ui.js';
 import { renderHome, renderTools, initFileInput, openTool } from './tools.js';
 import { renderGames } from './games.js';
@@ -15,9 +15,45 @@ applyTheme(); // сразу, чтобы не мигала светлая тем�
 
 const params = new URLSearchParams(window.location.search);
 
-/* Вне Telegram приложение недоступно: вместо интерфейса - страница-пасхалка (egg.html).
+/* После входа через Telegram Login Widget сервер возвращает на /app/#wt=<сессия>: сохраняем её и убираем из адресной строки. */
+const loginHash = window.location.hash.match(/^#wt=(web\.[A-Za-z0-9_.-]+)$/);
+if (loginHash) {
+  setWebToken(loginHash[1]);
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+/* Вне Telegram без входа приложение недоступно: вместо интерфейса - кнопка «Войти через Telegram» (если вход из браузера включён),
+   иначе страница-пасхалка (egg.html).
    Параметр ?demo=1 оставлен только для локальной отладки интерфейса без бота. */
 const toEasterEgg = () => { window.location.replace('egg.html'); };
+
+async function showBrowserLogin() {
+  let cfg = null;
+  try {
+    const response = await fetch('/api/auth/config', { cache: 'no-store' });
+    if (response.ok) cfg = await response.json();
+  } catch (err) { /* нет связи - ниже покажем пасхалку */ }
+  if (!cfg?.browserLogin || !cfg.bot || params.get('login') === 'disabled') { toEasterEgg(); return; }
+
+  showBoot(`
+    <div class="center-box">
+      <div class="big">🛠</div>
+      <h3>Unitoolkit</h3>
+      <p>Войдите через Telegram, чтобы пользоваться приложением в браузере.</p>
+      ${params.get('login') === 'failed' ? '<p class="note">Не удалось подтвердить вход. Попробуйте ещё раз.</p>' : ''}
+      <div id="tg-login" style="min-height:48px"></div>
+      <p class="note">Данные входа проверяет Telegram, пароль не нужен.</p>
+    </div>`);
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://telegram.org/js/telegram-widget.js?22';
+  script.setAttribute('data-telegram-login', cfg.bot);
+  script.setAttribute('data-size', 'large');
+  script.setAttribute('data-radius', '12');
+  script.setAttribute('data-request-access', 'write');
+  script.setAttribute('data-auth-url', `${window.location.origin}/api/auth/telegram`);
+  $('#tg-login').appendChild(script);
+}
 
 function showBoot(html) {
   $('#nav').innerHTML = '';
@@ -44,6 +80,7 @@ async function connect() {
     if (state.demo) throw err;
     // Вне Telegram (обычный браузер, нет подписи initData): никакого интерфейса, только пасхалка.
     if (!inTelegram && (err.code === 'network' || err.status === 401 || err.status === 403)) {
+      if (webToken && err.status === 401) setWebToken(''); // сессия просрочена - войти заново
       const redirect = new Error('redirect');
       redirect.code = 'egg';
       throw redirect;
@@ -96,7 +133,7 @@ async function boot() {
     state.catalog = await loadCatalog();
     await connect();
   } catch (err) {
-    if (err.code === 'egg') { toEasterEgg(); return; }
+    if (err.code === 'egg') { showBrowserLogin(); return; }
     showBoot(`
       <div class="center-box">
         <div class="big">😕</div>

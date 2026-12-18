@@ -70,6 +70,8 @@ function getConfig() {
     trustProxy: process.env.WEBAPP_TRUST_PROXY !== '0',
     version: process.env.APP_VERSION || '1.0.0',
     build: BUILD_ID,
+    // Вход из обычного браузера через Telegram Login Widget. Выключить: WEBAPP_BROWSER_LOGIN=0.
+    browserLogin: process.env.WEBAPP_BROWSER_LOGIN !== '0',
     links: {
       // По умолчанию - те же ссылки, что в настройках бота (bot/keyboards/settingsKeyboard.js).
       dev: process.env.WEBAPP_LINK_DEV || 'https://telegra.ph/DevBlog-08-11',

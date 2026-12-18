@@ -1,4 +1,4 @@
-import { initData } from './tg.js';
+import { authValue } from './tg.js';
 
 /* Клиент WebSocket (/ws). Авторизация - первым сообщением { t: 'auth', initData } (в URL данные не попадают).
    Сам переподключается с нарастающей паузой; запросы с ответом: request(type, payload) -> Promise (ack по id). */
@@ -23,7 +23,7 @@ export function createSocket({ onMessage, onStatus }) {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     setStatus(attempt ? 'reconnecting' : 'connecting', { attempt });
     ws = new WebSocket(`${proto}://${location.host}/ws`);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', initData }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', initData: authValue() }));
     ws.onmessage = (event) => {
       let msg;
       try { msg = JSON.parse(event.data); } catch (err) { return; }

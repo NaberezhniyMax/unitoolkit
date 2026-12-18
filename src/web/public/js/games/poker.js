@@ -250,11 +250,36 @@ function renderTable(content, screen, tableId, code, link) {
   const labels = new Map(); // seat -> { text, until }
   const floats = [];
 
+  let attempts = 0;
+  let joinError = '';
+  let slowTimer = 0;
+
+  // Раньше ответ на poker.join никто не читал: если стол уже закрыт (после перезапуска сервера) или игрок за ним не сидит,
+  // экран навсегда оставался на спиннере. Теперь отказ показывается, а недоступный стол закрывается.
+  async function join() {
+    const ack = await sock.request('poker.join', { tableId });
+    if (!alive || ack.ok) return;
+    if (ack.code === 'not_found' || ack.code === 'not_seated') {
+      toast(ack.error || t('error'), 4000);
+      popScreen();
+      return;
+    }
+    joinError = ack.error || t('error');
+    paint();
+  }
+
   const sock = createSocket({
-    onStatus: (s) => { status = s; if (s === 'online') sock.request('poker.join', { tableId }); paint(); },
+    onStatus: (s, detail) => {
+      status = s;
+      attempts = detail?.attempt || 0;
+      if (s === 'online') { joinError = ''; join(); }
+      paint();
+    },
     onMessage: onMessage,
   });
-  screen.onClose = () => { alive = false; sock.close(); cancelAnimationFrame(timerRaf); };
+  // Если стол не открылся за 10 секунд, показываем причину и кнопку «Повторить» вместо бесконечного спиннера.
+  slowTimer = setTimeout(() => { if (alive && !snap) paint(); }, 10000);
+  screen.onClose = () => { alive = false; clearTimeout(slowTimer); sock.close(); cancelAnimationFrame(timerRaf); };
 
   function onMessage(msg) {
     if (!alive) return;
@@ -372,7 +397,11 @@ function renderTable(content, screen, tableId, code, link) {
     if (!alive || !content.isConnected) return;
     if (!snap) {
       built = false;
-      content.innerHTML = `<div class="center-box" style="min-height:50vh"><div class="spinner"></div><p>${esc(t(status === 'reconnecting' ? 'reconnecting' : 'connecting'))}</p></div>`;
+      const stuck = status !== 'online' && attempts >= 2; // сокет так и не открылся
+      const note = joinError || (stuck ? t('noServerLink') : '');
+      content.innerHTML = `<div class="center-box" style="min-height:50vh"><div class="spinner"></div><p>${esc(t(status === 'reconnecting' ? 'reconnecting' : 'connecting'))}${attempts > 1 ? ` (${attempts})` : ''}</p>${note ? `<p class="note">${esc(note)}</p><button class="btn small" id="pk-retry" style="max-width:220px">${esc(t('retry'))}</button>` : ''}</div>`;
+      const retry = $('#pk-retry', content);
+      if (retry) retry.onclick = () => { joinError = ''; if (sock.isReady()) join(); else sock.reconnectNow(); paint(); };
       return;
     }
     if (!built) {

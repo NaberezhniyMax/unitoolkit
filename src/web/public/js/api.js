@@ -1,4 +1,4 @@
-import { initData } from './tg.js';
+import { authValue } from './tg.js';
 
 /* Клиент API бота. Все запросы подписываются initData Telegram (заголовок X-Init-Data). */
 
@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-const headers = () => (initData ? { 'X-Init-Data': initData } : {});
+const headers = () => (authValue() ? { 'X-Init-Data': authValue() } : {});
 
 async function request(method, path, body, signal) {
   let response;

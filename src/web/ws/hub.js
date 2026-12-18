@@ -1,5 +1,5 @@
 const { WebSocketServer } = require('ws');
-const { validateInitData } = require('../auth');
+const { validateAuth } = require('../auth');
 const { getConfig } = require('../config');
 const { isAdminId } = require('../../utils/admins');
 
@@ -39,7 +39,7 @@ const ipOf = (userId) => byUser.get(userId)?.ip || null;
 
 function authenticate(initData) {
   const cfg = getConfig();
-  const result = validateInitData(initData, cfg.botToken, cfg.authMaxAgeSec);
+  const result = validateAuth(initData, cfg.botToken, cfg.authMaxAgeSec);
   if (result) return { id: result.user.id, name: result.user.first_name || result.user.username || 'Игрок', isAdmin: isAdminId(result.user.id) };
   if (cfg.devUserId && !initData) return { id: cfg.devUserId, name: 'Dev', isAdmin: isAdminId(cfg.devUserId) };
   return null;

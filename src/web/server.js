@@ -8,6 +8,7 @@ const { createAdminRouter } = require('./routes/admin');
 const { startTaskSystem, stopTaskSystem } = require('./tasks');
 const { rateLimit } = require('./rateLimit');
 const { createVersionedAssets } = require('./assetVersioning');
+const { createBrowserLoginRouter } = require('./browserLogin');
 
 const CSP = [
   "default-src 'self'",
@@ -17,6 +18,8 @@ const CSP = [
   "media-src 'self' blob:",
   "connect-src 'self'",
   "font-src 'self'",
+  // кнопка Telegram Login Widget (вход из обычного браузера) рисуется iframe с oauth.telegram.org
+  'frame-src https://oauth.telegram.org',
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -24,8 +27,16 @@ const CSP = [
   'frame-ancestors https://web.telegram.org https://*.telegram.org https://telegram.org',
 ].join('; ');
 
+// 'self' в connect-src для WebSocket поддерживают не все WebView Telegram (старые Safari/Chromium блокируют wss://тот-же-хост),
+// поэтому адрес сокета добавляется явно. Host берётся из запроса и проверяется, чтобы в заголовок не попало лишнего.
+function cspFor(req) {
+  const host = String(req.headers.host || '');
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return CSP;
+  return CSP.replace("connect-src 'self'", `connect-src 'self' wss://${host} ws://${host}`);
+}
+
 function securityHeaders(req, res, next) {
-  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('Content-Security-Policy', cspFor(req));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -52,6 +63,9 @@ function createApp(bot) {
   // Для списков контента игр (до 5000 элементов) лимит выше, чем для остальных запросов.
   const jsonParsers = { small: express.json({ limit: '200kb' }), large: express.json({ limit: '2mb' }) };
   const parseJson = (req, res, next) => (req.path.startsWith('/admin/content/') ? jsonParsers.large : jsonParsers.small)(req, res, next);
+  // Вход из браузера: публичные эндпоинты до авторизации (проверка подписи Telegram - внутри).
+  app.use('/api', createBrowserLoginRouter(() => bot?.botInfo?.username || process.env.BOT_USERNAME, ipLimiter));
+
   app.use('/api', ipLimiter, authMiddleware, userLimiter, parseJson);
   app.use('/api/admin', createAdminRouter(bot));
   app.use('/api', createApiRouter(bot));
